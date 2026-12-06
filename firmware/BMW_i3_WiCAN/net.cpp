@@ -13,7 +13,8 @@
 
 #define STA_TIMEOUT_MS          15000    // so lange auf eine Verbindung warten
 #define STA_RETRY_MS            30000    // naechster Versuch
-#define STA_RETRY_DISPLAY_MS    300000   // ... wenn das Display am Hotspot haengt (unterwegs)
+#define STA_RETRY_DISPLAY_MS    300000   // ... wenn ein Geraet am Hotspot haengt oder es oft nicht klappt
+#define STA_FAILS_BEFORE_SLOW   2        // danach nur noch alle 5 min suchen (schont den Hotspot)
 #define DISPLAY_ACTIVE_MS       5000
 
 static DNSServer s_dns;
@@ -23,6 +24,7 @@ static uint32_t s_sta_try_at = 0;
 static uint32_t s_sta_started = 0;
 static bool s_sta_connecting = false;
 static int s_sta_net = 0;                 // 0 = erstes, 1 = zweites Heim-WLAN
+static int s_sta_fails = 0;               // Fehlversuche seit der letzten Verbindung
 static uint32_t s_display_seen = 0;
 static bool s_mdns = false;
 static bool s_ntp = false;
@@ -48,6 +50,7 @@ void net_begin() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.setHostname(cfg.hostname);
   WiFi.setAutoReconnect(false);   // Wiederverbinden steuern wir selbst (zwei Netze, Display)
+  WiFi.setSleep(false);           // kein Modem-Sleep: Hotspot antwortet zuverlaessig
   WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
   log_event(TXT("Hotspot \"%s\" auf %s", "Hotspot \"%s\" on %s"), cfg.ap_ssid, WiFi.softAPIP().toString().c_str());
 
@@ -82,6 +85,7 @@ void net_loop() {
 
   if (up && !s_sta_was) {
     s_sta_connecting = false;
+    s_sta_fails = 0;
     on_sta_connected();
   } else if (!up && s_sta_was) {
     log_event(TXT("WLAN: Verbindung verloren", "Wi-Fi: connection lost"));
@@ -95,9 +99,14 @@ void net_loop() {
   if (s_sta_connecting && now - s_sta_started > STA_TIMEOUT_MS) {
     s_sta_connecting = false;
     WiFi.disconnect(false, false);
-    // Laeuft das Display am Hotspot (unterwegs), stoeren Verbindungsversuche
-    // die Uebertragung (Kanalwechsel) - dann nur noch selten versuchen.
-    s_sta_try_at = now + (net_display_active() ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS);
+    // Jeder Suchlauf wechselt den Funkkanal und unterbricht kurz den eigenen Hotspot.
+    // Haengt ein Geraet (Display, Handy) am Hotspot oder klappt es wiederholt nicht
+    // (unterwegs, schwaches Heim-WLAN), nur noch alle 5 min suchen.
+    s_sta_fails++;
+    bool slow = net_display_active() || net_ap_clients() > 0 || s_sta_fails >= STA_FAILS_BEFORE_SLOW;
+    s_sta_try_at = now + (slow ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS);
+    log_event(TXT("WLAN: keine Verbindung, nächster Versuch in %u s", "Wi-Fi: not connected, next attempt in %u s"),
+              (unsigned)((slow ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS) / 1000));
     s_sta_net = 1 - s_sta_net;   // naechstes Mal das andere Netz
   }
   if (!s_sta_connecting && (int32_t)(now - s_sta_try_at) >= 0) start_sta(s_sta_net);

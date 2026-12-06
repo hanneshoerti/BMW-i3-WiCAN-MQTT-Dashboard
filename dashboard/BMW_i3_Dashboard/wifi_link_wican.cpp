@@ -10,7 +10,7 @@
 
 extern HWCDC USBSerial;
 
-#define RECONNECT_INTERVAL_MS 5000
+#define RECONNECT_INTERVAL_MS 20000   // laufende Anmeldung nicht abbrechen (WPA2 + DHCP am WiCAN dauern teils > 5 s)
 #define WIFI_TASK_STACK 8192
 
 static wican_state_cb_t s_on_state = nullptr;
@@ -138,9 +138,11 @@ void wican_start(const char *ssid, const char *pass) {
   strlcpy(s_ssid, ssid, sizeof(s_ssid));
   strlcpy(s_pass, pass, sizeof(s_pass));
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);            // keine Funk-Pausen: stabilere Verbindung zum Hotspot
   WiFi.setAutoReconnect(true);
   USBSerial.printf("[WLAN] Verbinde mit \"%s\"...\n", s_ssid);
   WiFi.begin(s_ssid, s_pass);
+  s_last_reconnect_ms = millis();
   if (!s_task) xTaskCreatePinnedToCore(wifi_task, "wican_wifi", WIFI_TASK_STACK, nullptr, 1, &s_task, 0);
 }
 
@@ -157,9 +159,16 @@ void wican_loop() {
     USBSerial.println(connected ? "[WLAN] Verbunden mit dem WiCAN" : "[WLAN] Verbindung zum WiCAN verloren");
     if (s_on_state) s_on_state(connected);
   }
+  // Nur neu anstossen, wenn der letzte Versuch wirklich vorbei ist (nicht mitten in der Anmeldung)
   if (!connected && millis() - s_last_reconnect_ms >= RECONNECT_INTERVAL_MS) {
-    s_last_reconnect_ms = millis();
-    WiFi.begin(s_ssid, s_pass);
+    wl_status_t st = WiFi.status();
+    if (st == WL_DISCONNECTED || st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL || st == WL_CONNECTION_LOST ||
+        st == WL_IDLE_STATUS) {
+      s_last_reconnect_ms = millis();
+      USBSerial.printf("[WLAN] Neuer Versuch (Status %d)\n", (int)st);
+      WiFi.disconnect();
+      WiFi.begin(s_ssid, s_pass);
+    }
   }
   if (s_has_new) {
     i3_data_t local;
