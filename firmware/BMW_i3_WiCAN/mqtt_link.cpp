@@ -7,6 +7,7 @@
 #include "net.h"
 #include "power.h"
 #include "i3_can.h"
+#include "i18n.h"
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <time.h>
@@ -25,7 +26,9 @@ static uint32_t s_last_flush = 0;
 static uint32_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet
 static bool s_disc_cleared = false;
 static bool s_last_awake = false, s_last_charging = false;
-static char s_state[40] = "aus";
+enum MqState { MQ_OFF, MQ_NO_SERVER, MQ_NO_WIFI, MQ_CONNECTED, MQ_LOST, MQ_ERROR };
+static MqState s_state = MQ_OFF;
+static int s_err = 0;
 
 String mqtt_device_id() {
   uint8_t mac[6];
@@ -119,7 +122,7 @@ static void publish_discovery() {
              "\",\"val_tpl\":\"{{ 'ON' if value == 'online' else 'OFF' }}\",\"dev_cla\":\"connectivity\","
              "\"ent_cat\":\"diagnostic\"," + device_json() + "}";
   s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), p.c_str(), true);
-  log_event("MQTT: Home-Assistant-Discovery gesendet");
+  log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
 static void clear_discovery() {
@@ -169,12 +172,14 @@ static bool try_connect() {
   bool ok = s_mqtt.connect(cid.c_str(), cfg.mqtt_user[0] ? cfg.mqtt_user : nullptr,
                            cfg.mqtt_user[0] ? cfg.mqtt_pass : nullptr, status_topic().c_str(), 1, true, "offline");
   if (!ok) {
-    snprintf(s_state, sizeof(s_state), "Fehler (%d)", s_mqtt.state());
-    log_event("MQTT: Verbindung zu %s:%u fehlgeschlagen (%d)", cfg.mqtt_host, cfg.mqtt_port, s_mqtt.state());
+    s_state = MQ_ERROR;
+    s_err = s_mqtt.state();
+    log_event(TXT("MQTT: Verbindung zu %s:%u fehlgeschlagen (%d)", "MQTT: connection to %s:%u failed (%d)"), cfg.mqtt_host,
+              cfg.mqtt_port, s_err);
     return false;
   }
-  strlcpy(s_state, "verbunden", sizeof(s_state));
-  log_event("MQTT: verbunden mit %s:%u", cfg.mqtt_host, cfg.mqtt_port);
+  s_state = MQ_CONNECTED;
+  log_event(TXT("MQTT: verbunden mit %s:%u", "MQTT: connected to %s:%u"), cfg.mqtt_host, cfg.mqtt_port);
   pub(status_topic(), "online");
   if (cfg.ha_discovery) {
     publish_discovery();
@@ -195,18 +200,18 @@ void mqtt_loop() {
   s_pending |= i3_take_dirty();   // auch ohne Verbindung sammeln
 
   if (!cfg.mqtt_en || !cfg.mqtt_host[0]) {
-    strlcpy(s_state, cfg.mqtt_en ? "kein Server" : "aus", sizeof(s_state));
+    s_state = cfg.mqtt_en ? MQ_NO_SERVER : MQ_OFF;
     if (s_mqtt.connected()) s_mqtt.disconnect();
     return;
   }
   if (!net_sta_connected()) {
-    strlcpy(s_state, "kein WLAN", sizeof(s_state));
+    s_state = MQ_NO_WIFI;
     return;
   }
   if (!s_mqtt.connected()) {
-    if (strcmp(s_state, "verbunden") == 0) {
-      strlcpy(s_state, "getrennt", sizeof(s_state));
-      log_event("MQTT: Verbindung verloren");
+    if (s_state == MQ_CONNECTED) {
+      s_state = MQ_LOST;
+      log_event(TXT("MQTT: Verbindung verloren", "MQTT: connection lost"));
     }
     if (s_last_try == 0 || now - s_last_try >= RECONNECT_MS) {
       s_last_try = now;
@@ -234,7 +239,21 @@ void mqtt_loop() {
 }
 
 bool mqtt_connected() { return s_mqtt.connected(); }
-const char *mqtt_state_text() { return s_state; }
+const char *mqtt_state_text() {
+  static char b[32];
+  switch (s_state) {
+    case MQ_CONNECTED: return TXT("verbunden", "connected");
+    case MQ_NO_SERVER: return TXT("kein Server", "no server");
+    case MQ_NO_WIFI:   return TXT("kein WLAN", "no Wi-Fi");
+    case MQ_LOST:      return TXT("getrennt", "disconnected");
+    case MQ_ERROR:
+      snprintf(b, sizeof(b), TXT("Fehler (%d)", "error (%d)"), s_err);
+      return b;
+    default:           return TXT("aus", "off");
+  }
+}
+
+int mqtt_state_code() { return s_state == MQ_CONNECTED ? 1 : s_state == MQ_OFF ? 0 : 2; }
 
 void mqtt_prepare_sleep() {
   if (!s_mqtt.connected()) return;

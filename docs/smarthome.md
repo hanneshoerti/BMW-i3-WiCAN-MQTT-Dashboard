@@ -6,6 +6,7 @@ Voraussetzung: MQTT-Integration mit einem Broker (z. B. das Add-on „Mosquitto 
 
 1. In der WiCAN-Weboberfläche unter **Einstellungen → MQTT** den Broker eintragen,
    **Home-Assistant-Discovery** anhaken (Standard), speichern.
+   Die Namen der Sensoren folgen der Einstellung **Sprache / Language** (Deutsch oder English).
 2. In Home Assistant erscheint unter *Einstellungen → Geräte & Dienste → MQTT* das Gerät **BMW i3**
    mit allen Sensoren. Werte wie Min/Max, SOC-Fenster, WLAN-Signal stehen unter „Diagnose“.
 

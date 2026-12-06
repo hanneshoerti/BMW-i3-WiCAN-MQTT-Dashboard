@@ -6,6 +6,7 @@
 #include "lvgl.h"
 #include "../dashboard/BMW_i3_Dashboard/dashboard_ui.h"
 #include "../dashboard/BMW_i3_Dashboard/settings_ui.h"
+#include "../dashboard/BMW_i3_Dashboard/ui_lang.h"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -101,5 +102,15 @@ int main(int argc, char **argv) {
   settings_ui_set_vbus_state(true, -1);
   settings_ui_toggle();
   render((out + "/display_details.raw").c_str());
+
+  // 5) dasselbe auf Englisch (Einstellung "Sprache / Language" im WiCAN)
+  ui_set_lang(1);
+  dashboard_refresh_lang();
+  settings_ui_refresh_lang();
+  render((out + "/display_details_en.raw").c_str());
+  settings_ui_toggle();
+  f.out_t = V(-18.5f);   // breitester Fall fuer die Fusszeile
+  dashboard_set_data(&f);
+  render((out + "/display_drive_en.raw").c_str());
   return 0;
 }

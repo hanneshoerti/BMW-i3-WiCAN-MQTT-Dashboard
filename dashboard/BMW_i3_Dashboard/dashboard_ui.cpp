@@ -13,12 +13,13 @@
  *   [ 390.0 V ]                                      [ -3.8 A ]
  *   SOC HV 81.2 %  /  Diff 4 mV
  *   [ Reichweite  102 km ]      [ Akku  -3.7 °C + Balken ]
- *   Außen -6.0 °C                                  12 V  14.1 V
+ *   Außen -6.0 °C                         [12-V-Batteriesymbol] 14.1 V
  * ------------------------------------------------------------------------
  */
 #include "dashboard_ui.h"
 #include "battery_widget.h"
 #include "dashboard_config.h"
+#include "ui_lang.h"
 #include <stdio.h>
 #include <math.h>
 
@@ -54,7 +55,7 @@ static lv_obj_t *temp_val, *temp_bar;
 static lv_obj_t *out_val, *vbat_val;
 
 static bool g_waiting = true;
-static char g_status[24] = "BMW i3";
+static const char *g_status_de = "BMW i3", *g_status_en = "BMW i3";
 static uint32_t g_status_col = COL_MUTED;
 
 // ---------------------------------------------------------------------
@@ -108,10 +109,11 @@ static lv_obj_t *value_row(lv_obj_t *parent) {
 
 // [Praefix] ZAHL [Einheit] auf gemeinsamer Grundlinie, gibt das Zahlen-Label zurueck
 static lv_obj_t *add_value(lv_obj_t *row_obj, const char *prefix, const lv_font_t *num_font, const char *unit,
-                           const lv_font_t *unit_font) {
+                           const lv_font_t *unit_font, const char *prefix_en = nullptr) {
   if (prefix) {
     lv_obj_t *p = label(row_obj, prefix, unit_font, COL_MUTED, num_font);
     lv_obj_set_style_pad_right(p, 6, 0);
+    if (prefix_en) ui_tr_register(p, prefix, prefix_en);
   }
   lv_obj_t *num = label(row_obj, "--", num_font, COL_VALUE);
   if (unit) {
@@ -137,11 +139,11 @@ static void set_status_color(lv_obj_t *obj, bool ok) {
 
 static void refresh_status() {
   if (g_waiting) {
-    lv_label_set_text(status_label, "Warte auf WiCAN");
+    lv_label_set_text(status_label, ui_t("Warte auf WiCAN", "Waiting for WiCAN"));
     lv_obj_set_style_text_font(status_label, &font_ui_20, 0);
     lv_obj_set_style_text_color(status_label, lv_color_hex(COL_AMBER), 0);
   } else {
-    lv_label_set_text(status_label, g_status);
+    lv_label_set_text(status_label, ui_t(g_status_de, g_status_en));
     lv_obj_set_style_text_font(status_label, &font_ui_24, 0);
     lv_obj_set_style_text_color(status_label, lv_color_hex(g_status_col), 0);
   }
@@ -201,7 +203,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_set_style_pad_hor(pbox, 4, 0);
   lv_obj_clear_flag(pbox, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_t *phead = row(pbox, LV_FLEX_ALIGN_SPACE_BETWEEN);
-  label(phead, "Leistung", &font_ui_24, COL_MUTED);
+  ui_tr_label(phead, "Leistung", "Power", &font_ui_24, COL_MUTED);
   power_val = add_value(value_row(phead), NULL, &font_val_40, "kW", &font_ui_24);
   power_bar = lv_bar_create(pbox);
   style_bar(power_bar, 16, 8);
@@ -251,7 +253,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_t *rc = card(cards);
   lv_obj_set_flex_grow(rc, 1);
   lv_obj_set_width(rc, 0);
-  label(rc, "Reichweite", &font_ui_20, COL_MUTED);
+  ui_tr_label(rc, "Reichweite", "Range", &font_ui_20, COL_MUTED);
   range_val = add_value(value_row(rc), NULL, &font_val_40, "km", &font_ui_20);
   lv_obj_t *rbar = lv_obj_create(rc);   // Platzhalter, gleiche Hoehe wie der Temperaturbalken
   lv_obj_remove_style_all(rbar);
@@ -260,7 +262,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_t *tc = card(cards);
   lv_obj_set_flex_grow(tc, 1);
   lv_obj_set_width(tc, 0);
-  label(tc, "Akku", &font_ui_20, COL_MUTED);
+  ui_tr_label(tc, "Akku", "Battery", &font_ui_20, COL_MUTED);
   temp_val = add_value(value_row(tc), NULL, &font_val_40, "°C", &font_ui_20);
   temp_bar = lv_bar_create(tc);
   style_bar(temp_bar, 6, 3);
@@ -270,9 +272,10 @@ void dashboard_ui_create(lv_obj_t *parent) {
 
   // ---------------- Fusszeile ----------------
   lv_obj_t *bottom = row(parent, LV_FLEX_ALIGN_SPACE_BETWEEN);
-  lv_obj_set_style_pad_hor(bottom, 16, 0);
-  out_val = add_value(value_row(bottom), "Außen", &font_val_28, "°C", &font_ui_20);
-  vbat_val = add_value(value_row(bottom), "12 V", &font_val_28, "V", &font_ui_20);
+  lv_obj_set_style_pad_hor(bottom, 8, 0);      // unten sind die Ecken weniger im Weg als oben
+  lv_obj_set_style_pad_column(bottom, 12, 0);  // Mindestabstand, auch bei "Outside -18.5 °C"
+  out_val = add_value(value_row(bottom), "Außen", &font_val_28, "°C", &font_ui_20, "Outside");
+  vbat_val = add_value(value_row(bottom), LV_SYMBOL_BATTERY_FULL, &font_val_28, "V", &font_ui_20);   // 12-V-Bordnetz
 
   battery_widget_set(&batt, 0, COL_GREEN);
   refresh_status();
@@ -284,16 +287,16 @@ void dashboard_ui_create(lv_obj_t *parent) {
 void dashboard_set_data(const i3_data_t *d) {
   // Status links oben
   if (!d->awake) {
-    strlcpy(g_status, "Auto schläft", sizeof(g_status));
+    g_status_de = "Auto schläft"; g_status_en = "Car asleep";
     g_status_col = COL_MUTED;
   } else if (!d->responding) {
-    strlcpy(g_status, "Keine Antwort", sizeof(g_status));
+    g_status_de = "Keine Antwort"; g_status_en = "No response";
     g_status_col = COL_AMBER;
   } else if (d->charging) {
-    strlcpy(g_status, "LADEN", sizeof(g_status));
+    g_status_de = "LADEN"; g_status_en = "CHARGING";
     g_status_col = COL_GREEN;
   } else {
-    strlcpy(g_status, "BMW i3", sizeof(g_status));
+    g_status_de = g_status_en = "BMW i3";
     g_status_col = COL_BLUE;
   }
   refresh_status();
@@ -364,6 +367,8 @@ void dashboard_set_data(const i3_data_t *d) {
   snprintf(vb, sizeof(vb), "%.1f", d->vbat);
   lv_label_set_text(vbat_val, vb);
 }
+
+void dashboard_refresh_lang() { refresh_status(); }
 
 void dashboard_set_waiting(bool waiting) {
   if (g_waiting == waiting) return;

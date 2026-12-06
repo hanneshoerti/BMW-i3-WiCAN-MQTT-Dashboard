@@ -4,11 +4,12 @@
 die den BMW i3 ins Smart Home bringt.** Einstecken, einrichten, fertig: Ladezustand, Reichweite, Leistung,
 Batteriegesundheit (SOH), Temperaturen und Zellspannungen landen per MQTT in **Home Assistant** (automatisch per
 Discovery) oder **ioBroker**. Dazu gibt es eine Weboberfläche mit Live-Dashboard und optional ein AMOLED-Display
-als Zusatzinstrument im Auto.
+als Zusatzinstrument im Auto. **Deutsch und Englisch**, umschaltbar in den Einstellungen.
 
 *English: Custom firmware for the MeatPi WiCAN-OBD (ESP32-C3, not Pro) that reads the BMW i3 (I01) high-voltage
 battery and publishes SOC, range, power, SOH, temperatures and cell voltages via MQTT with Home Assistant
 auto-discovery (works with ioBroker too). Includes a live web dashboard and an optional AMOLED display.
+**German and English**, switchable in the settings.
 [English summary below](#english).*
 
 <p align="center"><img src="docs/overview.svg" alt="Übersicht" width="860"></p>
@@ -141,7 +142,7 @@ setzen. Wer das Display nutzt, trägt das neue Hotspot-Passwort auch in `dashboa
 | Auto wach ab | 13,2 V | Darunter wird nicht gesendet |
 | Schlafmodus nach | 3 min | unter der Schwelle, frühestens 5 min nach dem Start |
 | Topic-Präfix | `bmw_i3` | |
-| Namen in Home Assistant | Deutsch | oder English |
+| Sprache / Language | Deutsch | Weboberfläche, Ereignisse, Namen in Home Assistant und Display |
 
 ## Home Assistant & ioBroker
 
@@ -192,6 +193,7 @@ Farbe nur in Balken und Symbolen.
 - Ladezustand groß mit Akku-Symbol, SOC HV und Zellspannungs-Differenz
 - Reichweite, Batterietemperatur mit Ampel, Außentemperatur, 12-V-Bordnetz
 - Statussymbole: CAN (Auto antwortet), MQTT, Heim-WLAN des WiCAN, Verbindung zum WiCAN
+- **Sprache:** kommt automatisch vom WiCAN (Einstellung „Sprache / Language“)
 - **BOOT-Taster:** Detailseite mit SOH, Kapazität, Zellen, SOC-Fenster, WLAN, API-PIN, Helligkeit, Display-Akku, Nachlaufzeit
 - **Nachlaufzeit:** schaltet sich nach dem Abstellen selbst ab, wenn die USB-Versorgung wegfällt (0–5 min)
 
@@ -289,7 +291,16 @@ Charger values are not decoded yet.
 **Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
 the stock firmware back if this one fails to start), or flash `bin/bmw_i3_wican_full.bin` at `0x0` via USB.
 Then join Wi-Fi **`BMW-i3`** (password **`i3dashboard`**). The setup page opens automatically: enter your Wi-Fi and
-MQTT broker. Home Assistant names can be switched to English in the settings.
+MQTT broker.
+
+**Language:** choose *English* under *Einstellungen → Sprache / Language*. This switches the web interface, the event
+log, the Home Assistant entity names and the display (it picks up the language from the WiCAN automatically).
+
+<p align="center"><img src="docs/web_status_en.png" alt="Web interface (English)" width="640"></p>
+
+| Display (English) | Details |
+|---|---|
+| <img src="docs/display_drive_en.png" width="230"> | <img src="docs/display_details_en.png" width="230"> |
 
 **Battery safety:** the adapter only transmits when the 12 V system is above the wake threshold (default 13.2 V,
 i.e. DC/DC converter running), so it never wakes the car. Below the threshold it goes to sleep after 3 minutes.

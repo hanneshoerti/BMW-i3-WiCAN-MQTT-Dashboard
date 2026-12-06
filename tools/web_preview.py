@@ -25,12 +25,29 @@ def block(name):
 
 
 HEAD, FOOT = block("PAGE_HEAD"), block("PAGE_FOOT")
-NAV = [("/", "Status"), ("/config", "Einstellungen"), ("/update", "Update"), ("/dp", "Diagnose")]
+LANG = 1 if "--en" in sys.argv else 0
+
+# Uebersetzungstabelle aus i18n.cpp lesen (wie i18n_apply in der Firmware)
+_lit = r'(?:\s*"(?:[^"\\]|\\.)*")+'
+TR = {}
+for m in re.finditer(r'\{\s*"(\w+)",(' + _lit + r')\s*,(' + _lit + r')\s*\}',
+                     (ROOT / "firmware/BMW_i3_WiCAN/i18n.cpp").read_text(encoding="utf-8")):
+    txt = lambda g: "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', g)).replace('\\"', '"')
+    TR[m.group(1)] = (txt(m.group(2)), txt(m.group(3)))
+
+
+def tr(html):
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: TR[m.group(1)][LANG] if m.group(1) in TR else m.group(0), html)
+
+
+NAV = [("/", "Status"), ("/config", ("Einstellungen", "Settings")), ("/update", "Update"), ("/dp", ("Diagnose", "Diagnostics"))]
 
 
 def page(title, active, body):
-    nav = "".join(f"<a href='{u}'{' class=\"act\"' if u == active else ''}>{t}</a>" for u, t in NAV)
-    return HEAD + f"<nav><span class='brand'>BMW i3 · WiCAN</span>{nav}</nav><div class='w'><h1>{title}</h1>" + body + FOOT
+    nav = "".join(f"<a href='{u}'{' class=\"act\"' if u == active else ''}>{t if isinstance(t, str) else t[LANG]}</a>"
+                  for u, t in NAV)
+    t = title if isinstance(title, str) else title[LANG]
+    return tr(HEAD + f"<nav><span class='brand'>BMW i3 · WiCAN</span>{nav}</nav><div class='w'><h1>{t}</h1>" + body + FOOT)
 
 
 API = {
@@ -38,7 +55,7 @@ API = {
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
           "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
           "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0},
-    "mode": "wach", "awake": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
+    "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
     "fw": "1.0.0", "host": "bmw-i3", "heap": 151000, "up": 93784,
@@ -104,17 +121,20 @@ class H(BaseHTTPRequestHandler):
         if p == "/":
             self.send(page("BMW i3", "/", block("PAGE_STATUS")))
         elif p == "/dp":
-            self.send(page("Diagnose", "/dp", block("PAGE_DIAG")))
+            self.send(page(("Diagnose", "Diagnostics"), "/dp", block("PAGE_DIAG")))
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
-            self.send(page("Einstellungen", "/config", CONFIG_FORM + block("CONFIG_SCRIPT")))
+            self.send(page(("Einstellungen", "Settings"), "/config", CONFIG_FORM + block("CONFIG_SCRIPT")))
         elif p == "/scan":
             self.send(json.dumps([{"s": "Garage", "r": -52, "e": 1}, {"s": "Zuhause", "r": -71, "e": 1},
                                   {"s": "Nachbar-5G", "r": -84, "e": 1}, {"s": "Garage", "r": -60, "e": 1},
                                   {"s": "Gast", "r": -66, "e": 0}]), "application/json")
         elif p == "/api":
-            self.send(json.dumps(API), "application/json")
+            a = dict(API)
+            if LANG:
+                a.update(mode="awake", mqtt="connected")
+            self.send(json.dumps(a), "application/json")
         elif p == "/api/dp":
             self.send(json.dumps(DP), "application/json")
         else:
@@ -131,8 +151,11 @@ def main():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path="/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
-        for path, name, w, full in [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
-                                    ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False)]:
+        sfx = "_en" if LANG else ""
+        shots = [("/", "web_status", 1000, True)] if LANG else [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
+                 ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False)]
+        for path, name, w, full in shots:
+            name += sfx
             pg = br.new_page(viewport={"width": w, "height": 900}, device_scale_factor=1 if w > 500 else 2)
             pg.goto("http://127.0.0.1:8080" + path)
             pg.wait_for_timeout(2500)

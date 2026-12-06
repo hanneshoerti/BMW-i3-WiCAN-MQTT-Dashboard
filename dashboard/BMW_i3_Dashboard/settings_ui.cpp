@@ -5,6 +5,7 @@
 #include "settings_ui.h"
 #include "battery_widget.h"
 #include "dashboard_config.h"
+#include "ui_lang.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -38,6 +39,7 @@ static lv_obj_t *s_esp_batt_label;
 static battery_widget_t s_esp_batt;
 static lv_obj_t *s_vbus_dot, *s_vbus_status;
 static lv_obj_t *s_shutdown_label;
+static int s_shutdown_sec = 0;
 
 static i3_data_t s_last;
 static bool s_have_data = false;
@@ -76,7 +78,9 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font
   return l;
 }
 
-static lv_obj_t *section_title(lv_obj_t *parent, const char *text) { return label(parent, text, &font_ui_20, COL_MUTED); }
+static lv_obj_t *section_title(lv_obj_t *parent, const char *de, const char *en) {
+  return ui_tr_label(parent, de, en, &font_ui_20, COL_MUTED);
+}
 
 static lv_obj_t *row(lv_obj_t *parent, lv_flex_align_t main_align) {
   lv_obj_t *r = lv_obj_create(parent);
@@ -89,9 +93,9 @@ static lv_obj_t *row(lv_obj_t *parent, lv_flex_align_t main_align) {
   return r;
 }
 
-static lv_obj_t *detail_row(lv_obj_t *parent, const char *name) {
+static lv_obj_t *detail_row(lv_obj_t *parent, const char *de, const char *en) {
   lv_obj_t *r = row(parent, LV_FLEX_ALIGN_SPACE_BETWEEN);
-  label(r, name, &font_ui_20, COL_SUBTEXT);
+  ui_tr_label(r, de, en, &font_ui_20, COL_SUBTEXT);
   return label(r, "--", &font_ui_20, 0xFFFFFF);
 }
 
@@ -107,14 +111,14 @@ static lv_obj_t *status_row(lv_obj_t *parent, lv_obj_t **dot_out, const char *te
   return label(r, text, &font_ui_20, COL_SUBTEXT);
 }
 
-static lv_obj_t *wide_button(lv_obj_t *parent, const char *text, uint32_t color, lv_event_cb_t cb) {
+static lv_obj_t *wide_button(lv_obj_t *parent, const char *de, const char *en, uint32_t color, lv_event_cb_t cb) {
   lv_obj_t *b = lv_btn_create(parent);
   lv_obj_set_style_shadow_width(b, 0, 0);
   lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
   lv_obj_set_style_radius(b, 10, 0);
   lv_obj_set_width(b, LV_PCT(100));
   lv_obj_set_height(b, 46);
-  lv_obj_center(label(b, text, &font_ui_20, 0xFFFFFF));
+  lv_obj_center(ui_tr_label(b, de, en, &font_ui_20, 0xFFFFFF));
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
   return b;
 }
@@ -143,7 +147,7 @@ static void back_cb(lv_event_t *e) {
 static void reconnect_cb(lv_event_t *e) {
   (void)e;
   wican_reconnect();
-  lv_label_set_text(s_wifi_status, "Verbinde neu...");
+  lv_label_set_text(s_wifi_status, ui_t("Verbinde neu...", "Reconnecting..."));
 }
 
 static void brightness_cb(lv_event_t *e) {
@@ -153,8 +157,9 @@ static void brightness_cb(lv_event_t *e) {
 }
 
 static void shutdown_label_update(int seconds) {
-  if (seconds <= 0) lv_label_set_text(s_shutdown_label, "Aus");
-  else if (seconds % 60) lv_label_set_text_fmt(s_shutdown_label, "%d,5 min", seconds / 60);
+  s_shutdown_sec = seconds;
+  if (seconds <= 0) lv_label_set_text(s_shutdown_label, ui_t("Aus", "Off"));
+  else if (seconds % 60) lv_label_set_text_fmt(s_shutdown_label, ui_t("%d,5 min", "%d.5 min"), seconds / 60);
   else lv_label_set_text_fmt(s_shutdown_label, "%d min", seconds / 60);
 }
 
@@ -178,7 +183,7 @@ static void pin_ok_cb(lv_event_t *e) {
   (void)e;
   if (!s_pin_ta) return;
   strlcpy(s_api_pin, lv_textarea_get_text(s_pin_ta), sizeof(s_api_pin));   // als Text: fuehrende Nullen bleiben
-  lv_label_set_text(s_api_pin_label, s_api_pin[0] ? s_api_pin : "(keiner)");
+  lv_label_set_text(s_api_pin_label, s_api_pin[0] ? s_api_pin : ui_t("(keiner)", "(none)"));
   wican_set_api_pin(s_api_pin);
   if (s_on_api_pin) s_on_api_pin(s_api_pin);
   pin_close();
@@ -200,7 +205,7 @@ static void pin_edit_cb(lv_event_t *e) {
   lv_obj_clear_flag(s_pin_modal, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_add_flag(s_pin_modal, LV_OBJ_FLAG_CLICKABLE);
 
-  lv_obj_align(label(s_pin_modal, "API-PIN (leer = aus)", &font_ui_20, 0xFFFFFF), LV_ALIGN_TOP_MID, 0, 14);
+  lv_obj_align(label(s_pin_modal, ui_t("API-PIN (leer = aus)", "API PIN (empty = off)"), &font_ui_20, 0xFFFFFF), LV_ALIGN_TOP_MID, 0, 14);
   s_pin_ta = lv_textarea_create(s_pin_modal);
   lv_obj_set_width(s_pin_ta, LV_PCT(70));
   lv_textarea_set_one_line(s_pin_ta, true);
@@ -221,7 +226,7 @@ static void pin_edit_cb(lv_event_t *e) {
   lv_obj_add_event_cb(ok, pin_ok_cb, LV_EVENT_CLICKED, NULL);
   lv_obj_t *cancel = lv_btn_create(br);
   lv_obj_set_style_bg_color(cancel, lv_color_hex(COL_TRACK), 0);
-  lv_obj_center(label(cancel, "Abbrechen", &font_ui_20, 0xFFFFFF));
+  lv_obj_center(label(cancel, ui_t("Abbrechen", "Cancel"), &font_ui_20, 0xFFFFFF));
   lv_obj_add_event_cb(cancel, pin_cancel_cb, LV_EVENT_CLICKED, NULL);
 
   lv_obj_t *kb = lv_keyboard_create(s_pin_modal);
@@ -256,33 +261,34 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
 
   // ---------------- Batterie ----------------
   lv_obj_t *bc = card(s_settings);
-  section_title(bc, "Hochvoltbatterie");
-  s_detail[D_SOH] = detail_row(bc, "SOH");
+  section_title(bc, "Hochvoltbatterie", "HV battery");
+  s_detail[D_SOH] = detail_row(bc, "SOH", "SOH");
   s_soh_bar = lv_bar_create(bc);
   lv_obj_set_size(s_soh_bar, LV_PCT(100), 6);
   lv_bar_set_range(s_soh_bar, 0, 100);
   lv_obj_set_style_bg_color(s_soh_bar, lv_color_hex(COL_TRACK), 0);
   lv_obj_set_style_bg_opa(s_soh_bar, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_color(s_soh_bar, lv_color_hex(COL_GREEN), LV_PART_INDICATOR);
-  s_detail[D_CAP] = detail_row(bc, "Kapazität");
-  s_detail[D_CAPMM] = detail_row(bc, "Zellen min-max");
-  s_detail[D_CELLS] = detail_row(bc, "Zellspannung");
-  s_detail[D_CELLAVG] = detail_row(bc, "Mittel / Diff");
-  s_detail[D_TEMP] = detail_row(bc, "Temperatur");
-  s_detail[D_SOCHV] = detail_row(bc, "SOC HV (brutto)");
-  s_detail[D_WINDOW] = detail_row(bc, "SOC-Fenster");
+  s_detail[D_CAP] = detail_row(bc, "Kapazität", "Capacity");
+  s_detail[D_CAPMM] = detail_row(bc, "Zellen min-max", "Cells min-max");
+  s_detail[D_CELLS] = detail_row(bc, "Zellspannung", "Cell voltage");
+  s_detail[D_CELLAVG] = detail_row(bc, "Mittel / Diff", "Avg / diff");
+  s_detail[D_TEMP] = detail_row(bc, "Temperatur", "Temperature");
+  s_detail[D_SOCHV] = detail_row(bc, "SOC HV (brutto)", "SOC HV (gross)");
+  s_detail[D_WINDOW] = detail_row(bc, "SOC-Fenster", "SOC window");
 
   // ---------------- WiCAN ----------------
   lv_obj_t *wc = card(s_settings);
-  section_title(wc, "WiCAN (WLAN)");
-  s_wifi_status = status_row(wc, &s_wifi_dot, "Nicht verbunden");
+  section_title(wc, "WiCAN (WLAN)", "WiCAN (Wi-Fi)");
+  s_wifi_status = status_row(wc, &s_wifi_dot, ui_t("Nicht verbunden", "Not connected"));
   s_wifi_details = label(wc, "Hotspot: " WICAN_AP_SSID, &font_ui_14, COL_MUTED);
-  wide_button(wc, "Neu verbinden", COL_TEAL, reconnect_cb);
+  wide_button(wc, "Neu verbinden", "Reconnect", COL_TEAL, reconnect_cb);
 
   // ---------------- API-PIN ----------------
   lv_obj_t *pc = card(s_settings);
-  section_title(pc, "API-PIN (WiCAN)");
-  lv_obj_t *hint = label(pc, "Optional. Muss in der WiCAN-Weboberfläche identisch eingetragen sein.", &font_ui_14, COL_MUTED);
+  section_title(pc, "API-PIN (WiCAN)", "API PIN (WiCAN)");
+  lv_obj_t *hint = ui_tr_label(pc, "Optional. Muss in der WiCAN-Weboberfläche identisch eingetragen sein.",
+                               "Optional. Must match the PIN in the WiCAN web interface.", &font_ui_14, COL_MUTED);
   lv_obj_set_width(hint, LV_PCT(100));
   lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
   lv_obj_t *pr = row(pc, LV_FLEX_ALIGN_SPACE_BETWEEN);
@@ -290,26 +296,26 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   lv_obj_t *prr = row(pr, LV_FLEX_ALIGN_END);
   lv_obj_set_width(prr, LV_SIZE_CONTENT);
   lv_obj_set_style_pad_column(prr, 14, 0);
-  s_api_pin_label = label(prr, s_api_pin[0] ? s_api_pin : "(keiner)", &font_ui_20, 0xFFFFFF);
+  s_api_pin_label = label(prr, s_api_pin[0] ? s_api_pin : ui_t("(keiner)", "(none)"), &font_ui_20, 0xFFFFFF);
   lv_obj_t *eb = lv_btn_create(prr);
   lv_obj_set_style_shadow_width(eb, 0, 0);
   lv_obj_set_style_bg_color(eb, lv_color_hex(COL_TRACK), 0);
   lv_obj_set_size(eb, 96, 40);
-  lv_obj_center(label(eb, "Ändern", &font_ui_20, 0xFFFFFF));
+  lv_obj_center(ui_tr_label(eb, "Ändern", "Change", &font_ui_20, 0xFFFFFF));
   lv_obj_add_event_cb(eb, pin_edit_cb, LV_EVENT_CLICKED, NULL);
 
   // ---------------- Helligkeit ----------------
   lv_obj_t *hc = card(s_settings);
   lv_obj_set_flex_align(hc, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
   lv_obj_t *hh = row(hc, LV_FLEX_ALIGN_SPACE_BETWEEN);
-  section_title(hh, "Helligkeit");
+  section_title(hh, "Helligkeit", "Brightness");
   s_bright_pct = label(hh, "", &font_ui_20, 0xFFFFFF);
   lv_label_set_text_fmt(s_bright_pct, "%d%%", initial_brightness * 100 / 255);
   slider(hc, 20, 255, initial_brightness, brightness_cb);
 
   // ---------------- Display-Akku ----------------
   lv_obj_t *ac = card(s_settings);
-  section_title(ac, "Display-Akku");
+  section_title(ac, "Display-Akku", "Display battery");
   lv_obj_t *ar = row(ac, LV_FLEX_ALIGN_START);
   lv_obj_set_style_pad_column(ar, 14, 0);
   battery_widget_create(&s_esp_batt, ar, 64, 30, 5);
@@ -319,14 +325,14 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   // ---------------- Nachlaufzeit ----------------
   lv_obj_t *sc = card(s_settings);
   lv_obj_set_flex_align(sc, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-  section_title(sc, "Nachlaufzeit");
-  s_vbus_status = status_row(sc, &s_vbus_dot, "USB: unbekannt");
+  section_title(sc, "Nachlaufzeit", "Auto power-off");
+  s_vbus_status = status_row(sc, &s_vbus_dot, ui_t("USB: unbekannt", "USB: unknown"));
   lv_obj_t *sh = row(sc, LV_FLEX_ALIGN_SPACE_BETWEEN);
-  label(sh, "Abschalten nach USB-Verlust", &font_ui_14, COL_MUTED);
+  ui_tr_label(sh, "Abschalten nach USB-Verlust", "Switch off after USB loss", &font_ui_14, COL_MUTED);
   s_shutdown_label = label(sh, "", &font_ui_20, 0xFFFFFF);
   shutdown_label_update(initial_shutdown_sec);
   slider(sc, 0, 10, initial_shutdown_sec / 30, shutdown_cb);
-  label(sc, "0 min = nie automatisch abschalten", &font_ui_14, COL_MUTED);
+  ui_tr_label(sc, "0 min = nie automatisch abschalten", "0 min = never switch off automatically", &font_ui_14, COL_MUTED);
 }
 
 // ---------------------------------------------------------------------
@@ -376,6 +382,14 @@ void settings_ui_set_data(const i3_data_t *d) {
   if (s_settings && lv_scr_act() == s_settings) apply_data();
 }
 
+// nach ui_set_lang(): veraenderliche Texte neu setzen
+void settings_ui_refresh_lang() {
+  if (!s_settings) return;
+  lv_label_set_text(s_api_pin_label, s_api_pin[0] ? s_api_pin : ui_t("(keiner)", "(none)"));
+  shutdown_label_update(s_shutdown_sec);
+  settings_ui_refresh();
+}
+
 void settings_ui_toggle() {
   if (!s_settings || !s_dashboard) return;
   if (lv_scr_act() == s_settings) {
@@ -394,18 +408,18 @@ void settings_ui_refresh() {
   lv_obj_set_style_bg_color(s_wifi_dot, lv_color_hex(wifi ? COL_GREEN : COL_RED), 0);
   char b[96];
   if (wifi && wican_pin_rejected()) {
-    lv_label_set_text(s_wifi_status, "API-PIN falsch");
+    lv_label_set_text(s_wifi_status, ui_t("API-PIN falsch", "Wrong API PIN"));
     lv_obj_set_style_bg_color(s_wifi_dot, lv_color_hex(COL_AMBER), 0);
   } else if (wifi) {
-    snprintf(b, sizeof(b), "Verbunden  %d dBm", wican_rssi());
+    snprintf(b, sizeof(b), ui_t("Verbunden  %d dBm", "Connected  %d dBm"), wican_rssi());
     lv_label_set_text(s_wifi_status, b);
   } else {
-    lv_label_set_text(s_wifi_status, "Nicht verbunden");
+    lv_label_set_text(s_wifi_status, ui_t("Nicht verbunden", "Not connected"));
   }
   if (wifi && s_have_data) {
     snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "   IP: %s   WiCAN %s", wican_ip().c_str(), s_last.fw);
   } else {
-    snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "%s", wifi ? "" : " - verbinde...");
+    snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "%s", wifi ? "" : ui_t(" - verbinde...", " - connecting..."));
   }
   lv_label_set_text(s_wifi_details, b);
 }
@@ -413,8 +427,9 @@ void settings_ui_refresh() {
 void settings_ui_set_esp_battery(int percent, float volts, bool charging) {
   if (!s_esp_batt_label) return;
   char b[48];
-  if (percent >= 0) snprintf(b, sizeof(b), "%d%%  %.2f V%s", percent, volts, charging ? "  (lädt)" : "");
-  else snprintf(b, sizeof(b), "--  %.2f V%s", volts, charging ? "  (lädt)" : "");
+  const char *chg = charging ? ui_t("  (lädt)", "  (charging)") : "";
+  if (percent >= 0) snprintf(b, sizeof(b), "%d%%  %.2f V%s", percent, volts, chg);
+  else snprintf(b, sizeof(b), "--  %.2f V%s", volts, chg);
   lv_label_set_text(s_esp_batt_label, b);
   float p = percent >= 0 ? (float)percent : 0.0f;
   battery_widget_set(&s_esp_batt, p, battery_widget_color_for_percent(p));
@@ -423,9 +438,9 @@ void settings_ui_set_esp_battery(int percent, float volts, bool charging) {
 void settings_ui_set_vbus_state(bool vbus_in, int seconds_left) {
   if (!s_vbus_status) return;
   lv_obj_set_style_bg_color(s_vbus_dot, lv_color_hex(vbus_in ? COL_GREEN : COL_RED), 0);
-  if (vbus_in) lv_label_set_text(s_vbus_status, "USB: erkannt");
+  if (vbus_in) lv_label_set_text(s_vbus_status, ui_t("USB: erkannt", "USB: present"));
   else if (seconds_left >= 0)
-    lv_label_set_text_fmt(s_vbus_status, "USB: weg - schaltet in %u:%02u ab", (unsigned)seconds_left / 60,
-                          (unsigned)seconds_left % 60);
-  else lv_label_set_text(s_vbus_status, "USB: nicht erkannt");
+    lv_label_set_text_fmt(s_vbus_status, ui_t("USB: weg - schaltet in %u:%02u ab", "USB: lost - off in %u:%02u"),
+                          (unsigned)seconds_left / 60, (unsigned)seconds_left % 60);
+  else lv_label_set_text(s_vbus_status, ui_t("USB: nicht erkannt", "USB: not detected"));
 }

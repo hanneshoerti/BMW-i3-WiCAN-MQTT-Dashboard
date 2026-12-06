@@ -5,6 +5,7 @@
 #include "config.h"
 #include "i3_can.h"
 #include "hw_wican.h"
+#include "i18n.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -33,7 +34,7 @@ static void start_sta(int n) {
   if (!ssid_of(n)[0]) n = 1 - n;
   if (!ssid_of(n)[0]) return;
   s_sta_net = n;
-  log_event("WLAN: verbinde mit \"%s\"", ssid_of(n));
+  log_event(TXT("WLAN: verbinde mit \"%s\"", "Wi-Fi: connecting to \"%s\""), ssid_of(n));
   WiFi.begin(ssid_of(n), pass_of(n));
   s_sta_connecting = true;
   s_sta_started = millis();
@@ -48,19 +49,19 @@ void net_begin() {
   WiFi.setHostname(cfg.hostname);
   WiFi.setAutoReconnect(false);   // Wiederverbinden steuern wir selbst (zwei Netze, Display)
   WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
-  log_event("Hotspot \"%s\" auf %s", cfg.ap_ssid, WiFi.softAPIP().toString().c_str());
+  log_event(TXT("Hotspot \"%s\" auf %s", "Hotspot \"%s\" on %s"), cfg.ap_ssid, WiFi.softAPIP().toString().c_str());
 
   if (config_has_wifi()) {
     start_sta(0);
   } else {
     s_dns.start(53, "*", WiFi.softAPIP());
     s_dns_on = true;
-    log_event("Einrichtung: Captive Portal aktiv");
+    log_event(TXT("Einrichtung: Captive Portal aktiv", "Setup: captive portal active"));
   }
 }
 
 static void on_sta_connected() {
-  log_event("WLAN: verbunden mit \"%s\", IP %s, %d dBm", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
+  log_event(TXT("WLAN: verbunden mit \"%s\", IP %s, %d dBm", "Wi-Fi: connected to \"%s\", IP %s, %d dBm"), WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
             WiFi.RSSI());
   digitalWrite(PIN_LED_CONNECTED, LOW);
   if (!s_mdns) {
@@ -83,7 +84,7 @@ void net_loop() {
     s_sta_connecting = false;
     on_sta_connected();
   } else if (!up && s_sta_was) {
-    log_event("WLAN: Verbindung verloren");
+    log_event(TXT("WLAN: Verbindung verloren", "Wi-Fi: connection lost"));
     digitalWrite(PIN_LED_CONNECTED, HIGH);
     s_sta_try_at = now + 2000;
   }
