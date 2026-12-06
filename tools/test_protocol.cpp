@@ -1,0 +1,108 @@
+/*
+ * Test der Dekodierung gegen einen echten Mitschnitt (BMW i3 94 Ah, 2017)
+ * ------------------------------------------------------------------------
+ * Die Frames stammen aus einem Bluetooth-Mitschnitt der App "electrified"
+ * (06.12.2026, ca. 15:05:50 - 15:06:02). Die erwarteten Werte zeigte die App
+ * zur selben Zeit an.
+ *
+ *   g++ -std=c++17 -I../firmware/BMW_i3_WiCAN test_protocol.cpp ../firmware/BMW_i3_WiCAN/i3_protocol.cpp -o t && ./t
+ */
+#include "i3_protocol.h"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+struct Case {
+  const char *name;
+  std::vector<std::string> frames;   // Daten der Frames vom Steuergeraet (je 8 Bytes, hex)
+};
+
+static std::vector<uint8_t> hex(const std::string &s) {
+  std::vector<uint8_t> v;
+  for (size_t i = 0; i + 1 < s.size();) {
+    if (s[i] == ' ') { i++; continue; }
+    v.push_back((uint8_t)strtol(s.substr(i, 2).c_str(), nullptr, 16));
+    i += 2;
+  }
+  return v;
+}
+
+static float g_val[V_COUNT];
+static bool g_have[V_COUNT];
+static void sink(int id, float v, void *) { g_val[id] = v; g_have[id] = true; }
+
+static int find_req(const char *name) {
+  for (int i = 0; i < I3_REQ_COUNT; i++) if (!strcmp(I3_REQS[i].name, name)) return i;
+  return -1;
+}
+
+int main() {
+  const Case cases[] = {
+    { "SOC",          { "F1 10 09 62 DD BC 03 DB", "F1 21 03 4F 00 6E FF FF" } },
+    { "Spannung",     { "F1 03 7F 22 78 FF FF FF", "F1 05 62 DD 68 98 50 FF" } },
+    { "Strom",        { "F1 10 07 62 DD 69 FF FF", "F1 21 FE 87 FF FF FF FF" } },
+    { "SOC HV",       { "F1 06 62 DD C4 1F B8 01" } },
+    { "Temperatur",   { "F1 10 09 62 DD C0 FE 0D", "F1 21 FE D5 FE 90 FF FF" } },
+    { "Zellspannung", { "F1 10 07 62 DD BF 0F DB", "F1 21 0F DF FF FF FF FF" } },
+    { "Kapazitaet",   { "F1 10 29 62 DF A0 21 9A", "F1 21 22 48 21 DB 9E 8D", "F1 22 9E B7 9E A3 FE 0D",
+                        "F1 23 FE D5 FE 90 FF FF", "F1 24 FF FF 23 44 1F BB", "F1 25 20 6E 20 00 FF FF",
+                        "F1 26 FF FF FF FF 23 44" } },
+    { "SOH",          { "F1 10 07 62 63 35 00 00", "F1 21 00 56 FF FF FF FF" } },
+    { "Reichweite",   { "F1 10 0B 62 42 0C 00 6C", "F1 21 00 66 00 66 00 A1" } },
+    { "Aussentemp",   { "F1 05 62 D1 12 44 44 FF" } },
+  };
+
+  int errors = 0;
+  for (const Case &c : cases) {
+    int ri = find_req(c.name);
+    if (ri < 0) { printf("FEHLT: %s\n", c.name); errors++; continue; }
+    IsoTpRx rx;
+    isotp_reset(rx);
+    bool done = false, fc = false;
+    for (const std::string &f : c.frames) {
+      std::vector<uint8_t> d = hex(f);
+      IsoTpResult r = isotp_feed(rx, d.data(), (int)d.size());
+      if (r == ISOTP_FC_NEEDED) fc = true;
+      if (r == ISOTP_ERROR) { printf("%s: ISO-TP-Fehler\n", c.name); errors++; }
+      if (r == ISOTP_DONE) done = true;
+    }
+    if (!done) { printf("%s: Antwort nicht vollstaendig\n", c.name); errors++; continue; }
+    if (c.frames.size() > 1 && !fc && c.frames[0].find("7F 22 78") == std::string::npos) {
+      printf("%s: Flow Control nicht angefordert\n", c.name); errors++;
+    }
+    if (!i3_decode(ri, rx.buf, rx.len, sink, nullptr)) { printf("%s: Dekodierung abgelehnt\n", c.name); errors++; }
+  }
+
+  // Erwartete Werte laut App-Anzeige (gerundet wie dort)
+  struct Exp { int id; float v; float tol; } exp[] = {
+    { V_SOC, 98.7f, 0.05f },  { V_SOC_MAX, 84.7f, 0.05f }, { V_SOC_MIN, 11.0f, 0.05f },
+    { V_VOLT, 390.0f, 0.5f }, { V_CURR, -3.77f, 0.005f },  { V_SOC_HV, 81.2f, 0.05f },
+    { V_T_MIN, -5.0f, 0.05f }, { V_T_MAX, -3.0f, 0.05f },  { V_T_AVG, -3.7f, 0.05f },
+    { V_C_MIN, 4.06f, 0.005f }, { V_C_MAX, 4.06f, 0.005f }, { V_C_AVG, 4.06f, 0.005f },
+    { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE, 102.0f, 0.01f },
+    { V_OUT_T, -6.0f, 0.01f },
+  };
+  for (const Exp &e : exp) {
+    bool ok = g_have[e.id] && std::fabs(g_val[e.id] - e.v) <= e.tol;
+    printf("%-16s %10.3f %s  (App: %.2f)\n", I3_VALS[e.id].key, g_have[e.id] ? g_val[e.id] : NAN, ok ? "OK " : "FALSCH", e.v);
+    if (!ok) errors++;
+  }
+  float p = g_val[V_VOLT] * g_val[V_CURR] / 1000.0f;
+  printf("%-16s %10.3f %s  (App: -1.47)\n", "leistung", p, std::fabs(p + 1.47f) < 0.01f ? "OK " : "FALSCH");
+  if (std::fabs(p + 1.47f) >= 0.01f) errors++;
+
+  // Sequenzfehler muss erkannt werden
+  {
+    IsoTpRx rx;
+    isotp_reset(rx);
+    auto a = hex("F1 10 09 62 DD BC 03 DB"), b = hex("F1 22 03 4F 00 6E FF FF");
+    isotp_feed(rx, a.data(), 8);
+    if (isotp_feed(rx, b.data(), 8) != ISOTP_ERROR) { printf("Sequenzfehler nicht erkannt\n"); errors++; }
+  }
+
+  printf(errors ? "\n%d FEHLER\n" : "\nAlle Tests bestanden.\n", errors);
+  return errors ? 1 : 0;
+}

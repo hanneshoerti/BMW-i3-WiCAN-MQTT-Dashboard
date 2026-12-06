@@ -1,0 +1,442 @@
+/*
+ * i3_can.cpp - siehe i3_can.h
+ */
+#include "i3_can.h"
+#include "hw_wican.h"
+#include "config.h"
+#include "driver/twai.h"
+#include <stdarg.h>
+
+#define REQ_TIMEOUT_MS       1000   // bis zur ersten Antwort bzw. zwischen den Frames
+#define REQ_PENDING_MS       3000   // nach "7F 22 78" (Steuergeraet braucht laenger)
+#define REQ_GAP_MS           15     // Pause zwischen zwei Anfragen
+#define LIVE_INTERVAL_MS     1000   // Spannung/Strom bei verbundenem Display
+#define DISPLAY_FAST_MS      5000   // uebrige Batteriewerte bei verbundenem Display
+#define DISPLAY_SLOW_MS      30000  // Reichweite usw. bei verbundenem Display
+#define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
+#define PROBE_INTERVAL_MS    300000 // Auto antwortet nicht: alle 5 min nachsehen
+#define MAX_PRIMARY_FAILS    3
+#define CHARGE_MIN_A         0.5f   // ab diesem Ladestrom ...
+#define CHARGE_HOLD_MS       60000  // ... und so lange am Stueck gilt "laedt"
+
+// ---------------------------------------------------------------------
+// Gemeinsame Daten (Task <-> Rest), geschuetzt durch s_mux
+// ---------------------------------------------------------------------
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static float s_val[V_COUNT];
+static uint32_t s_ts[V_COUNT];       // millis() der letzten Aktualisierung, 0 = nie
+static uint32_t s_dirty = 0;
+
+struct ReqState {
+  uint32_t last_try;
+  uint32_t last_ok;
+  uint32_t ok, fail;
+  char raw[120];
+  char err[24];
+};
+static ReqState s_req[32];
+
+static volatile bool s_allowed = false;
+static volatile bool s_display = false;
+static volatile bool s_driver_on = false;
+static volatile bool s_charging = false;
+static volatile uint32_t s_last_resp = 0;
+static volatile uint8_t s_bus = 0;   // 0 aus, 1 ok, 2 Fehler, 3 Bus-Off
+static int s_primary_fails = 0;
+static uint32_t s_charge_since = 0;
+
+// ---------------------------------------------------------------------
+// Ereignisprotokoll
+// ---------------------------------------------------------------------
+#define LOG_LINES 30
+static char s_log[LOG_LINES][96];
+static int s_log_head = 0, s_log_n = 0;
+static portMUX_TYPE s_log_mux = portMUX_INITIALIZER_UNLOCKED;
+
+void log_event(const char *fmt, ...) {
+  char msg[80];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(msg, sizeof(msg), fmt, ap);
+  va_end(ap);
+  uint32_t s = millis() / 1000;
+  char line[96];
+  snprintf(line, sizeof(line), "%02lu:%02lu:%02lu  %s", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60),
+           (unsigned long)(s % 60), msg);
+  portENTER_CRITICAL(&s_log_mux);
+  strlcpy(s_log[s_log_head], line, sizeof(s_log[0]));
+  s_log_head = (s_log_head + 1) % LOG_LINES;
+  if (s_log_n < LOG_LINES) s_log_n++;
+  portEXIT_CRITICAL(&s_log_mux);
+  Serial.println(line);
+}
+
+int log_count() { return s_log_n; }
+
+String log_line(int i) {
+  if (i < 0 || i >= s_log_n) return String();
+  char line[96];
+  portENTER_CRITICAL(&s_log_mux);
+  int idx = (s_log_head - 1 - i + LOG_LINES) % LOG_LINES;
+  strlcpy(line, s_log[idx], sizeof(line));
+  portEXIT_CRITICAL(&s_log_mux);
+  return String(line);
+}
+
+// ---------------------------------------------------------------------
+// LEDs
+// ---------------------------------------------------------------------
+static uint32_t s_led_off_at = 0;
+
+static void led_activity() {
+  digitalWrite(PIN_LED_ACTIVE, LOW);
+  s_led_off_at = millis() + 30;
+}
+
+static void led_service() {
+  if (s_led_off_at && (int32_t)(millis() - s_led_off_at) >= 0) {
+    digitalWrite(PIN_LED_ACTIVE, HIGH);
+    s_led_off_at = 0;
+  }
+}
+
+// ---------------------------------------------------------------------
+// TWAI-Treiber
+// ---------------------------------------------------------------------
+static bool driver_start() {
+  if (s_driver_on) return true;
+  twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT((gpio_num_t)PIN_CAN_TX, (gpio_num_t)PIN_CAN_RX, TWAI_MODE_NORMAL);
+  g.rx_queue_len = 32;
+  g.tx_queue_len = 4;
+  twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
+  // Nur Antworten der Steuergeraete (0x600..0x6FF) durchlassen
+  twai_filter_config_t f;
+  f.acceptance_code = (uint32_t)0x600 << 21;
+  f.acceptance_mask = ((uint32_t)0x0FF << 21) | 0x1FFFFF;
+  f.single_filter = true;
+  if (twai_driver_install(&g, &t, &f) != ESP_OK) {
+    log_event("CAN: Treiber-Installation fehlgeschlagen");
+    return false;
+  }
+  if (twai_start() != ESP_OK) {
+    twai_driver_uninstall();
+    log_event("CAN: Start fehlgeschlagen");
+    return false;
+  }
+  digitalWrite(PIN_CAN_STBY, LOW);  // Transceiver aktiv
+  s_driver_on = true;
+  s_bus = 1;
+  log_event("CAN: gestartet (500 kbit/s)");
+  return true;
+}
+
+static void driver_stop() {
+  if (!s_driver_on) return;
+  digitalWrite(PIN_CAN_STBY, HIGH);
+  twai_stop();
+  twai_driver_uninstall();
+  s_driver_on = false;
+  s_bus = 0;
+  log_event("CAN: gestoppt");
+}
+
+static void bus_health() {
+  if (!s_driver_on) return;
+  twai_status_info_t st;
+  if (twai_get_status_info(&st) != ESP_OK) return;
+  if (st.state == TWAI_STATE_BUS_OFF) {
+    if (s_bus != 3) log_event("CAN: Bus-Off, starte Wiederherstellung");
+    s_bus = 3;
+    twai_initiate_recovery();
+  } else if (st.state == TWAI_STATE_STOPPED) {
+    twai_start();   // nach erfolgreicher Wiederherstellung
+    s_bus = 1;
+  } else {
+    s_bus = (st.tx_error_counter > 127 || st.rx_error_counter > 127) ? 2 : 1;
+  }
+}
+
+static bool send_frame(const uint8_t *d8) {
+  twai_message_t m = {};
+  m.identifier = I3_TESTER_ID;
+  m.data_length_code = 8;
+  memcpy(m.data, d8, 8);
+  return twai_transmit(&m, pdMS_TO_TICKS(50)) == ESP_OK;
+}
+
+// ---------------------------------------------------------------------
+// Eine Anfrage ausfuehren (blockierend, nur im CAN-Task)
+// ---------------------------------------------------------------------
+static int run_request(const ReqDef &r, uint8_t *out, char *err, size_t err_len) {
+  twai_clear_receive_queue();
+  uint8_t req[8] = { r.ecu, 0x03, 0x22, (uint8_t)(r.did >> 8), (uint8_t)(r.did & 0xFF), 0, 0, 0 };
+  if (!send_frame(req)) {
+    strlcpy(err, "Senden fehlgeschlagen", err_len);
+    return -1;
+  }
+
+  static IsoTpRx rx;
+  isotp_reset(rx);
+  uint32_t deadline = millis() + REQ_TIMEOUT_MS;
+  const uint32_t rx_id = 0x600u + r.ecu;
+
+  while ((int32_t)(deadline - millis()) > 0) {
+    twai_message_t m;
+    if (twai_receive(&m, pdMS_TO_TICKS(10)) != ESP_OK) {
+      led_service();
+      continue;
+    }
+    if (m.extd || m.rtr || m.identifier != rx_id) continue;
+    led_activity();
+    switch (isotp_feed(rx, m.data, m.data_length_code)) {
+      case ISOTP_FC_NEEDED: {
+        uint8_t fc[8] = { r.ecu, 0x30, 0x00, 0x00, 0, 0, 0, 0 };
+        send_frame(fc);
+        deadline = millis() + REQ_TIMEOUT_MS;
+        break;
+      }
+      case ISOTP_PENDING:
+        deadline = millis() + REQ_PENDING_MS;
+        break;
+      case ISOTP_DONE:
+        memcpy(out, rx.buf, rx.len);
+        return rx.len;
+      case ISOTP_ERROR:
+        strlcpy(err, "Sequenzfehler", err_len);
+        return -1;
+      default:
+        break;
+    }
+  }
+  strlcpy(err, rx.multi ? "Antwort unvollständig" : "keine Antwort", err_len);
+  return -1;
+}
+
+// ---------------------------------------------------------------------
+// Werte speichern
+// ---------------------------------------------------------------------
+static void sink(int id, float v, void *ctx) {
+  (void)ctx;
+  if (id < 0 || id >= V_COUNT || isnan(v)) return;
+  portENTER_CRITICAL(&s_mux);
+  s_val[id] = v;
+  s_ts[id] = millis() | 1;   // nie 0
+  s_dirty |= (1u << id);
+  portEXIT_CRITICAL(&s_mux);
+}
+
+static void hex_into(char *dst, size_t len, const uint8_t *p, int n) {
+  size_t pos = 0;
+  dst[0] = 0;
+  for (int i = 0; i < n && pos + 4 < len; i++) {
+    pos += snprintf(dst + pos, len - pos, i ? " %02X" : "%02X", p[i]);
+  }
+  if (n * 3 > (int)len - 1 && pos + 4 < len) strlcat(dst, " …", len);
+}
+
+static uint32_t interval_for(const ReqDef &r) {
+  bool disp = s_display;
+  uint32_t fast = (uint32_t)cfg.poll_fast_s * 1000;
+  uint32_t slow = (uint32_t)cfg.poll_slow_s * 1000;
+  switch (r.kind) {
+    case K_LIVE: return disp ? LIVE_INTERVAL_MS : fast;
+    case K_FAST: return disp ? min(fast, (uint32_t)DISPLAY_FAST_MS) : fast;
+    case K_SLOW: return disp ? min(slow, (uint32_t)DISPLAY_SLOW_MS) : slow;
+    default:     return RAW_INTERVAL_MS;
+  }
+}
+
+static bool fresh(int id, uint32_t now, uint32_t max_age) {
+  return s_ts[id] && (now - s_ts[id]) < max_age;
+}
+
+static void derived_values(uint32_t now) {
+  float u = 0, i = 0;
+  bool have = false;
+  portENTER_CRITICAL(&s_mux);
+  if (fresh(V_VOLT, now, 3000) && fresh(V_CURR, now, 3000)) {
+    u = s_val[V_VOLT];
+    i = s_val[V_CURR];
+    have = true;
+  }
+  bool curr_fresh = fresh(V_CURR, now, 120000);
+  float curr = s_val[V_CURR];
+  portEXIT_CRITICAL(&s_mux);
+
+  if (have) sink(V_POWER, u * i / 1000.0f, nullptr);
+
+  // "Laedt": Strom fliesst laenger als CHARGE_HOLD_MS am Stueck in den Akku.
+  // Rekuperation beim Fahren dauert praktisch nie so lange ohne Unterbrechung.
+  if (curr_fresh && curr > CHARGE_MIN_A) {
+    if (!s_charge_since) s_charge_since = now;
+    s_charging = (now - s_charge_since) >= CHARGE_HOLD_MS;
+  } else {
+    s_charge_since = 0;
+    s_charging = false;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Task
+// ---------------------------------------------------------------------
+static void can_task(void *arg) {
+  (void)arg;
+  static uint8_t resp[ISOTP_MAX];
+  uint32_t last_probe = 0;
+
+  for (;;) {
+    led_service();
+
+    if (!s_allowed) {
+      if (s_driver_on) driver_stop();
+      s_charging = false;
+      vTaskDelay(pdMS_TO_TICKS(200));
+      continue;
+    }
+    if (!s_driver_on && !driver_start()) {
+      vTaskDelay(pdMS_TO_TICKS(5000));
+      continue;
+    }
+    bus_health();
+
+    uint32_t now = millis();
+    bool asleep = s_primary_fails >= MAX_PRIMARY_FAILS;
+
+    if (asleep && now - last_probe < PROBE_INTERVAL_MS) {
+      vTaskDelay(pdMS_TO_TICKS(200));
+      continue;
+    }
+
+    for (int i = 0; i < I3_REQ_COUNT && s_allowed; i++) {
+      const ReqDef &r = I3_REQS[i];
+      if (asleep && !r.primary) continue;
+      ReqState &st = s_req[i];
+      now = millis();
+      if (!asleep && st.last_try && now - st.last_try < interval_for(r)) continue;
+      st.last_try = now;
+      if (asleep) last_probe = now;
+
+      char err[24] = "";
+      int n = run_request(r, resp, err, sizeof(err));
+      bool ok = false;
+      if (n > 0 && resp[0] == 0x7F) {
+        snprintf(err, sizeof(err), "abgelehnt (NRC %02X)", n >= 3 ? resp[2] : 0);
+      } else if (n > 0) {
+        ok = i3_decode(i, resp, n, sink, nullptr);
+        if (!ok) strlcpy(err, "unerwartete Antwort", sizeof(err));
+      }
+
+      portENTER_CRITICAL(&s_mux);
+      if (n > 0) hex_into(st.raw, sizeof(st.raw), resp, n);
+      if (ok) {
+        st.ok++;
+        st.last_ok = millis();
+        st.err[0] = 0;
+      } else {
+        st.fail++;
+        strlcpy(st.err, err, sizeof(st.err));
+      }
+      portEXIT_CRITICAL(&s_mux);
+
+      if (r.primary) {
+        if (ok) {
+          if (s_primary_fails >= MAX_PRIMARY_FAILS) log_event("Auto antwortet wieder");
+          s_primary_fails = 0;
+          s_last_resp = millis();
+          asleep = false;
+        } else {
+          s_primary_fails++;
+          if (s_primary_fails == MAX_PRIMARY_FAILS) log_event("Batteriesteuergerät antwortet nicht (%s), frage seltener", err);
+          break;   // ohne Batteriesteuergeraet den Rest dieses Durchlaufs sparen
+        }
+      } else if (ok && r.ecu == ECU_SME) {
+        s_last_resp = millis();
+      }
+      vTaskDelay(pdMS_TO_TICKS(REQ_GAP_MS));
+    }
+
+    derived_values(millis());
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
+}
+
+// ---------------------------------------------------------------------
+// Oeffentliche Funktionen
+// ---------------------------------------------------------------------
+void i3_begin() {
+  pinMode(PIN_CAN_STBY, OUTPUT);
+  digitalWrite(PIN_CAN_STBY, HIGH);   // Standby, bis gesendet werden darf
+  pinMode(PIN_LED_ACTIVE, OUTPUT);
+  digitalWrite(PIN_LED_ACTIVE, HIGH);
+  memset(s_ts, 0, sizeof(s_ts));
+  memset(s_req, 0, sizeof(s_req));
+  xTaskCreate(can_task, "i3_can", 6144, nullptr, 3, nullptr);
+}
+
+void i3_set_allowed(bool allowed) {
+  if (allowed != s_allowed) log_event(allowed ? "Abfrage freigegeben" : "Abfrage pausiert");
+  if (allowed && !s_allowed) s_primary_fails = 0;   // gleich wieder normal abfragen
+  s_allowed = allowed;
+}
+
+bool i3_is_allowed() { return s_allowed; }
+
+void i3_set_display_active(bool active) { s_display = active; }
+
+void i3_shutdown() {
+  s_allowed = false;
+  uint32_t t0 = millis();
+  while (s_driver_on && millis() - t0 < 2000) delay(20);
+  digitalWrite(PIN_CAN_STBY, HIGH);
+}
+
+bool i3_get(int id, float &value, uint32_t *age_ms) {
+  if (id < 0 || id >= V_COUNT) return false;
+  portENTER_CRITICAL(&s_mux);
+  uint32_t ts = s_ts[id];
+  value = s_val[id];
+  portEXIT_CRITICAL(&s_mux);
+  if (age_ms) *age_ms = ts ? millis() - ts : UINT32_MAX;
+  return ts != 0;
+}
+
+uint32_t i3_take_dirty() {
+  portENTER_CRITICAL(&s_mux);
+  uint32_t d = s_dirty;
+  s_dirty = 0;
+  portEXIT_CRITICAL(&s_mux);
+  return d;
+}
+
+bool i3_charging() { return s_charging; }
+
+uint32_t i3_last_response_age_ms() {
+  uint32_t t = s_last_resp;
+  return t ? millis() - t : UINT32_MAX;
+}
+
+bool i3_responding() { return i3_last_response_age_ms() < 120000; }
+
+const char *i3_bus_state() {
+  switch (s_bus) {
+    case 1: return "ok";
+    case 2: return "Fehler";
+    case 3: return "Bus-Off";
+    default: return "aus";
+  }
+}
+
+void i3_req_info(int index, ReqInfo &out) {
+  memset(&out, 0, sizeof(out));
+  if (index < 0 || index >= I3_REQ_COUNT) return;
+  portENTER_CRITICAL(&s_mux);
+  const ReqState &st = s_req[index];
+  strlcpy(out.raw, st.raw, sizeof(out.raw));
+  strlcpy(out.last_err, st.err, sizeof(out.last_err));
+  out.ok = st.ok;
+  out.fail = st.fail;
+  uint32_t lo = st.last_ok;
+  portEXIT_CRITICAL(&s_mux);
+  out.age_ms = lo ? millis() - lo : UINT32_MAX;
+}

@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Protokoll-Test
+        run: |
+          g++ -std=c++17 -Wall -Ifirmware/BMW_i3_WiCAN tools/test_protocol.cpp firmware/BMW_i3_WiCAN/i3_protocol.cpp -o test_protocol
+          ./test_protocol
+      - name: PlatformIO
+        run: pip install platformio
+      - name: WiCAN-Firmware bauen
+        run: pio run -e wican
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bmw_i3_wican
+          path: .pio/build/wican/firmware.bin

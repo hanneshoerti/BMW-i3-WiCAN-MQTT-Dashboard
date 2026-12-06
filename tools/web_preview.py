@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""
+Vorschau der Weboberflaeche ohne Hardware.
+
+Liest HTML/CSS/JS direkt aus firmware/BMW_i3_WiCAN/web_pages.h, liefert die
+Seiten mit Beispieldaten aus und macht auf Wunsch Screenshots (Playwright).
+
+    python3 tools/web_preview.py              # http://localhost:8080
+    python3 tools/web_preview.py --shots      # docs/web_*.png
+"""
+import json
+import re
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = (ROOT / "firmware/BMW_i3_WiCAN/web_pages.h").read_text(encoding="utf-8")
+
+
+def block(name):
+    m = re.search(r"static const char " + name + r"\[\] PROGMEM = R\"HTML\((.*?)\)HTML\";", SRC, re.S)
+    return m.group(1)
+
+
+HEAD, FOOT = block("PAGE_HEAD"), block("PAGE_FOOT")
+NAV = [("/", "Status"), ("/config", "Einstellungen"), ("/update", "Update"), ("/dp", "Diagnose")]
+
+
+def page(title, active, body):
+    nav = "".join(f"<a href='{u}'{' class=\"act\"' if u == active else ''}>{t}</a>" for u, t in NAV)
+    return HEAD + f"<nav><span class='brand'>BMW i3 · WiCAN</span>{nav}</nav><div class='w'><h1>{title}</h1>" + body + FOOT
+
+
+API = {
+    "v": {"soc": 98.7, "soc_hv": 81.2, "soc_max": 84.7, "soc_min": 11.0, "spannung": 389.9, "strom": -3.77,
+          "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
+          "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
+          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0},
+    "mode": "wach", "awake": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
+    "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
+    "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
+    "fw": "1.0.0", "host": "bmw-i3", "heap": 151000, "up": 93784,
+}
+
+DP = {
+    "req": [
+        {"n": "SOC", "ecu": "07", "did": "DDBC", "raw": "62 DD BC 03 DB 03 4F 00 6E", "age": 1200, "ok": 412, "fail": 3, "err": ""},
+        {"n": "Spannung", "ecu": "07", "did": "DD68", "raw": "62 DD 68 98 50", "age": 400, "ok": 3120, "fail": 2, "err": ""},
+        {"n": "Strom", "ecu": "07", "did": "DD69", "raw": "62 DD 69 FF FF FE 87", "age": 300, "ok": 3118, "fail": 4, "err": ""},
+        {"n": "SOC HV", "ecu": "07", "did": "DDC4", "raw": "62 DD C4 1F B8 01", "age": 1300, "ok": 410, "fail": 0, "err": ""},
+        {"n": "Temperatur", "ecu": "07", "did": "DDC0", "raw": "62 DD C0 FE 0D FE D5 FE 90", "age": 1350, "ok": 410, "fail": 1, "err": ""},
+        {"n": "Zellspannung", "ecu": "07", "did": "DDBF", "raw": "62 DD BF 0F DB 0F DF", "age": 1400, "ok": 409, "fail": 0, "err": ""},
+        {"n": "Kapazitaet", "ecu": "07", "did": "DFA0", "raw": "62 DF A0 21 9A 22 48 21 DB 9E 8D 9E B7 9E A3 FE 0D FE D5 FE 90 FF FF FF FF 23 44 1F BB 20 6E 20 00 FF FF FF FF FF FF 23 44", "age": 21000, "ok": 31, "fail": 0, "err": ""},
+        {"n": "SOH", "ecu": "07", "did": "6335", "raw": "62 63 35 00 00 00 56", "age": 21100, "ok": 31, "fail": 0, "err": ""},
+        {"n": "Reichweite", "ecu": "60", "did": "420C", "raw": "62 42 0C 00 6C 00 66 00 66 00 A1", "age": 21200, "ok": 29, "fail": 2, "err": ""},
+        {"n": "Aussentemp", "ecu": "60", "did": "D112", "raw": "62 D1 12 44 44", "age": 21300, "ok": 29, "fail": 2, "err": ""},
+        {"n": "Lader DF25", "ecu": "15", "did": "DF25", "raw": "62 DF 25 00", "age": 240000, "ok": 4, "fail": 0, "err": ""},
+        {"n": "Lader DE86", "ecu": "15", "did": "DE86", "raw": "62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00", "age": 240000, "ok": 4, "fail": 0, "err": ""},
+    ],
+    "log": ["26:03:04  MQTT: verbunden mit 192.168.1.10:1883", "26:03:02  WLAN: verbunden mit \"Garage\", IP 192.168.1.57, -61 dBm",
+            "26:02:55  Bordnetz 14.1 V: Auto wach", "26:02:55  Abfrage freigegeben", "26:02:54  CAN: gestartet (500 kbit/s)",
+            "00:01:00  Firmware bestätigt (kein Rollback mehr)", "00:00:00  Start: BMW i3 WiCAN 1.0.0, Bordnetz 12.4 V"],
+}
+
+CONFIG_FORM = """<form><div class='card'><h2>Heim-WLAN</h2>
+<div class='row'><label>WLAN-Name</label><div style='display:flex;gap:8px'><input value='Garage'><button type='button' class='sm'>Suchen</button></div></div>
+<div class='row'><label>Passwort</label><input type='password' placeholder='gespeichert – leer lassen = unverändert'></div>
+<div class='row'><label>2. WLAN (optional)</label><input value='Zuhause'><div class='h'>z. B. Garage und Haus</div></div>
+<div class='row'><label>Gerätename</label><input value='bmw-i3'><div class='h'>erreichbar als http://name.local</div></div></div>
+<div class='card'><h2>Hotspot (Display &amp; Einrichtung)</h2>
+<div class='row'><label>Hotspot-Name</label><input value='BMW-i3'><div class='h'>muss im Display gleich eingestellt sein</div></div>
+<div class='row'><label>Hotspot-Passwort</label><input type='password' placeholder='gespeichert – leer lassen = unverändert'><div class='h'>mind. 8 Zeichen, Standard: i3dashboard</div></div>
+<div class='row'><label>API-PIN (Display)</label><input value=''><div class='h'>optional, 4–10 Ziffern, schützt /api/data. Im Display gleich eintragen. Leer = aus.</div></div></div>
+<div class='card'><h2>MQTT</h2>
+<div class='row'><label>MQTT aktiv</label><div><input type='checkbox' checked></div></div>
+<div class='row'><label>Server</label><input value='192.168.1.10'><div class='h'>IP oder Name des Brokers (ioBroker, Mosquitto, Home Assistant)</div></div>
+<div class='row'><label>Port</label><input value='1883'></div>
+<div class='row'><label>Topic-Präfix</label><input value='bmw_i3'><div class='h'>Topics: präfix/soc/state usw.</div></div>
+<div class='row'><label>Home-Assistant-Discovery</label><div><input type='checkbox' checked></div><div class='h'>legt alle Sensoren in Home Assistant automatisch an</div></div>
+<div class='row'><label>Namen in Home Assistant</label><select><option>Deutsch</option></select></div></div>
+<div class='card'><h2>Energie</h2><div class='info'>Der Adapter sendet nur, wenn das Bordnetz über der Wach-Schwelle liegt (DC/DC-Wandler aktiv: Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.</div>
+<div class='row'><label>Auto wach ab (V)</label><input value='13.2'><div class='h'>Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)</div></div>
+<div class='row'><label>Schlafmodus</label><div><input type='checkbox' checked></div><div class='h'>WLAN und CAN aus, wenn das Auto schläft (gleiches Verfahren wie die Original-Firmware)</div></div>
+<div class='row'><label>Schlafen nach (min)</label><input value='3'></div></div>
+<div class='btns'><input type='submit' value='Speichern &amp; neu starten'></div></form>"""
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, body, ctype="text/html; charset=utf-8"):
+        b = body.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        p = self.path.split("?")[0]
+        if p == "/":
+            self.send(page("BMW i3", "/", block("PAGE_STATUS")))
+        elif p == "/dp":
+            self.send(page("Diagnose", "/dp", block("PAGE_DIAG")))
+        elif p == "/update":
+            self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
+        elif p == "/config":
+            self.send(page("Einstellungen", "/config", CONFIG_FORM))
+        elif p == "/api":
+            self.send(json.dumps(API), "application/json")
+        elif p == "/api/dp":
+            self.send(json.dumps(DP), "application/json")
+        else:
+            self.send_error(404)
+
+
+def main():
+    srv = ThreadingHTTPServer(("127.0.0.1", 8080), H)
+    if "--shots" not in sys.argv:
+        print("http://localhost:8080")
+        srv.serve_forever()
+        return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        br = pw.chromium.launch(executable_path="/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
+        for path, name, w, full in [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
+                                    ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False)]:
+            pg = br.new_page(viewport={"width": w, "height": 900}, device_scale_factor=1 if w > 500 else 2)
+            pg.goto("http://127.0.0.1:8080" + path)
+            pg.wait_for_timeout(2500)
+            pg.screenshot(path=str(ROOT / f"docs/{name}.png"), full_page=full)
+            print(f"docs/{name}.png")
+        br.close()
+    srv.shutdown()
+
+
+if __name__ == "__main__":
+    main()

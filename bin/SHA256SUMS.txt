@@ -1,0 +1,2 @@
+056dff82d48baac1fe4a1673413dce554edf6ddfbc5da1f96eb7c235ef89c046  bmw_i3_wican_full.bin
+c9418089d4bb9d785739c45099d6dff3474c4a6117a5d05df3ad978feb85e335  bmw_i3_wican_ota.bin

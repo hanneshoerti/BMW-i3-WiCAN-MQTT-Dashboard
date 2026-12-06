@@ -1,0 +1,48 @@
+#pragma once
+/*
+ * wifi_link_wican.h - WLAN-Verbindung zum WiCAN-Hotspot
+ * ------------------------------------------------------------------------
+ * Aufbau wie im Surron-Combi-Dashboard: Das Display verbindet sich als
+ * WLAN-Client mit dem Hotspot des WiCAN und fragt /api/data per HTTP ab.
+ * Der Abruf laeuft in einem eigenen Task (Core 0), loop() uebernimmt nur
+ * fertige Ergebnisse - die Oberflaeche bleibt immer fluessig.
+ *
+ * Braucht "ArduinoJson" (Benoit Blanchon) 7.x.
+ */
+#include <Arduino.h>
+
+// Ein Messwert: valid = false, wenn der WiCAN null meldet (noch nie gelesen)
+struct i3_value_t {
+  float v;
+  bool valid;
+};
+
+struct i3_data_t {
+  i3_value_t soc, soc_hv, soc_max, soc_min;
+  i3_value_t volt, curr, power;
+  i3_value_t t_min, t_max, t_avg;
+  i3_value_t c_min, c_max, c_avg;
+  i3_value_t cap, cap_min, cap_max;
+  i3_value_t soh, range, out_t;
+  float vbat;          // 12-V-Bordnetz
+  bool awake;          // Auto wach (Bordnetz ueber der Schwelle)
+  bool responding;     // Batteriesteuergeraet antwortet
+  bool charging;
+  bool sta;            // WiCAN im Heim-WLAN
+  bool mqtt;           // WiCAN mit MQTT verbunden
+  char fw[12];         // Firmware-Version des WiCAN
+};
+
+typedef void (*wican_state_cb_t)(bool connected);
+typedef void (*wican_data_cb_t)(const i3_data_t *data);
+
+void wican_set_callbacks(wican_state_cb_t on_state, wican_data_cb_t on_data);
+void wican_start(const char *ssid, const char *pass);
+void wican_loop();                     // aus loop(), ruft die Callbacks im loop()-Kontext auf
+void wican_set_api_pin(const char *pin);
+uint32_t wican_data_age_ms();          // UINT32_MAX = noch nie
+bool wican_is_connected();
+int wican_rssi();
+String wican_ip();
+void wican_reconnect();
+bool wican_pin_rejected();             // letzter Abruf: HTTP 401
