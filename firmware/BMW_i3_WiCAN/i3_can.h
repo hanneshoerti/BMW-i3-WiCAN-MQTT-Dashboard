@@ -17,6 +17,9 @@ bool i3_is_allowed();
 // Display holt Daten -> Spannung/Strom jede Sekunde, uebrige Werte schneller
 void i3_set_display_active(bool active);
 
+// letzte Werte sofort im Flash sichern (vor dem Schlafmodus)
+void i3_store_values();
+
 // CAN komplett aus (Schlafmodus)
 void i3_shutdown();
 

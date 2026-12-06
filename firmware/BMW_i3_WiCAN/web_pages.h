@@ -17,7 +17,7 @@ static const char PAGE_HEAD[] PROGMEM = R"HTML(<!DOCTYPE html><html lang='{{lang
 <style>
 :root{
  --base:#16191d;--panel:#1d2126;--panel2:#242930;--line:#2f353d;--text:#e9edf2;--mute:#8c96a3;--faint:#5d6672;
- --blue:#1c69d4;--blue-hi:#4c9bff;--warn:#f2a33a;--crit:#e5484d;
+ --blue:#1c69d4;--blue-hi:#4c9bff;--chg:#2fb36b;--chg-hi:#5fdc94;--warn:#f2a33a;--crit:#e5484d;
  --disp:'Bahnschrift','DIN Alternate','DIN Next LT Pro','D-DIN','Roboto Condensed','Arial Narrow',system-ui,sans-serif;
  --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
  --txt:var(--text);--mut:var(--mute);--c:var(--blue-hi);--g:var(--blue-hi);--r:var(--crit);--o:var(--warn);--card:var(--panel);--card2:var(--panel2)}
@@ -86,15 +86,16 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .segs b.f{background:var(--blue)}.segs b.lo{background:var(--warn)}.segs b.cr{background:var(--crit)}
 .segs b.edge{background:linear-gradient(90deg,var(--blue) var(--p),#2a3038 var(--p))}
 .hero.chg .segs b.next{animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{0%,100%{background:#2a3038}50%{background:var(--blue-hi);box-shadow:0 0 14px var(--blue)}}
+@keyframes pulse{0%,100%{background:#2a3038}50%{background:var(--chg-hi);box-shadow:0 0 14px var(--chg)}}
 .flow{height:6px;border-radius:3px;background:#2a3038;overflow:hidden;position:relative;opacity:.35;transition:opacity .6s}
 .hero.chg .flow{opacity:1}
 .hero.chg .flow:after{content:'';position:absolute;inset:0;width:200%;
- background:repeating-linear-gradient(90deg,transparent 0 22px,var(--blue) 22px 52px,var(--blue-hi) 52px 60px,transparent 60px 90px);
+ background:repeating-linear-gradient(90deg,transparent 0 22px,var(--chg) 22px 52px,var(--chg-hi) 52px 60px,transparent 60px 90px);
  animation:flow 1.4s linear infinite}
 @keyframes flow{to{transform:translateX(-90px)}}
 .state{margin-top:12px;font-size:15px;color:var(--mute);min-height:1.5em}
-.hero.chg .state{color:var(--text)}.state b{font-weight:600;color:var(--blue-hi)}
+.hero.chg .state{color:var(--text)}.state b{font-weight:600;color:var(--chg-hi)}
+.hero.chg{border-color:color-mix(in srgb,var(--chg) 45%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--chg) 18%,transparent),0 18px 60px -30px var(--chg)}
 .range .big{font:600 clamp(44px,7vw,64px)/1 var(--disp);display:flex;align-items:baseline;gap:6px}
 .range .big small{font-size:.38em;color:var(--mute);font-weight:500}
 .modes{margin-top:16px;display:grid;gap:9px}
@@ -114,7 +115,8 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .ticks span{position:absolute;transform:translateX(-50%)}
 .zones{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-top:-2px}
 /* Laden */
-.charge{display:none;border-color:color-mix(in srgb,var(--blue) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 14%,var(--panel)),var(--panel))}
+.charge{display:none;border-color:color-mix(in srgb,var(--chg) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--chg) 16%,var(--panel)),var(--panel))}
+.charge h2{color:var(--chg-hi)}
 .charge.on{display:block}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
 .kv div span{display:block;color:var(--mute);font-size:13px}.kv div b{font:600 26px/1.2 var(--disp)}
@@ -269,7 +271,7 @@ function upd(d){last=Date.now();const v=d.v;
  const p=v.leistung,pf=$('pfill');
  if(p!=null){num('pv',Math.abs(p),Math.abs(p)<10?2:1);const x=Math.max(PMIN,Math.min(PMAX,-p));
   const a=(Math.min(x,0)-PMIN)/(PMAX-PMIN)*100,b=(Math.max(x,0)-PMIN)/(PMAX-PMIN)*100;pf.style.left=a+'%';pf.style.width=(b-a)+'%';
-  pf.style.background=p>0.05?'var(--blue-hi)':(-p>50?'var(--warn)':'var(--text)');
+  pf.style.background=p>0.05?(ch?'var(--chg-hi)':'var(--blue-hi)'):(-p>50?'var(--warn)':'var(--text)');
   $('pdir').textContent=p>0.05?'{{p_in}}':p<-0.05?'{{p_out}}':'{{p_none}}'}
  else{$('pv').firstChild.nodeValue='--';pf.style.width=0;$('pdir').innerHTML='&nbsp;'}
  // Laden

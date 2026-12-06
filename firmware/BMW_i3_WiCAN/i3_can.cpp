@@ -6,6 +6,7 @@
 #include "config.h"
 #include "i18n.h"
 #include "driver/twai.h"
+#include <Preferences.h>
 #include <stdarg.h>
 
 #define REQ_TIMEOUT_MS       1000   // bis zur ersten Antwort bzw. zwischen den Frames
@@ -17,6 +18,8 @@
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
 #define MAX_PRIMARY_FAILS    3
+#define RETRY_FAILED_MS      60000  // fehlgeschlagene Anfrage frueher wiederholen
+#define STORE_INTERVAL_MS    900000 // letzte Werte alle 15 min im Flash sichern (nur bei Aenderung)
 #define CHARGE_MIN_A         0.5f   // ab diesem Ladestrom ...
 #define CHARGE_HOLD_MS       60000  // ... und so lange am Stueck gilt "laedt"
 
@@ -26,7 +29,20 @@
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static float s_val[V_COUNT];
-static uint32_t s_ts[V_COUNT];       // millis() der letzten Aktualisierung, 0 = nie
+static uint32_t s_ts[V_COUNT];       // millis() der letzten Aktualisierung, 0 = nie, 1 = aus dem Flash (alt)
+
+// Diese Werte werden gesichert und nach einem Neustart als "letzte bekannte" angezeigt.
+// Nicht dabei: Strom, Leistung und alles zum Laden (waere nach dem Neustart irrefuehrend).
+static bool persist(int id) {
+  switch (id) {
+    case V_CURR: case V_POWER: case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+      return false;
+    default:
+      return true;
+  }
+}
+static bool s_store_dirty = false;
+static uint32_t s_last_store = 0;
 static uint32_t s_dirty = 0;
 
 struct ReqState {
@@ -222,8 +238,10 @@ static void sink(int id, float v, void *ctx) {
   if (id < 0 || id >= V_COUNT || isnan(v)) return;
   portENTER_CRITICAL(&s_mux);
   s_val[id] = v;
-  s_ts[id] = millis() | 1;   // nie 0
+  uint32_t t = millis();
+  s_ts[id] = t > 1 ? t : 2;   // 0 = nie, 1 = aus dem Flash
   s_dirty |= (1u << id);
+  if (persist(id)) s_store_dirty = true;
   portEXIT_CRITICAL(&s_mux);
 }
 
@@ -250,7 +268,52 @@ static uint32_t interval_for(const ReqDef &r) {
 }
 
 static bool fresh(int id, uint32_t now, uint32_t max_age) {
-  return s_ts[id] && (now - s_ts[id]) < max_age;
+  return s_ts[id] > 1 && (now - s_ts[id]) < max_age;
+}
+
+// ---------------------------------------------------------------------
+// Letzte Werte im Flash (Preferences "i3vals")
+// ---------------------------------------------------------------------
+struct StoredVals {
+  uint32_t mask;
+  float v[V_COUNT];
+};
+
+static void load_values() {
+  Preferences p;
+  if (!p.begin("i3vals", true)) return;
+  StoredVals sv;
+  size_t n = p.getBytes("v", &sv, sizeof(sv));
+  p.end();
+  if (n != sizeof(sv)) return;   // anderes Format (z. B. neue Werte) -> verwerfen
+  int cnt = 0;
+  for (int i = 0; i < V_COUNT; i++) {
+    if ((sv.mask & (1u << i)) && persist(i) && !isnan(sv.v[i])) {
+      s_val[i] = sv.v[i];
+      s_ts[i] = 1;
+      cnt++;
+    }
+  }
+  s_dirty = 0xFFFFFFFF;
+  log_event(TXT("%d letzte Werte aus dem Flash geladen", "%d last known values loaded from flash"), cnt);
+}
+
+void i3_store_values() {
+  StoredVals sv;
+  memset(&sv, 0, sizeof(sv));
+  portENTER_CRITICAL(&s_mux);
+  for (int i = 0; i < V_COUNT; i++) {
+    if (s_ts[i] && persist(i)) {
+      sv.mask |= (1u << i);
+      sv.v[i] = s_val[i];
+    }
+  }
+  s_store_dirty = false;
+  portEXIT_CRITICAL(&s_mux);
+  Preferences p;
+  p.begin("i3vals", false);
+  p.putBytes("v", &sv, sizeof(sv));
+  p.end();
 }
 
 static void derived_values(uint32_t now) {
@@ -330,6 +393,7 @@ static void can_task(void *arg) {
       if (!asleep && st.last_try && now - st.last_try < interval_for(r)) continue;
       st.last_try = now;
       if (asleep) last_probe = now;
+      uint32_t iv = interval_for(r);
 
       char err[24] = "";
       int n = run_request(r, resp, err, sizeof(err));
@@ -350,6 +414,8 @@ static void can_task(void *arg) {
       } else {
         st.fail++;
         strlcpy(st.err, err, sizeof(st.err));
+        // seltene Werte nicht erst nach 5 min wieder versuchen
+        if (iv > RETRY_FAILED_MS) st.last_try = millis() - iv + RETRY_FAILED_MS;
       }
       portEXIT_CRITICAL(&s_mux);
 
@@ -372,6 +438,10 @@ static void can_task(void *arg) {
     }
 
     derived_values(millis());
+    if (s_store_dirty && millis() - s_last_store >= STORE_INTERVAL_MS) {
+      s_last_store = millis();
+      i3_store_values();
+    }
     vTaskDelay(pdMS_TO_TICKS(50));
   }
 }
@@ -386,6 +456,8 @@ void i3_begin() {
   digitalWrite(PIN_LED_ACTIVE, HIGH);
   memset(s_ts, 0, sizeof(s_ts));
   memset(s_req, 0, sizeof(s_req));
+  load_values();
+  s_last_store = millis();
   xTaskCreate(can_task, "i3_can", 6144, nullptr, 3, nullptr);
 }
 
@@ -412,7 +484,7 @@ bool i3_get(int id, float &value, uint32_t *age_ms) {
   uint32_t ts = s_ts[id];
   value = s_val[id];
   portEXIT_CRITICAL(&s_mux);
-  if (age_ms) *age_ms = ts ? millis() - ts : UINT32_MAX;
+  if (age_ms) *age_ms = ts == 0 ? UINT32_MAX : ts == 1 ? 0x7FFFFFFF : millis() - ts;   // 1 = aus dem Flash: sehr alt
   return ts != 0;
 }
 

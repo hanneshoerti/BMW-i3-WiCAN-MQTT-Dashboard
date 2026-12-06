@@ -48,8 +48,9 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
-(Bezug 94 Ah neu), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden pulsiert der
-Akku blau wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden.
+(Bezug 94 Ah neu), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
+der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
+bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 
 <p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 

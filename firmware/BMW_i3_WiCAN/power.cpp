@@ -98,6 +98,7 @@ static void enter_sleep() {
   log_event(TXT("Schlafmodus (Bordnetz %.1f V)", "Sleep mode (12 V: %.1f V)"), s_vbat);
   if (s_sleep_hook) s_sleep_hook();
   i3_shutdown();
+  i3_store_values();
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   digitalWrite(PIN_LED_PWR, LOW);
