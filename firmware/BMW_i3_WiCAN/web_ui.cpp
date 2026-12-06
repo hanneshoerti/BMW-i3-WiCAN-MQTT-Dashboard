@@ -174,8 +174,9 @@ static void h_config_get() {
 
   b += "<div class='card'><h2>Heim-WLAN</h2>";
   b += "<div class='row'><label for='ssid'>WLAN-Name</label><div style='display:flex;gap:8px'>"
-       "<input id='ssid' name='ssid' list='nets' value='" + esc(cfg.wifi_ssid) + "'>"
-       "<button type='button' class='sm' id='sb' onclick='scan()'>Suchen</button></div></div><datalist id='nets'></datalist>";
+       "<input id='ssid' name='ssid' value='" + esc(cfg.wifi_ssid) + "' autocomplete='off'>"
+       "<button type='button' class='sm' id='sb' onclick='scan()'>Suchen</button></div>"
+       "<div id='nets' class='nets'></div></div>";
   b += row_pw("Passwort", "pass", cfg.wifi_pass[0]);
   b += row_in("2. WLAN (optional)", "ssid2", cfg.wifi2_ssid, "text", "z. B. Garage und Haus");
   b += row_pw("2. Passwort", "pass2", cfg.wifi2_pass[0]);
