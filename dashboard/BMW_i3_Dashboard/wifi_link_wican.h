@@ -48,3 +48,4 @@ int wican_rssi();
 String wican_ip();
 void wican_reconnect();
 bool wican_pin_rejected();             // letzter Abruf: HTTP 401
+int wican_wifi_status();               // WiFi.status() fuer die Statusanzeige (1 = Hotspot nicht gefunden, 4 = abgelehnt)

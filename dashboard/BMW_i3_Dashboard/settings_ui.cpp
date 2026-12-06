@@ -449,12 +449,23 @@ void settings_ui_refresh() {
     snprintf(b, sizeof(b), ui_t("Verbunden  %d dBm", "Connected  %d dBm"), wican_rssi());
     lv_label_set_text(s_wifi_status, b);
   } else {
-    lv_label_set_text(s_wifi_status, ui_t("Nicht verbunden", "Not connected"));
+    int st = wican_wifi_status();
+    if (st == 1)        // WL_NO_SSID_AVAIL
+      lv_label_set_text(s_wifi_status, ui_t("Hotspot nicht gefunden", "Hotspot not found"));
+    else if (st == 4)   // WL_CONNECT_FAILED
+      lv_label_set_text(s_wifi_status, ui_t("Anmeldung abgelehnt", "Login rejected"));
+    else
+      lv_label_set_text(s_wifi_status, ui_t("Nicht verbunden", "Not connected"));
   }
   if (wifi && s_have_data) {
     snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "   IP: %s   WiCAN %s", wican_ip().c_str(), s_last.fw);
   } else {
-    snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "%s", wifi ? "" : ui_t(" - verbinde...", " - connecting..."));
+    int st = wican_wifi_status();
+    const char *hint = wifi ? ""
+                     : st == 1 ? ui_t(" - außer Reichweite? WiCAN schläft?", " - out of range? WiCAN asleep?")
+                     : st == 4 ? ui_t(" - Passwort prüfen (dashboard_config.h)", " - check password (dashboard_config.h)")
+                               : ui_t(" - verbinde...", " - connecting...");
+    snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "%s", hint);
   }
   lv_label_set_text(s_wifi_details, b);
 }

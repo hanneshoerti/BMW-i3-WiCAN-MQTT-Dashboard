@@ -44,6 +44,7 @@ bool wican_is_connected() { return WiFi.status() == WL_CONNECTED; }
 int wican_rssi() { return wican_is_connected() ? WiFi.RSSI() : 0; }
 String wican_ip() { return wican_is_connected() ? WiFi.localIP().toString() : String(""); }
 bool wican_pin_rejected() { return s_pin_rejected; }
+int wican_wifi_status() { return (int)WiFi.status(); }
 
 uint32_t wican_data_age_ms() {
   if (!s_ever) return UINT32_MAX;
@@ -158,6 +159,12 @@ void wican_loop() {
     s_was_connected = connected;
     USBSerial.println(connected ? "[WLAN] Verbunden mit dem WiCAN" : "[WLAN] Verbindung zum WiCAN verloren");
     if (s_on_state) s_on_state(connected);
+  }
+  static uint32_t last_dbg = 0;
+  if (!connected && millis() - last_dbg > 10000) {   // im seriellen Monitor sichtbar, warum es nicht klappt
+    last_dbg = millis();
+    USBSerial.printf("[WLAN] nicht verbunden, Status %d (1 = Hotspot nicht gefunden, 4 = abgelehnt, 6 = getrennt)\n",
+                     (int)WiFi.status());
   }
   // Nur neu anstossen, wenn der letzte Versuch wirklich vorbei ist (nicht mitten in der Anmeldung)
   if (!connected && millis() - s_last_reconnect_ms >= RECONNECT_INTERVAL_MS) {

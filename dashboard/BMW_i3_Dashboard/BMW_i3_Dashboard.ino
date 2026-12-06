@@ -56,7 +56,7 @@
 #include "wifi_link_wican.h"
 #include "ui_lang.h"
 
-#define DASH_BUILD 5
+#define DASH_BUILD 6
 
 // Nachlaufzeit: AXP2101 meldet, ob USB (= Versorgung aus dem Auto) anliegt
 #define SHUTDOWN_SEC_DEFAULT 120
