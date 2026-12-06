@@ -298,6 +298,8 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   section_title(wc, "WiCAN (WLAN)", "WiCAN (Wi-Fi)");
   s_wifi_status = status_row(wc, &s_wifi_dot, ui_t("Nicht verbunden", "Not connected"));
   s_wifi_details = label(wc, "Hotspot: " WICAN_AP_SSID, &font_ui_14, COL_MUTED);
+  lv_obj_set_width(s_wifi_details, lv_pct(100));
+  lv_label_set_long_mode(s_wifi_details, LV_LABEL_LONG_WRAP);
   wide_button(wc, "Neu verbinden", "Reconnect", COL_TEAL, reconnect_cb);
 
   // ---------------- API-PIN ----------------
@@ -441,7 +443,7 @@ void settings_ui_refresh() {
   if (!s_settings || lv_scr_act() != s_settings) return;
   bool wifi = wican_is_connected();
   lv_obj_set_style_bg_color(s_wifi_dot, lv_color_hex(wifi ? COL_GREEN : COL_RED), 0);
-  char b[96];
+  char b[160];
   if (wifi && wican_pin_rejected()) {
     lv_label_set_text(s_wifi_status, ui_t("API-PIN falsch", "Wrong API PIN"));
     lv_obj_set_style_bg_color(s_wifi_dot, lv_color_hex(COL_AMBER), 0);
@@ -457,15 +459,25 @@ void settings_ui_refresh() {
     else
       lv_label_set_text(s_wifi_status, ui_t("Nicht verbunden", "Not connected"));
   }
-  if (wifi && s_have_data) {
+  if (wifi && wican_via_home()) {
+    snprintf(b, sizeof(b), ui_t("Heim-WLAN %s   WiCAN %s", "Home Wi-Fi %s   WiCAN %s"), wican_home_ssid(),
+             wican_target().c_str());
+  } else if (wifi && s_have_data) {
     snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "   IP: %s   WiCAN %s", wican_ip().c_str(), s_last.fw);
   } else {
-    int st = wican_wifi_status();
-    const char *hint = wifi ? ""
-                     : st == 1 ? ui_t(" - außer Reichweite? WiCAN schläft?", " - out of range? WiCAN asleep?")
-                     : st == 4 ? ui_t(" - Passwort prüfen (dashboard_config.h)", " - check password (dashboard_config.h)")
-                               : ui_t(" - verbinde...", " - connecting...");
-    snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID "%s", hint);
+    // Ergebnis der letzten Suche: sieht das Display den Hotspot ueberhaupt?
+    int n = wican_scan_count(), ch = wican_scan_channel();
+    if (n < 0) snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID " - %s", ui_t("suche...", "scanning..."));
+    else if (ch > 0)
+      snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " gefunden: %d dBm, Kanal %d - Anmeldung läuft (Passwort?)",
+                                  WICAN_AP_SSID " found: %d dBm, channel %d - logging in (password?)"),
+               wican_scan_rssi(), ch);
+    else if (wican_home_ssid()[0])
+      snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " nicht sichtbar, verbinde mit Heim-WLAN %s",
+                                  WICAN_AP_SSID " not visible, connecting to home Wi-Fi %s"), wican_home_ssid());
+    else
+      snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " nicht sichtbar (%d WLANs) - einmal beim Auto verbinden, dann klappt's auch im Haus",
+                                  WICAN_AP_SSID " not visible (%d networks) - connect once near the car, then it works indoors too"), n);
   }
   lv_label_set_text(s_wifi_details, b);
 }

@@ -19,6 +19,13 @@ String wican_ip() { return String("192.168.4.2"); }
 void wican_reconnect() {}
 void wican_set_api_pin(const char *) {}
 bool wican_pin_rejected() { return false; }
+int wican_wifi_status() { return 3; }
+int wican_scan_count() { return 9; }
+int wican_scan_rssi() { return -61; }
+int wican_scan_channel() { return 1; }
+bool wican_via_home() { return false; }
+const char *wican_home_ssid() { return "Heimnetz"; }
+String wican_target() { return String("192.168.4.1"); }
 
 #define W 368
 #define H 448

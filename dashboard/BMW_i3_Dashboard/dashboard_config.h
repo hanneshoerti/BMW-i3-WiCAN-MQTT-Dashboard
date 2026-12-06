@@ -12,6 +12,14 @@
 // Feste Adresse des WiCAN in seinem eigenen Hotspot
 #define WICAN_API_URL "http://192.168.4.1/api/data"
 
+// Optional: Heim-WLAN. Ist der Hotspot des WiCAN nicht in Reichweite (Display im Haus,
+// Auto in der Garage), verbindet sich das Display hiermit und holt die Werte vom WiCAN
+// ueber dessen Adresse im Heimnetz. Leer lassen = nur Hotspot.
+#define HOME_WIFI_SSID ""
+#define HOME_WIFI_PASS ""
+// Adresse des WiCAN im Heimnetz: Geraetename (mDNS, ohne ".local") oder feste IP, z. B. "10.0.1.100"
+#define WICAN_HOME_HOST "bmw-i3"
+
 // So oft werden die Werte abgefragt (ms). Der WiCAN fragt Spannung/Strom
 // bei verbundenem Display jede Sekunde beim Auto ab.
 #define WICAN_POLL_MS 500

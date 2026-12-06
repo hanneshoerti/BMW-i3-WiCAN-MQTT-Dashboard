@@ -48,4 +48,12 @@ int wican_rssi();
 String wican_ip();
 void wican_reconnect();
 bool wican_pin_rejected();             // letzter Abruf: HTTP 401
-int wican_wifi_status();               // WiFi.status() fuer die Statusanzeige (1 = Hotspot nicht gefunden, 4 = abgelehnt)
+int wican_wifi_status();
+// Letzte WLAN-Suche: Anzahl Netze (-1 = noch keine), Signal und Kanal des Hotspots (Kanal 0 = nicht gefunden)
+int wican_scan_count();
+bool wican_via_home();
+const char *wican_home_ssid();         // Heim-WLAN (leer = keins bekannt)                 // ueber das Heim-WLAN statt den Hotspot verbunden
+String wican_target();                 // Adresse des WiCAN, die gerade abgefragt wird
+int wican_scan_rssi();
+int wican_scan_channel();
+// (wican_wifi_status:               // WiFi.status() fuer die Statusanzeige (1 = Hotspot nicht gefunden, 4 = abgelehnt)

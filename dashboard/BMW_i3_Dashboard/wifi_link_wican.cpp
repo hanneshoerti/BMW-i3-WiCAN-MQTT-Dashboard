@@ -5,12 +5,15 @@
 #include "dashboard_config.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <ESPmDNS.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 #include <HWCDC.h>
 
 extern HWCDC USBSerial;
 
 #define RECONNECT_INTERVAL_MS 20000   // laufende Anmeldung nicht abbrechen (WPA2 + DHCP am WiCAN dauern teils > 5 s)
+#define CONNECT_GRACE_MS      15000   // so lange nach WiFi.begin() nichts anfassen
 #define WIFI_TASK_STACK 8192
 
 static wican_state_cb_t s_on_state = nullptr;
@@ -18,7 +21,6 @@ static wican_data_cb_t s_on_data = nullptr;
 static char s_ssid[33] = "";
 static char s_pass[65] = "";
 static bool s_was_connected = false;
-static uint32_t s_last_reconnect_ms = 0;
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static i3_data_t s_shared;
@@ -28,6 +30,85 @@ static volatile bool s_ever = false;
 static volatile bool s_pin_rejected = false;
 static char s_pin[12] = "";
 static TaskHandle_t s_task = nullptr;
+
+// Ergebnis der letzten WLAN-Suche (fuer die Detailseite und den seriellen Monitor)
+static volatile int s_scan_count = -1;    // -1 = noch nicht gesucht
+static volatile int s_scan_rssi = 0;
+static volatile int s_scan_channel = 0;   // 0 = Hotspot nicht gefunden
+static volatile bool s_force = false;
+static uint32_t s_last_attempt = 0;
+
+// Welches Netz: 0 = Hotspot des WiCAN, 1 = Heim-WLAN (WiCAN ueber seine Adresse im Heimnetz)
+static volatile int s_net = 0;
+static IPAddress s_home_ip;          // aufgeloeste Adresse des WiCAN im Heimnetz
+static bool s_mdns_started = false;
+// Heim-WLAN: aus dashboard_config.h oder automatisch vom WiCAN uebernommen (gespeichert)
+static char s_home_ssid[33] = HOME_WIFI_SSID;
+static char s_home_pass[65] = HOME_WIFI_PASS;
+static char s_home_host[33] = WICAN_HOME_HOST;
+static char s_home_ip_hint[16] = "";
+static bool s_home_checked = false;  // pro Hotspot-Verbindung einmal abfragen
+
+static void home_load() {
+  Preferences p;
+  if (!p.begin("i3home", true)) return;
+  if (p.isKey("ssid")) {
+    p.getString("ssid", s_home_ssid, sizeof(s_home_ssid));
+    p.getString("pass", s_home_pass, sizeof(s_home_pass));
+    p.getString("host", s_home_host, sizeof(s_home_host));
+    p.getString("ip", s_home_ip_hint, sizeof(s_home_ip_hint));
+  }
+  p.end();
+}
+
+// Im Hotspot: Heim-WLAN-Daten vom WiCAN holen, damit das Display spaeter auch im Haus verbindet
+static void home_fetch(const char *pin) {
+  HTTPClient http;
+  http.setConnectTimeout(1000);
+  http.setTimeout(1500);
+  String url = "http://192.168.4.1/api/home";
+  if (pin[0]) url += String("?pin=") + pin;
+  if (!http.begin(url.c_str())) return;
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) { http.end(); return; }   // alte WiCAN-Firmware oder PIN falsch
+  JsonDocument doc;
+  DeserializationError e = deserializeJson(doc, http.getString());
+  http.end();
+  s_home_checked = true;
+  if (e) return;
+  const char *ss = doc["ssid"] | "", *pw = doc["pass"] | "", *ho = doc["host"] | "", *ip = doc["ip"] | "";
+  if (!ss[0]) return;
+  if (strcmp(ss, s_home_ssid) || strcmp(pw, s_home_pass) || strcmp(ho, s_home_host) || strcmp(ip, s_home_ip_hint)) {
+    strlcpy(s_home_ssid, ss, sizeof(s_home_ssid));
+    strlcpy(s_home_pass, pw, sizeof(s_home_pass));
+    if (ho[0]) strlcpy(s_home_host, ho, sizeof(s_home_host));
+    strlcpy(s_home_ip_hint, ip, sizeof(s_home_ip_hint));
+    Preferences p;
+    if (p.begin("i3home", false)) {
+      p.putString("ssid", s_home_ssid);
+      p.putString("pass", s_home_pass);
+      p.putString("host", s_home_host);
+      p.putString("ip", s_home_ip_hint);
+      p.end();
+    }
+    USBSerial.printf("[WLAN] Heim-WLAN \"%s\" vom WiCAN uebernommen (WiCAN %s / %s.local)\n", s_home_ssid, ip, s_home_host);
+  }
+}
+
+static bool resolve_home_wican() {
+  if (s_home_ip.fromString(s_home_host)) return true;              // feste IP eingetragen
+  if (!s_mdns_started) s_mdns_started = MDNS.begin("bmw-i3-display");
+  IPAddress ip = MDNS.queryHost(s_home_host, 2000);
+  if (ip == IPAddress(0, 0, 0, 0)) {
+    // mDNS antwortet nicht (manche Router blocken das): zuletzt bekannte IP probieren
+    if (s_home_ip_hint[0] && s_home_ip.fromString(s_home_ip_hint)) return true;
+    USBSerial.printf("[WLAN] WiCAN \"%s.local\" im Heimnetz nicht gefunden\n", s_home_host);
+    return false;
+  }
+  s_home_ip = ip;
+  USBSerial.printf("[WLAN] WiCAN im Heimnetz: %s\n", ip.toString().c_str());
+  return true;
+}
 
 void wican_set_callbacks(wican_state_cb_t on_state, wican_data_cb_t on_data) {
   s_on_state = on_state;
@@ -67,11 +148,18 @@ static void poll_once() {
   portENTER_CRITICAL(&s_mux);
   strlcpy(pin, s_pin, sizeof(pin));
   portEXIT_CRITICAL(&s_mux);
-  String url = String(WICAN_API_URL);
+  String url;
+  if (s_net == 1) {
+    if (s_home_ip == IPAddress(0, 0, 0, 0) && !resolve_home_wican()) return;
+    url = "http://" + s_home_ip.toString() + "/api/data";
+  } else {
+    url = String(WICAN_API_URL);
+  }
   if (pin[0]) url += String("?pin=") + pin;
 
   if (!http.begin(url.c_str())) return;
   int code = http.GET();
+  if (code < 0 && s_net == 1) s_home_ip = IPAddress(0, 0, 0, 0);   // WiCAN hat evtl. neue IP -> neu aufloesen
   if (code != HTTP_CODE_OK) {
     s_pin_rejected = (code == 401);
     if (code == 401) USBSerial.println("[WLAN] /api/data -> 401: API-PIN fehlt oder falsch");
@@ -81,6 +169,7 @@ static void poll_once() {
   s_pin_rejected = false;
   String payload = http.getString();
   http.end();
+  if (s_net == 0 && !s_home_checked) home_fetch(pin);
 
   JsonDocument doc;
   if (deserializeJson(doc, payload)) return;
@@ -127,31 +216,81 @@ static void poll_once() {
   s_ever = true;
 }
 
+// Sucht nach dem Hotspot und meldet sich direkt bei ihm an (BSSID + Kanal aus der Suche).
+// Laeuft im WLAN-Task, damit die Oberflaeche waehrend der Suche (2-3 s) fluessig bleibt.
+static void scan_and_connect() {
+  s_home_checked = false;
+  WiFi.disconnect();
+  vTaskDelay(pdMS_TO_TICKS(100));
+  int n = WiFi.scanNetworks(false, false);
+  int best = -1, home = -1;
+  for (int i = 0; i < n; i++) {
+    if (WiFi.SSID(i) == s_ssid && (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best))) best = i;
+    if (s_home_ssid[0] && WiFi.SSID(i) == s_home_ssid && (home < 0 || WiFi.RSSI(i) > WiFi.RSSI(home))) home = i;
+  }
+  s_scan_count = n < 0 ? 0 : n;
+  USBSerial.printf("[WLAN] Suche: %d Netze, \"%s\" %s\n", n, s_ssid, best >= 0 ? "gefunden" : "NICHT gefunden");
+  for (int i = 0; i < n && i < 8; i++) {
+    USBSerial.printf("[WLAN]   %-24s %4d dBm  Kanal %2d\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.channel(i));
+  }
+  if (best >= 0) {                       // Hotspot hat Vorrang (im Auto)
+    s_net = 0;
+    s_scan_rssi = WiFi.RSSI(best);
+    s_scan_channel = WiFi.channel(best);
+    WiFi.begin(s_ssid, s_pass, WiFi.channel(best), WiFi.BSSID(best));
+  } else if (home >= 0) {                // sonst Heim-WLAN, WiCAN ueber das Heimnetz
+    s_net = 1;
+    s_scan_channel = 0;
+    s_home_ip = IPAddress(0, 0, 0, 0);
+    USBSerial.printf("[WLAN] Hotspot nicht da, verbinde mit Heim-WLAN \"%s\" (%d dBm)\n", s_home_ssid, WiFi.RSSI(home));
+    WiFi.begin(s_home_ssid, s_home_pass, WiFi.channel(home), WiFi.BSSID(home));
+  } else {
+    s_net = 0;
+    s_scan_channel = 0;
+    WiFi.begin(s_ssid, s_pass);
+  }
+  WiFi.scanDelete();
+  s_last_attempt = millis();
+}
+
 static void wifi_task(void *arg) {
   (void)arg;
   for (;;) {
-    if (WiFi.status() == WL_CONNECTED) poll_once();
-    vTaskDelay(pdMS_TO_TICKS(WICAN_POLL_MS));
+    if (WiFi.status() == WL_CONNECTED) {
+      poll_once();
+      vTaskDelay(pdMS_TO_TICKS(WICAN_POLL_MS));
+      continue;
+    }
+    uint32_t since = millis() - s_last_attempt;
+    if (s_force || (since >= RECONNECT_INTERVAL_MS) || (s_scan_count < 0 && since >= 3000)) {
+      s_force = false;
+      scan_and_connect();
+    }
+    vTaskDelay(pdMS_TO_TICKS(200));
   }
 }
+
+int wican_scan_count() { return s_scan_count; }
+bool wican_via_home() { return s_net == 1; }
+const char *wican_home_ssid() { return s_home_ssid; }
+String wican_target() { return s_net == 1 ? (s_home_ip == IPAddress(0, 0, 0, 0) ? String(s_home_host) + ".local" : s_home_ip.toString()) : String("192.168.4.1"); }
+int wican_scan_rssi() { return s_scan_rssi; }
+int wican_scan_channel() { return s_scan_channel; }
 
 void wican_start(const char *ssid, const char *pass) {
   strlcpy(s_ssid, ssid, sizeof(s_ssid));
   strlcpy(s_pass, pass, sizeof(s_pass));
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);            // keine Funk-Pausen: stabilere Verbindung zum Hotspot
-  WiFi.setAutoReconnect(true);
+  home_load();
+  WiFi.setAutoReconnect(false);    // Wiederverbinden macht der WLAN-Task (mit Suche)
   USBSerial.printf("[WLAN] Verbinde mit \"%s\"...\n", s_ssid);
   WiFi.begin(s_ssid, s_pass);
-  s_last_reconnect_ms = millis();
+  s_last_attempt = millis();
   if (!s_task) xTaskCreatePinnedToCore(wifi_task, "wican_wifi", WIFI_TASK_STACK, nullptr, 1, &s_task, 0);
 }
 
-void wican_reconnect() {
-  WiFi.disconnect();
-  WiFi.begin(s_ssid, s_pass);
-  s_last_reconnect_ms = millis();
-}
+void wican_reconnect() { s_force = true; }
 
 void wican_loop() {
   bool connected = wican_is_connected();
@@ -165,17 +304,6 @@ void wican_loop() {
     last_dbg = millis();
     USBSerial.printf("[WLAN] nicht verbunden, Status %d (1 = Hotspot nicht gefunden, 4 = abgelehnt, 6 = getrennt)\n",
                      (int)WiFi.status());
-  }
-  // Nur neu anstossen, wenn der letzte Versuch wirklich vorbei ist (nicht mitten in der Anmeldung)
-  if (!connected && millis() - s_last_reconnect_ms >= RECONNECT_INTERVAL_MS) {
-    wl_status_t st = WiFi.status();
-    if (st == WL_DISCONNECTED || st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL || st == WL_CONNECTION_LOST ||
-        st == WL_IDLE_STATUS) {
-      s_last_reconnect_ms = millis();
-      USBSerial.printf("[WLAN] Neuer Versuch (Status %d)\n", (int)st);
-      WiFi.disconnect();
-      WiFi.begin(s_ssid, s_pass);
-    }
   }
   if (s_has_new) {
     i3_data_t local;

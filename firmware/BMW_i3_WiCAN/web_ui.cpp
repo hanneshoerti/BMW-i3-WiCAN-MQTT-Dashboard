@@ -2,6 +2,7 @@
  * web_ui.cpp - siehe web_ui.h
  */
 #include "web_ui.h"
+#include <WiFi.h>
 #include "web_pages.h"
 #include "config.h"
 #include "version.h"
@@ -453,6 +454,27 @@ static void h_api_data() {
   server.send(200, "application/json", j);
 }
 
+// Uebergabe der Heim-WLAN-Daten an das Display. Nur im eigenen Hotspot des WiCAN
+// (Client 192.168.4.x) und mit API-PIN, falls gesetzt - nie ueber das Heimnetz.
+static void h_api_home() {
+  IPAddress c = server.client().remoteIP(), ap = WiFi.softAPIP();
+  bool on_ap = c[0] == ap[0] && c[1] == ap[1] && c[2] == ap[2];
+  if (!on_ap || (cfg.api_pin[0] && server.arg("pin") != cfg.api_pin)) {
+    server.send(403, "application/json", "{\"error\":\"forbidden\"}");
+    return;
+  }
+  const char *ssid = cfg.wifi_ssid, *pass = cfg.wifi_pass;
+  if (net_sta_connected() && cfg.wifi2_ssid[0] && WiFi.SSID() == cfg.wifi2_ssid) {
+    ssid = cfg.wifi2_ssid;
+    pass = cfg.wifi2_pass;
+  }
+  String j = "{\"ssid\":\"" + jesc(ssid) + "\",\"pass\":\"" + jesc(pass) + "\"";
+  j += ",\"host\":\"" + jesc(cfg.hostname) + "\"";
+  j += ",\"ip\":\"" + (net_sta_connected() ? WiFi.localIP().toString() : String("")) + "\"}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", j);
+}
+
 static void h_hist() {
   if (!auth()) return;
   server.sendHeader("Cache-Control", "no-store");
@@ -493,6 +515,7 @@ void web_begin() {
   server.on("/api", HTTP_GET, h_api);
   server.on("/api/dp", HTTP_GET, h_api_dp);
   server.on("/api/data", HTTP_GET, h_api_data);
+  server.on("/api/home", HTTP_GET, h_api_home);
   server.on("/scan", HTTP_GET, h_scan);
   server.on("/api/hist", HTTP_GET, h_hist);
   server.on("/reboot", HTTP_POST, h_reboot);
