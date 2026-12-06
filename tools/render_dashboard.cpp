@@ -92,6 +92,7 @@ int main(int argc, char **argv) {
   c.soc = V(54.2f); c.soc_hv = V(49.1f); c.volt = V(371.4f); c.curr = V(19.4f); c.power = V(7.2f);
   c.t_min = V(14.0f); c.t_max = V(16.0f); c.t_avg = V(15.1f); c.range = V(118); c.out_t = V(9.5f);
   c.c_min = V(3.861f); c.c_max = V(3.866f); c.charging = true;
+  c.ac_volt = V(230); c.ac_curr = V(31.8f); c.ac_power = V(7.31f); c.chg_remain = V(226);
   dashboard_set_data(&c);
   render((out + "/display_charging.raw").c_str());
 

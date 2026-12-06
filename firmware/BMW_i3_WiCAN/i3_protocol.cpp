@@ -29,6 +29,11 @@ const ValDef I3_VALS[V_COUNT] = {
   { "soh",            "Batteriegesundheit (SOH)",         "State of health",            "%",   nullptr,       "mdi:battery-heart-variant",  0, false },
   { "reichweite",     "Reichweite",                       "Range",                      "km",  "distance",    nullptr,                      0, false },
   { "aussentemp",     "Außentemperatur",                  "Outside temperature",        "°C",  "temperature", nullptr,                      1, false },
+  { "ac_spannung",    "AC-Spannung (Phase 1)",            "AC voltage (phase 1)",       "V",   "voltage",     nullptr,                      0, false },
+  { "ac_strom",       "AC-Ladestrom (Phase 1)",           "AC current (phase 1)",       "A",   "current",     nullptr,                      1, false },
+  { "ac_leistung",    "AC-Ladeleistung",                  "AC charging power",          "kW",  "power",       nullptr,                      2, false },
+  { "restladezeit",   "Restladezeit",                     "Remaining charge time",      "min", "duration",    nullptr,                      0, false },
+  { "ladestatus",     "Ladestatus (roh)",                 "Charging state (raw)",       nullptr, nullptr,     "mdi:ev-station",             0, true  },
 };
 
 const ReqDef I3_REQS[] = {
@@ -43,11 +48,12 @@ const ReqDef I3_REQS[] = {
   { "SOH",             ECU_SME,   0x6335, K_SLOW, false },
   { "Reichweite",      ECU_KOMBI, 0x420C, K_SLOW, false },
   { "Aussentemp",      ECU_KOMBI, 0xD112, K_SLOW, false },
+  { "Ladestatus",      ECU_LADER, 0xDF25, K_CHG,  false },
+  { "AC-Spannung",     ECU_LADER, 0xDE86, K_CHG,  false },
+  { "AC-Strom",        ECU_LADER, 0xDE87, K_CHG,  false },
+  { "Restladezeit",    ECU_LIM,   0xDE6E, K_CHG,  false },
   { "Kombi D107",      ECU_KOMBI, 0xD107, K_RAW,  false },
-  { "Lader DF25",      ECU_LADER, 0xDF25, K_RAW,  false },
   { "Lader DE84",      ECU_LADER, 0xDE84, K_RAW,  false },
-  { "Lader DE86",      ECU_LADER, 0xDE86, K_RAW,  false },
-  { "Lader DE87",      ECU_LADER, 0xDE87, K_RAW,  false },
   { "Lader DFBB",      ECU_LADER, 0xDFBB, K_RAW,  false },
 };
 const int I3_REQ_COUNT = sizeof(I3_REQS) / sizeof(I3_REQS[0]);
@@ -115,6 +121,24 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(4)) return false;
       out(V_OUT_T, p[3] / 2.0f - 40.0f);
       return true;
+    case 0xDF25:  // 62 DF 25 01 -> 1 = laedt ("CHARGING"), 0 = laedt nicht ("NOCHARGING")
+      if (!need(4)) return false;
+      out(V_CHG_STATE, (float)p[3]);
+      return true;
+    case 0xDE86:  // 62 DE 86 00 E6 ... -> 230 V an Phase 1 (0 ohne Ladekabel)
+      if (!need(5)) return false;
+      out(V_AC_VOLT, (float)u16(p, 3));
+      return true;
+    case 0xDE87:  // 62 DE 87 00 3B ... -> 5,9 A an Phase 1
+      if (!need(5)) return false;
+      out(V_AC_CURR, u16(p, 3) / 10.0f);
+      return true;
+    case 0xDE6E: {  // 61 Bytes, Bytes 57-58: Restladezeit in min (00 E2 = 226 min), FF FD = keine Ladung
+      if (!need(59)) return false;
+      uint16_t m = u16(p, 57);
+      out(V_CHG_REMAIN, m >= 0xFFF0 ? 0.0f : (float)m);
+      return true;
+    }
     default:
       return true;  // nur Rohdaten (K_RAW)
   }

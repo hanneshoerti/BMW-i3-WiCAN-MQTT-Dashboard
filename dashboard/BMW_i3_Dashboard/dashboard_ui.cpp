@@ -53,6 +53,7 @@ static lv_obj_t *volt_val, *amp_val, *sub_label;
 static lv_obj_t *range_val;
 static lv_obj_t *temp_val, *temp_bar;
 static lv_obj_t *out_val, *vbat_val;
+static lv_obj_t *out_prefix, *out_unit;   // Fusszeile links: Aussentemperatur oder Restladezeit
 
 static bool g_waiting = true;
 static const char *g_status_de = "BMW i3", *g_status_en = "BMW i3";
@@ -274,7 +275,13 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_t *bottom = row(parent, LV_FLEX_ALIGN_SPACE_BETWEEN);
   lv_obj_set_style_pad_hor(bottom, 8, 0);      // unten sind die Ecken weniger im Weg als oben
   lv_obj_set_style_pad_column(bottom, 12, 0);  // Mindestabstand, auch bei "Outside -18.5 °C"
-  out_val = add_value(value_row(bottom), "Außen", &font_val_28, "°C", &font_ui_20, "Outside");
+  lv_obj_t *ovr = value_row(bottom);
+  out_prefix = label(ovr, "", &font_ui_20, COL_MUTED, &font_val_28);
+  lv_obj_set_style_pad_right(out_prefix, 6, 0);
+  out_val = label(ovr, "--", &font_val_28, COL_VALUE);
+  out_unit = label(ovr, "°C", &font_ui_20, COL_MUTED, &font_val_28);
+  lv_obj_set_style_pad_left(out_unit, 4, 0);
+  lv_label_set_text(out_prefix, ui_t("Außen", "Outside"));
   vbat_val = add_value(value_row(bottom), LV_SYMBOL_BATTERY_FULL, &font_val_28, "V", &font_ui_20);   // 12-V-Bordnetz
 
   battery_widget_set(&batt, 0, COL_GREEN);
@@ -362,7 +369,17 @@ void dashboard_set_data(const i3_data_t *d) {
     lv_label_set_text(temp_val, "--");
   }
 
-  fmt(out_val, d->out_t, "%.1f");
+  // Fusszeile links: beim Laden die Restladezeit, sonst die Aussentemperatur
+  if (d->charging && d->chg_remain.valid && d->chg_remain.v > 0) {
+    int m = (int)d->chg_remain.v;
+    lv_label_set_text(out_prefix, ui_t("Rest", "Left"));
+    lv_label_set_text_fmt(out_val, "%d:%02d", m / 60, m % 60);
+    lv_label_set_text(out_unit, "h");
+  } else {
+    lv_label_set_text(out_prefix, ui_t("Außen", "Outside"));
+    fmt(out_val, d->out_t, "%.1f");
+    lv_label_set_text(out_unit, "°C");
+  }
   char vb[12];
   snprintf(vb, sizeof(vb), "%.1f", d->vbat);
   lv_label_set_text(vbat_val, vb);

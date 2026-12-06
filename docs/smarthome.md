@@ -32,6 +32,8 @@ cards:
     entities:
       - entity: sensor.bmw_i3_reichweite
       - entity: binary_sensor.bmw_i3_ladt
+      - entity: sensor.bmw_i3_ac_ladeleistung
+      - entity: sensor.bmw_i3_ladeende
       - entity: sensor.bmw_i3_hv_leistung
       - entity: sensor.bmw_i3_batterietemperatur
       - entity: sensor.bmw_i3_batteriegesundheit_soh

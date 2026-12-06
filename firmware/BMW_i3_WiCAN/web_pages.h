@@ -91,6 +91,12 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
   <div class='sub' id='rws'>&nbsp;</div>
  </div>
 </div>
+<div class='card' id='chg' style='display:none'><h2>⚡ {{ac_charging}}</h2><div class='tiles' style='margin:0'>
+ <div class='tile' style='background:#0f1a33'><div class='l'>{{power}}</div><div class='v c-g' id='c_p'>--</div><div class='s'>AC</div></div>
+ <div class='tile' style='background:#0f1a33'><div class='l'>{{ac_volt}}</div><div class='v' id='c_u'>--</div><div class='s'>{{phase1}}</div></div>
+ <div class='tile' style='background:#0f1a33'><div class='l'>{{ac_curr}}</div><div class='v' id='c_i'>--</div><div class='s'>{{phase1}}</div></div>
+ <div class='tile' style='background:#0f1a33'><div class='l'>{{chg_end}}</div><div class='v' id='c_e'>--</div><div class='s' id='c_r'></div></div>
+</div></div>
 <div class='tiles'>
  <div class='tile'><div class='l'>{{hv_volt}}</div><div class='v' id='t_u'>--</div><div class='s' id='s_u'></div></div>
  <div class='tile'><div class='l'>{{hv_curr}}</div><div class='v' id='t_i'>--</div><div class='s' id='s_i'></div></div>
@@ -124,7 +130,12 @@ function upd(d){last=Date.now();const v=d.v;
  pill('pd',d.disp?'{{disp_conn}}':'Display',d.disp?'p-ok':'p-off');
  const s=v.soc;$('bt').textContent=s==null?'--':f(s,1);$('bf').setAttribute('width',s==null?0:Math.max(0,Math.min(1,s/100))*194);$('bf').style.fill=cB(s||0);
  $('bs').textContent=d.chg?'⚡ {{charging}}':'';
- const p=v.leistung;if(p!=null){const m=Math.abs(p)>50?125:50,col=p>0.05?'#0f9':'#f55';$('gpm').textContent=m;const e=$('gp');e.style.strokeDashoffset=L*(1-Math.min(1,Math.abs(p)/m));e.style.stroke=col;
+ const ch=d.chg||(v.ac_spannung>0&&v.ac_strom>0);$('chg').style.display=ch?'':'none';
+ if(ch){$('c_p').textContent=f(v.ac_leistung,2)+' kW';$('c_u').textContent=f(v.ac_spannung,0)+' V';$('c_i').textContent=f(v.ac_strom,1)+' A';
+  const r=v.restladezeit;if(r>0){const e=new Date(Date.now()+r*60000);$('c_e').textContent=e.toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit'});
+   $('c_r').textContent='{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min');$('bs').textContent='⚡ {{charging}} · {{until}} '+$('c_e').textContent}
+  else{$('c_e').textContent='--';$('c_r').textContent=''}}
+ const p=v.leistung;if(p!=null){const m=p>0.05?(p>11?50:11):(Math.abs(p)>50?125:50),col=p>0.05?'#0f9':'#f55';$('gpm').textContent=m;const e=$('gp');e.style.strokeDashoffset=L*(1-Math.min(1,Math.abs(p)/m));e.style.stroke=col;
   $('gpt').textContent=f(Math.abs(p),Math.abs(p)<10?2:1);$('gps').textContent=p>0.05?'{{p_in}}':p<-0.05?'{{p_out}}':'{{p_none}}';}
  else{$('gpt').textContent='--';$('gp').style.strokeDashoffset=L;$('gps').innerHTML='&nbsp;'}
  $('rw').textContent=v.reichweite==null?'--':Math.round(v.reichweite);$('rws').textContent=v.aussentemp==null?'':'{{outside}} '+f(v.aussentemp,1)+' °C';

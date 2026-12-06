@@ -53,6 +53,14 @@ int main() {
     { "SOH",          { "F1 10 07 62 63 35 00 00", "F1 21 00 56 FF FF FF FF" } },
     { "Reichweite",   { "F1 10 0B 62 42 0C 00 6C", "F1 21 00 66 00 66 00 A1" } },
     { "Aussentemp",   { "F1 05 62 D1 12 44 44 FF" } },
+    // AC-Laden (06.12.2026 17:34, App: CHARGING, 230 V, 5,9 A, 1,4 kW, Ladeende 21:20)
+    { "Ladestatus",   { "F1 04 62 DF 25 01 FF FF" } },
+    { "AC-Spannung",  { "F1 10 0F 62 DE 86 00 E6", "F1 21 10 68 0F 42 8B 8B", "F1 22 00 00 00 00 FF FF" } },
+    { "AC-Strom",     { "F1 10 11 62 DE 87 00 3B", "F1 21 00 3C 08 20 00 A0", "F1 22 08 20 00 00 00 00" } },
+    { "Restladezeit", { "F1 10 3D 62 DE 6E 01 00", "F1 21 00 00 BA 03 00 01", "F1 22 01 81 B0 00 A6 00",
+                        "F1 23 02 02 13 00 07 00", "F1 24 00 00 00 00 19 0A", "F1 25 1F 32 14 0E 4B 1D",
+                        "F1 26 BE 00 00 00 00 00", "F1 27 00 1E 50 00 E2 E6", "F1 28 06 00 00 5C D9 00",
+                        "F1 29 05 9D 03 00 00 E2", "F1 2A 01 00 FF FF FF FF" } },
   };
 
   int errors = 0;
@@ -84,6 +92,8 @@ int main() {
     { V_C_MIN, 4.06f, 0.005f }, { V_C_MAX, 4.06f, 0.005f }, { V_C_AVG, 4.06f, 0.005f },
     { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE, 102.0f, 0.01f },
     { V_OUT_T, -6.0f, 0.01f },
+    { V_CHG_STATE, 1.0f, 0.01f }, { V_AC_VOLT, 230.0f, 0.5f }, { V_AC_CURR, 5.9f, 0.01f },
+    { V_CHG_REMAIN, 226.0f, 0.5f },   // 17:34 + 226 min = 21:20
   };
   for (const Exp &e : exp) {
     bool ok = g_have[e.id] && std::fabs(g_val[e.id] - e.v) <= e.tol;
@@ -93,6 +103,10 @@ int main() {
   float p = g_val[V_VOLT] * g_val[V_CURR] / 1000.0f;
   printf("%-16s %10.3f %s  (App: -1.47)\n", "leistung", p, std::fabs(p + 1.47f) < 0.01f ? "OK " : "FALSCH");
   if (std::fabs(p + 1.47f) >= 0.01f) errors++;
+
+  float acp = g_val[V_AC_VOLT] * g_val[V_AC_CURR] / 1000.0f;
+  printf("%-16s %10.3f %s  (App: 1.4)\n", "ac_leistung", acp, std::fabs(acp - 1.4f) < 0.05f ? "OK " : "FALSCH");
+  if (std::fabs(acp - 1.4f) >= 0.05f) errors++;
 
   // Sequenzfehler muss erkannt werden
   {

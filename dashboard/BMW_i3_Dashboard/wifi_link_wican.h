@@ -24,6 +24,7 @@ struct i3_data_t {
   i3_value_t c_min, c_max, c_avg;
   i3_value_t cap, cap_min, cap_max;
   i3_value_t soh, range, out_t;
+  i3_value_t ac_volt, ac_curr, ac_power, chg_remain;   // AC-Laden (Restzeit in min)
   float vbat;          // 12-V-Bordnetz
   bool awake;          // Auto wach (Bordnetz ueber der Schwelle)
   bool responding;     // Batteriesteuergeraet antwortet

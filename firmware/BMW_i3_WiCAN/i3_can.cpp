@@ -244,6 +244,7 @@ static uint32_t interval_for(const ReqDef &r) {
     case K_LIVE: return disp ? LIVE_INTERVAL_MS : fast;
     case K_FAST: return disp ? min(fast, (uint32_t)DISPLAY_FAST_MS) : fast;
     case K_SLOW: return disp ? min(slow, (uint32_t)DISPLAY_SLOW_MS) : slow;
+    case K_CHG:  return disp ? min(fast, (uint32_t)DISPLAY_FAST_MS) : fast;
     default:     return RAW_INTERVAL_MS;
   }
 }
@@ -263,11 +264,23 @@ static void derived_values(uint32_t now) {
   }
   bool curr_fresh = fresh(V_CURR, now, 120000);
   float curr = s_val[V_CURR];
+  bool ac = fresh(V_AC_VOLT, now, 120000) && fresh(V_AC_CURR, now, 120000);
+  float acu = s_val[V_AC_VOLT], aci = s_val[V_AC_CURR];
+  bool st_fresh = fresh(V_CHG_STATE, now, 120000);
+  float st = s_val[V_CHG_STATE];
   portEXIT_CRITICAL(&s_mux);
 
   if (have) sink(V_POWER, u * i / 1000.0f, nullptr);
+  if (ac) sink(V_AC_POWER, acu * aci / 1000.0f, nullptr);
 
-  // "Laedt": Strom fliesst laenger als CHARGE_HOLD_MS am Stueck in den Akku.
+  // "Laedt": bevorzugt der Ladestatus der Ladeelektronik (DF25)
+  if (st_fresh) {
+    s_charging = st >= 0.5f;
+    s_charge_since = 0;
+    return;
+  }
+
+  // Sonst: Strom fliesst laenger als CHARGE_HOLD_MS am Stueck in den Akku.
   // Rekuperation beim Fahren dauert praktisch nie so lange ohne Unterbrechung.
   if (curr_fresh && curr > CHARGE_MIN_A) {
     if (!s_charge_since) s_charge_since = now;

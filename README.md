@@ -46,9 +46,10 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 
 ## Bilder
 
-**Weboberfläche** (`http://bmw-i3.local`): Live-Werte alle 2 Sekunden.
+**Weboberfläche** (`http://bmw-i3.local`): Live-Werte alle 2 Sekunden. Beim Laden mit eigener Karte für
+Ladeleistung, Spannung, Strom und Ladeende.
 
-<p align="center"><img src="docs/web_status.png" alt="Weboberfläche" width="760"></p>
+<p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 
 | Einstellungen | Diagnose | Handy |
 |---|---|---|
@@ -80,11 +81,15 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 | Außentemperatur | `aussentemp` | °C | Kombiinstrument |
 | 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
 | Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |
-| Lädt | `laden` | ON/OFF | Strom > 0,5 A für mind. 60 s |
+| Lädt | `laden` | ON/OFF | Ladeelektronik (sonst: Strom > 0,5 A für 60 s) |
+| AC-Spannung / -Ladestrom (Phase 1) | `ac_spannung`, `ac_strom` | V, A | Ladeelektronik |
+| AC-Ladeleistung | `ac_leistung` | kW | Spannung × Strom |
+| Restladezeit | `restladezeit` | min | Ladeschnittstelle |
+| Ladeende | `ladeende` | Zeitpunkt | jetzt + Restladezeit |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
-Noch **nicht** entschlüsselt sind die Werte des Ladegeräts (Phasenspannung, Ladeleistung AC, Ladeende).
-Die Rohdaten sind aber schon unter *Diagnose* sichtbar. Hilfe willkommen, siehe [Mitmachen](#mitmachen).
+Beim AC-Laden ist bisher nur einphasiges Laden geprüft. Phase 2/3 an einer dreiphasigen Wallbox fehlen noch,
+siehe [Mitmachen](#mitmachen).
 
 ## Hardware
 
@@ -195,6 +200,7 @@ Farbe nur in Balken und Symbolen.
 - Leistung mit Balken (rot = Entnahme, grün = Laden/Rekuperation), Spannung und Strom jede Sekunde
 - Ladezustand groß mit Akku-Symbol, SOC HV und Zellspannungs-Differenz
 - Reichweite, Batterietemperatur mit Ampel, Außentemperatur, 12-V-Bordnetz
+- Beim Laden: Restladezeit unten links, Details zu AC-Spannung, -Strom und -Leistung
 - Statussymbole: CAN (Auto antwortet), MQTT, Heim-WLAN des WiCAN, Verbindung zum WiCAN
 - **Sprache:** kommt automatisch vom WiCAN (Einstellung „Sprache / Language“)
 - **BOOT-Taster:** Detailseite mit SOH, Kapazität, Zellen, SOC-Fenster, WLAN, API-PIN, Helligkeit, Display-Akku, Nachlaufzeit
@@ -276,7 +282,7 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 
 ## Mitmachen
 
-- **Ladegerät entschlüsseln:** Mitschnitt mit *electrified* während des AC-Ladens, Anleitung in
+- **Dreiphasig laden:** Mitschnitt mit *electrified* beim Laden an einer 11-kW-Wallbox, Anleitung in
   [docs/protocol.md](docs/protocol.md#mitschnitt-selbst-machen-android). Bitte mit Screenshot der App-Anzeige.
 - **Andere Baujahre / i3s / REx:** Rückmeldung, ob alle Werte stimmen. Die Seite *Diagnose* zeigt die Rohantworten.
 - Fehler und Wünsche als [Issue](../../issues).
@@ -302,7 +308,7 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
 cell voltage min/max/avg, capacity (Ah), SOH, range, outside temperature, 12 V battery, car awake, charging.
-Charger values are not decoded yet.
+While AC charging: charging state, AC voltage/current/power (phase 1), remaining time and charging end.
 
 **Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
 the stock firmware back if this one fails to start), or flash `bin/bmw_i3_wican_full.bin` at `0x0` via USB.

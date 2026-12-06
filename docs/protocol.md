@@ -55,25 +55,45 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
 | `D107` | vermutlich Geschwindigkeit | offen (`00 00` im Stand) | |
 
-## Ladeelektronik, Adresse `15`, Antwort `0x615`: noch offen
+## Ladeelektronik, Adresse `15`, Antwort `0x615`
 
-electrified fragt `DF25`, `DE84`, `DE86`, `DE87` und `DFBB` ab (Tab „AC Ladegerät“: Ladestatus, Ladeende,
-Phasenspannung, Strom, Leistung). Ohne Ladevorgang:
+Abgeglichen mit einem Mitschnitt beim AC-Laden (einphasig, 06.12.2026 17:34, App: *CHARGING, 230 V, 5,9 A,
+1,4 kW, Ladeende 21:20*) und einem ohne Ladekabel.
+
+| DID | Wert | Umrechnung | Laden | Ohne Kabel |
+|---|---|---|---|---|
+| `DF25` | Ladestatus | `u8[3]`: 1 = CHARGING, 0 = NOCHARGING | `01` | `00` |
+| `DE86` | AC-Spannung Phase 1 | `u16[3]` V | `00 E6` → 230 V | `00 00` |
+| `DE87` | AC-Strom Phase 1 | `u16[3]/10` A | `00 3B` → 5,9 A | `00 00` |
+
+AC-Leistung = Spannung × Strom (230 V × 5,9 A = 1,36 kW, App: 1,4 kW).
+
+Noch offen: in `DE87` folgt `u16[5]` = `00 3C` (6,0 A, vermutlich Sollstrom) und `00 A0` (16,0 A, vermutlich
+Maximalstrom). `DE84` und `DFBB` ändern sich beim Laden nur in einzelnen Bytes. Werte für Phase 2/3 brauchen einen
+Mitschnitt an einer dreiphasigen Wallbox.
 
 ```
-DF25  62 DF 25 00
-DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
-DE86  62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00
-DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
+Laden        DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
+             DE86  62 DE 86 00 E6 10 68 0F 42 8B 8B 00 00 00 00
+             DE87  62 DE 87 00 3B 00 3C 08 20 00 A0 08 20 00 00 00 00
+             DFBB  62 DF BB 00 00 00 04 07 FF 00 A0 07 FF 00 00 00 00
+Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
+             DE86  62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00
+             DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
 ```
 
-Die Firmware liest diese Kennungen alle 10 Minuten und zeigt sie unter **Diagnose**. Wer einen Mitschnitt
-**während des AC-Ladens** hat (mit Screenshot der electrified-Anzeige), bitte als Issue einreichen.
+## Ladeschnittstelle, Adresse `1A`, Antwort `0x61A`
+
+| DID | Wert | Umrechnung | Beispiel |
+|---|---|---|---|
+| `DE6E` | Restladezeit | `u16[57]` min, `FF FD` = keine Ladung | `00 E2` → 226 min (17:34 + 3:46 = **21:20**) |
+
+Die 61 Bytes lange Antwort enthält weitere Werte: `u16[42]/100` ist der SOC HV (`1E 50` → 77,6 %),
+`u16[44]` ebenfalls 226, `u8[46]` = `E6` (230), `u8[47]` = `06`. Bedeutung im Einzelnen noch offen.
 
 ## Sonstiges
 
 - Adresse `40`, DID `F190`: Fahrgestellnummer (ASCII)
-- Adresse `1A`, DID `DE6E`: lange Antwort, Bedeutung offen
 
 ## Mitschnitt selbst machen (Android)
 

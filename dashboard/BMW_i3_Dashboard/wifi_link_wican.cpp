@@ -105,6 +105,10 @@ static void poll_once() {
   d.soh = val(v["soh"]);
   d.range = val(v["reichweite"]);
   d.out_t = val(v["aussentemp"]);
+  d.ac_volt = val(v["ac_spannung"]);
+  d.ac_curr = val(v["ac_strom"]);
+  d.ac_power = val(v["ac_leistung"]);
+  d.chg_remain = val(v["restladezeit"]);
   d.vbat = doc["vbat"] | 0.0f;
   d.awake = (doc["awake"] | 0) != 0;
   d.responding = (doc["resp"] | 0) != 0;

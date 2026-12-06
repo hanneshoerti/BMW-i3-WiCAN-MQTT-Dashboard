@@ -70,6 +70,7 @@ static const ExtraDef EXTRAS[] = {
   { "binary_sensor", "auto_wach", "Auto wach",            "Car awake",           nullptr, "power",          "mdi:car-electric", false },
   { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
   { "sensor",        "zuletzt",   "Letzte Abfrage",       "Last update",         nullptr, "timestamp",      nullptr,            false },
+  { "sensor",        "ladeende",  "Ladeende",             "Charging end",        nullptr, "timestamp",      nullptr,            false },
   { "sensor",        "rssi",      "WLAN-Signal",          "Wi-Fi signal",        "dBm", "signal_strength",  nullptr,            true  },
   { "sensor",        "ip",        "IP-Adresse",           "IP address",          nullptr, nullptr,          "mdi:ip-network",   true  },
   { "sensor",        "uptime",    "Laufzeit Adapter",     "Adapter uptime",      "s",   "duration",         nullptr,            true  },
@@ -153,14 +154,23 @@ static void publish_status() {
   s_last_awake = power_car_awake();
   s_last_charging = i3_charging();
 
-  uint32_t age = i3_last_response_age_ms();
-  if (age != UINT32_MAX && net_time_valid()) {
-    time_t t = time(nullptr) - age / 1000;
+  auto iso = [](time_t t) {
     struct tm tmv;
     gmtime_r(&t, &tmv);
     char b[32];
     strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &tmv);
-    pub(tp("zuletzt"), b);
+    return String(b);
+  };
+  uint32_t age = i3_last_response_age_ms();
+  if (age != UINT32_MAX && net_time_valid()) pub(tp("zuletzt"), iso(time(nullptr) - age / 1000));
+
+  // Ladeende = jetzt + Restladezeit ("None" = unbekannt fuer Home Assistant)
+  float rest;
+  uint32_t rest_age;
+  if (i3_charging() && i3_get(V_CHG_REMAIN, rest, &rest_age) && rest > 0 && rest_age < 300000 && net_time_valid()) {
+    pub(tp("ladeende"), iso(time(nullptr) - rest_age / 1000 + (time_t)(rest * 60)));
+  } else {
+    pub(tp("ladeende"), "None");
   }
 }
 

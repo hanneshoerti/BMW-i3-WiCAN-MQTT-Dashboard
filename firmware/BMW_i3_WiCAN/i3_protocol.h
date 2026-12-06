@@ -20,7 +20,8 @@
 // Steuergeraete
 #define ECU_SME   0x07   // Batteriesteuergeraet (Hochvoltspeicher)
 #define ECU_KOMBI 0x60   // Kombiinstrument
-#define ECU_LADER 0x15   // Ladeelektronik
+#define ECU_LADER 0x15   // Ladeelektronik (AC)
+#define ECU_LIM   0x1A   // Ladeschnittstelle (Restladezeit)
 
 // ---------------------------------------------------------------------
 // Messwerte
@@ -32,6 +33,7 @@ enum ValId {
   V_C_MIN, V_C_MAX, V_C_AVG,
   V_CAP, V_CAP_MIN, V_CAP_MAX,
   V_SOH, V_RANGE, V_OUT_T,
+  V_AC_VOLT, V_AC_CURR, V_AC_POWER, V_CHG_REMAIN, V_CHG_STATE,
   V_COUNT
 };
 
@@ -55,6 +57,7 @@ enum ReqKind {
   K_LIVE = 0,  // Spannung/Strom: bei verbundenem Display jede Sekunde
   K_FAST,      // Batteriewerte
   K_SLOW,      // aendert sich selten
+  K_CHG,       // Laden (AC): wie K_FAST
   K_RAW        // noch nicht entschluesselt, nur Rohdaten fuer die Diagnose
 };
 

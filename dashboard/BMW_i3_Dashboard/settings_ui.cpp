@@ -27,7 +27,8 @@ static lv_obj_t *s_settings = nullptr;
 static lv_obj_t *s_dashboard = nullptr;
 
 // Batterie-Details: Name links, Wert rechts
-enum { D_SOH, D_CAP, D_CAPMM, D_CELLS, D_CELLAVG, D_TEMP, D_WINDOW, D_SOCHV, D_COUNT };
+enum { D_SOH, D_CAP, D_CAPMM, D_CELLS, D_CELLAVG, D_TEMP, D_WINDOW, D_SOCHV,
+       D_CHG, D_ACU, D_ACI, D_ACP, D_REST, D_COUNT };
 static lv_obj_t *s_detail[D_COUNT];
 static lv_obj_t *s_soh_bar;
 
@@ -277,6 +278,15 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   s_detail[D_SOCHV] = detail_row(bc, "SOC HV (brutto)", "SOC HV (gross)");
   s_detail[D_WINDOW] = detail_row(bc, "SOC-Fenster", "SOC window");
 
+  // ---------------- AC-Laden ----------------
+  lv_obj_t *cc = card(s_settings);
+  section_title(cc, "AC-Laden", "AC charging");
+  s_detail[D_CHG] = detail_row(cc, "Status", "Status");
+  s_detail[D_ACU] = detail_row(cc, "Spannung (Phase 1)", "Voltage (phase 1)");
+  s_detail[D_ACI] = detail_row(cc, "Strom (Phase 1)", "Current (phase 1)");
+  s_detail[D_ACP] = detail_row(cc, "Leistung", "Power");
+  s_detail[D_REST] = detail_row(cc, "Restladezeit", "Time left");
+
   // ---------------- WiCAN ----------------
   lv_obj_t *wc = card(s_settings);
   section_title(wc, "WiCAN (WLAN)", "WiCAN (Wi-Fi)");
@@ -373,6 +383,17 @@ static void apply_data() {
   if (d.soc_min.valid && d.soc_max.valid) {
     snprintf(b, sizeof(b), "%.1f - %.1f %%", d.soc_min.v, d.soc_max.v);
     set_detail(D_WINDOW, b);
+  }
+  set_detail(D_CHG, d.charging ? ui_t("lädt", "charging") : ui_t("lädt nicht", "not charging"));
+  if (d.ac_volt.valid) { snprintf(b, sizeof(b), "%.0f V", d.ac_volt.v); set_detail(D_ACU, b); }
+  if (d.ac_curr.valid) { snprintf(b, sizeof(b), "%.1f A", d.ac_curr.v); set_detail(D_ACI, b); }
+  if (d.ac_power.valid) { snprintf(b, sizeof(b), "%.2f kW", d.ac_power.v); set_detail(D_ACP, b); }
+  if (d.chg_remain.valid && d.chg_remain.v > 0) {
+    int m = (int)d.chg_remain.v;
+    snprintf(b, sizeof(b), "%d:%02d h", m / 60, m % 60);
+    set_detail(D_REST, b);
+  } else {
+    set_detail(D_REST, "--");
   }
 }
 

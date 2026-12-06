@@ -26,6 +26,7 @@ def block(name):
 
 HEAD, FOOT = block("PAGE_HEAD"), block("PAGE_FOOT")
 LANG = 1 if "--en" in sys.argv else 0
+CHARGING = "--charging" in sys.argv
 
 # Uebersetzungstabelle aus i18n.cpp lesen (wie i18n_apply in der Firmware)
 _lit = r'(?:\s*"(?:[^"\\]|\\.)*")+'
@@ -54,7 +55,8 @@ API = {
     "v": {"soc": 98.7, "soc_hv": 81.2, "soc_max": 84.7, "soc_min": 11.0, "spannung": 389.9, "strom": -3.77,
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
           "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
-          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0},
+          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0,
+          "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0},
     "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
@@ -131,7 +133,12 @@ class H(BaseHTTPRequestHandler):
                                   {"s": "Nachbar-5G", "r": -84, "e": 1}, {"s": "Garage", "r": -60, "e": 1},
                                   {"s": "Gast", "r": -66, "e": 0}]), "application/json")
         elif p == "/api":
-            a = dict(API)
+            a = json.loads(json.dumps(API))
+            if CHARGING:
+                a["v"].update(soc=93.2, soc_hv=77.6, spannung=371.4, strom=3.4, leistung=1.26, temp_avg=-1.9,
+                              temp_min=-3.0, temp_max=-0.8, ac_spannung=230, ac_strom=5.9, ac_leistung=1.36,
+                              restladezeit=226, ladestatus=1, reichweite=145, aussentemp=-7.0)
+                a["chg"] = 1
             if LANG:
                 a.update(mode="awake", mqtt="connected")
             self.send(json.dumps(a), "application/json")
@@ -151,8 +158,8 @@ def main():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path="/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
-        sfx = "_en" if LANG else ""
-        shots = [("/", "web_status", 1000, True)] if LANG else [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
+        sfx = ("_en" if LANG else "") + ("_charging" if CHARGING else "")
+        shots = [("/", "web_status", 1000, True)] if (LANG or CHARGING) else [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
                  ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False)]
         for path, name, w, full in shots:
             name += sfx
