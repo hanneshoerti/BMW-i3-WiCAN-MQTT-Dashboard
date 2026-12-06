@@ -65,8 +65,8 @@ DP = {
 }
 
 CONFIG_FORM = """<form><div class='card'><h2>Heim-WLAN</h2>
-<div class='row'><label>WLAN-Name</label><div style='display:flex;gap:8px'><input value='Garage'><button type='button' class='sm'>Suchen</button></div></div>
-<div class='row'><label>Passwort</label><input type='password' placeholder='gespeichert – leer lassen = unverändert'></div>
+<div class='row'><label>WLAN-Name</label><div style='display:flex;gap:8px'><input id='ssid' value='Garage'><button type='button' class='sm' id='sb' onclick='scan()'>Suchen</button></div><div id='nets' class='nets'></div></div>
+<div class='row'><label>Passwort</label><input id='pass' type='password' placeholder='gespeichert – leer lassen = unverändert'></div>
 <div class='row'><label>2. WLAN (optional)</label><input value='Zuhause'><div class='h'>z. B. Garage und Haus</div></div>
 <div class='row'><label>Gerätename</label><input value='bmw-i3'><div class='h'>erreichbar als http://name.local</div></div></div>
 <div class='card'><h2>Hotspot (Display &amp; Einrichtung)</h2>
@@ -108,7 +108,11 @@ class H(BaseHTTPRequestHandler):
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
-            self.send(page("Einstellungen", "/config", CONFIG_FORM))
+            self.send(page("Einstellungen", "/config", CONFIG_FORM + block("CONFIG_SCRIPT")))
+        elif p == "/scan":
+            self.send(json.dumps([{"s": "Garage", "r": -52, "e": 1}, {"s": "Zuhause", "r": -71, "e": 1},
+                                  {"s": "Nachbar-5G", "r": -84, "e": 1}, {"s": "Garage", "r": -60, "e": 1},
+                                  {"s": "Gast", "r": -66, "e": 0}]), "application/json")
         elif p == "/api":
             self.send(json.dumps(API), "application/json")
         elif p == "/api/dp":

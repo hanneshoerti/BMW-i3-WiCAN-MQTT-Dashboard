@@ -190,10 +190,25 @@ function up(){const f=document.getElementById('fw').files[0],m=document.getEleme
 // Einstellungen: Netzwerk-Scan
 // ---------------------------------------------------------------------
 static const char CONFIG_SCRIPT[] PROGMEM = R"HTML(
+<style>
+.nets{grid-column:2;display:flex;flex-direction:column;gap:6px}
+.nets button{display:flex;justify-content:space-between;align-items:center;width:100%;background:#0f1730;color:var(--txt);
+ border:1px solid #445;font-weight:500;text-align:left;padding:10px 12px}
+.nets button:hover,.nets button.sel{border-color:var(--c);background:#11263a}
+.nets small{color:var(--mut);font-weight:400;margin-left:10px;white-space:nowrap}
+@media(max-width:600px){.nets{grid-column:1}}
+</style>
 <script>
-async function scan(){const b=document.getElementById('sb');b.textContent='Suche ...';await fetch('/scan?start=1');
- for(let i=0;i<10;i++){await new Promise(r=>setTimeout(r,1200));const l=await(await fetch('/scan')).json();
-  if(l.length){const dl=document.getElementById('nets');dl.innerHTML='';l.sort((a,b)=>b.r-a.r).forEach(n=>{const o=document.createElement('option');o.value=n.s;o.label=n.r+' dBm';dl.appendChild(o)});
-   b.textContent=l.length+' Netze gefunden';document.getElementById('ssid').focus();return}}
- b.textContent='Nichts gefunden – nochmal'}
+function bars(r){return r>-55?'▂▄▆█':r>-67?'▂▄▆':r>-78?'▂▄':'▂'}
+function pick(b,s){document.getElementById('ssid').value=s;document.querySelectorAll('.nets button').forEach(x=>x.classList.remove('sel'));
+ b.classList.add('sel');const p=document.getElementById('pass');p.value='';p.focus()}
+async function scan(){const b=document.getElementById('sb'),box=document.getElementById('nets');b.textContent='Suche ...';box.innerHTML='';
+ try{await fetch('/scan?start=1');
+ for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,1200));const l=await(await fetch('/scan')).json();
+  if(l.length){const seen={};l.sort((a,c)=>c.r-a.r).filter(n=>!seen[n.s]&&(seen[n.s]=1)).forEach(n=>{
+    const e=document.createElement('button');e.type='button';e.innerHTML='<span></span><small></small>';
+    e.firstChild.textContent=(n.e?'🔒 ':'')+n.s;e.lastChild.textContent=bars(n.r)+' '+n.r+' dBm';
+    e.onclick=()=>pick(e,n.s);box.appendChild(e)});
+   b.textContent='Neu suchen';return}}
+ b.textContent='Nichts gefunden – nochmal'}catch(e){b.textContent='Fehler – nochmal'}}
 </script>)HTML";
