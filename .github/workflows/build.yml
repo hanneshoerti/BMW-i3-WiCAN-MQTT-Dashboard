@@ -1,26 +1,60 @@
 name: Build
 
+# Baut bei jedem Push beide Firmwares und prueft das Protokoll.
+# Beim Veroeffentlichen eines Releases werden die fertigen Dateien automatisch angehaengt.
 on:
   push:
+    branches: [main]
   pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  firmware:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Protokoll-Test
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Protokoll-Test (echter Mitschnitt)
         run: |
           g++ -std=c++17 -Wall -Ifirmware/BMW_i3_WiCAN tools/test_protocol.cpp firmware/BMW_i3_WiCAN/i3_protocol.cpp -o test_protocol
           ./test_protocol
-      - name: PlatformIO
+
+      - name: PlatformIO installieren
         run: pip install platformio
+
       - name: WiCAN-Firmware bauen
         run: pio run -e wican
+
+      - name: Display-Bibliotheken holen
+        run: ./tools/fetch_display_libs.sh
+
+      - name: Display-Firmware bauen
+        run: pio run -e dashboard
+
+      - name: Fertige Dateien erzeugen
+        run: ./tools/make_bins.sh
+
       - uses: actions/upload-artifact@v4
         with:
-          name: bmw_i3_wican
-          path: .pio/build/wican/firmware.bin
+          name: firmware-${{ github.sha }}
+          path: bin/
+
+      - name: An das Release anhängen
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" bin/*.bin bin/SHA256SUMS.txt --clobber

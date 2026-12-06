@@ -103,6 +103,9 @@ Fertige Dateien liegen im Ordner [`bin/`](bin):
 |---|---|
 | `bmw_i3_wican_ota.bin` | Update über eine Weboberfläche (Original-Firmware oder diese) |
 | `bmw_i3_wican_full.bin` | Komplett-Image für USB, an Adresse `0x0` |
+| `bmw_i3_dashboard_full.bin` | Display (optional), Komplett-Image für USB, an Adresse `0x0` |
+
+Die Dateien baut GitHub bei jedem Release automatisch neu und hängt sie an (siehe *Releases* rechts).
 
 ### Variante A: über die Weboberfläche der Original-Firmware (empfohlen)
 
@@ -197,7 +200,12 @@ Farbe nur in Balken und Symbolen.
 - **BOOT-Taster:** Detailseite mit SOH, Kapazität, Zellen, SOC-Fenster, WLAN, API-PIN, Helligkeit, Display-Akku, Nachlaufzeit
 - **Nachlaufzeit:** schaltet sich nach dem Abstellen selbst ab, wenn die USB-Versorgung wegfällt (0–5 min)
 
-**Bauen** (Arduino-IDE), Sketch-Ordner [`dashboard/BMW_i3_Dashboard`](dashboard/BMW_i3_Dashboard):
+**Fertig flashen:** `bin/bmw_i3_dashboard_full.bin` mit dem [Espressif Web-Flasher](https://espressif.github.io/esptool-js/)
+an Adresse `0x0` schreiben. Das geht, solange der Hotspot des WiCAN `BMW-i3` mit Passwort `i3dashboard` heißt.
+Wer ihn umbenennt, baut das Display selbst.
+
+**Selbst bauen** mit PlatformIO: `./tools/fetch_display_libs.sh`, dann `pio run -e dashboard`.
+Oder mit der Arduino-IDE, Sketch-Ordner [`dashboard/BMW_i3_Dashboard`](dashboard/BMW_i3_Dashboard):
 
 1. Boardpaket *esp32* von Espressif (3.1 oder neuer).
 2. Bibliotheken: **lvgl 8.4.0** (nicht 9.x), **ArduinoJson 7**, **XPowersLib**, außerdem *GFX Library for Arduino*,
@@ -224,9 +232,15 @@ Notfalls per USB mit den Werkzeugen und Anleitungen von MeatPi.
 
 ```
 pip install platformio
-pio run -e wican                 # baut .pio/build/wican/firmware.bin
+pio run -e wican                 # WiCAN-Firmware
 pio run -e wican -t upload       # per USB flashen
+./tools/fetch_display_libs.sh    # einmalig: Bibliotheken für das Display
+pio run -e dashboard             # Display-Firmware
+./tools/make_bins.sh             # fertige Dateien nach bin/
 ```
+
+**GitHub Actions** baut bei jedem Push beide Firmwares und prüft das Protokoll. Beim Veröffentlichen eines Releases
+hängt es die fertigen Dateien automatisch an.
 
 Arduino-IDE: Sketch-Ordner `firmware/BMW_i3_WiCAN`, Board *ESP32C3 Dev Module*, *USB CDC On Boot: Enabled*,
 Flash 4 MB, Bibliothek *PubSubClient*. Die `partitions.csv` im Ordner wird automatisch verwendet.
@@ -238,6 +252,8 @@ Tests und Werkzeuge in [`tools/`](tools):
 | `test_protocol.cpp` | prüft ISO-TP und Umrechnungen gegen den echten Mitschnitt |
 | `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots) |
 | `render_dashboard.sh` | rendert die Display-Ansichten mit LVGL am PC |
+| `fetch_display_libs.sh` | holt die Display-Bibliotheken (Waveshare-Paket, ArduinoJson) |
+| `make_bins.sh` | erzeugt die Dateien in `bin/` aus den Builds |
 
 ## Wie funktioniert das?
 
