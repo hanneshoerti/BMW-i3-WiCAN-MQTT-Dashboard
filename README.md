@@ -1,0 +1,300 @@
+# BMW i3 · WiCAN · MQTT & Dashboard
+
+**Eigene Firmware für den [MeatPi WiCAN-OBD](https://www.crowdsupply.com/meatpi-electronics/wican) (ESP32-C3),
+die den BMW i3 ins Smart Home bringt.** Einstecken, einrichten, fertig: Ladezustand, Reichweite, Leistung,
+Batteriegesundheit (SOH), Temperaturen und Zellspannungen landen per MQTT in **Home Assistant** (automatisch per
+Discovery) oder **ioBroker**. Dazu gibt es eine Weboberfläche mit Live-Dashboard und optional ein AMOLED-Display
+als Zusatzinstrument im Auto.
+
+*English: Custom firmware for the MeatPi WiCAN-OBD (ESP32-C3, not Pro) that reads the BMW i3 (I01) high-voltage
+battery and publishes SOC, range, power, SOH, temperatures and cell voltages via MQTT with Home Assistant
+auto-discovery (works with ioBroker too). Includes a live web dashboard and an optional AMOLED display.
+[English summary below](#english).*
+
+<p align="center"><img src="docs/overview.svg" alt="Übersicht" width="860"></p>
+
+> [!WARNING]
+> **Nutzung auf eigene Gefahr.** Dies ist ein privates Hobbyprojekt, nicht von BMW oder MeatPi.
+> Das Flashen fremder Firmware kann den Adapter unbrauchbar machen („bricken“), Eingriffe über die
+> Diagnosebuchse können Fehlermeldungen im Fahrzeug auslösen oder die 12-V-Batterie belasten.
+> Es gibt **keine Gewährleistung und keine Haftung** für Schäden an Adapter, Fahrzeug, Batterie oder sonstigem
+> (siehe [Lizenz](LICENSE)). Die Firmware sendet ausschließlich **lesende** Diagnose-Anfragen (Service `0x22`)
+> und nur, wenn das Auto ohnehin wach ist.
+
+> [!NOTE]
+> **Status: Beta.** Alle Anfragen und Umrechnungen sind am echten Auto geprüft (BMW i3 94 Ah, 2017) und gegen die
+> App *electrified* abgeglichen. Diese Firmware selbst ist neu: Rückmeldungen und Fehlerberichte gerne als
+> [Issue](../../issues).
+
+## Inhalt
+
+- [Bilder](#bilder)
+- [Was wird ausgelesen?](#was-wird-ausgelesen)
+- [Hardware](#hardware)
+- [Installation](#installation)
+- [Einrichtung](#einrichtung)
+- [Home Assistant & ioBroker](#home-assistant--iobroker)
+- [MQTT-Topics](#mqtt-topics)
+- [Energie: weckt das Auto nie](#energie-weckt-das-auto-nie)
+- [Display im Auto (optional)](#display-im-auto-optional)
+- [Zurück zur Original-Firmware](#zurück-zur-original-firmware)
+- [Selbst bauen](#selbst-bauen)
+- [Wie funktioniert das?](#wie-funktioniert-das)
+- [Mitmachen](#mitmachen)
+- [English](#english)
+
+## Bilder
+
+**Weboberfläche** (`http://bmw-i3.local`): Live-Werte alle 2 Sekunden.
+
+<p align="center"><img src="docs/web_status.png" alt="Weboberfläche" width="760"></p>
+
+| Einstellungen | Diagnose | Handy |
+|---|---|---|
+| <img src="docs/web_config.png" width="300"> | <img src="docs/web_diagnose.png" width="300"> | <img src="docs/web_mobile.png" width="150"> |
+
+**Display im Auto** (Waveshare ESP32-S3-Touch-AMOLED-1.8): Standheizung, Fahrt, AC-Laden, Detailseite.
+
+| Standheizung | Fahrt | Laden | Details |
+|---|---|---|---|
+| <img src="docs/display_parked.png" width="190"> | <img src="docs/display_drive.png" width="190"> | <img src="docs/display_charging.png" width="190"> | <img src="docs/display_details.png" width="190"> |
+
+*Display-Bilder: am PC mit LVGL 8.4 gerendert (368 × 448 wie das echte Display), Weboberfläche mit Beispieldaten.*
+
+## Was wird ausgelesen?
+
+| Wert | MQTT-Schlüssel | Einheit | Quelle |
+|---|---|---|---|
+| Ladezustand (wie im Kombi) | `soc` | % | Batteriesteuergerät |
+| Ladezustand HV-Batterie (brutto) | `soc_hv` | % | Batteriesteuergerät |
+| SOC-Fenster oben / unten | `soc_max`, `soc_min` | % | Batteriesteuergerät |
+| HV-Spannung | `spannung` | V | Batteriesteuergerät |
+| HV-Strom (negativ = Entnahme) | `strom` | A | Batteriesteuergerät |
+| HV-Leistung (negativ = Entnahme) | `leistung` | kW | Spannung × Strom |
+| Batterietemperatur min / max / Mittel | `temp_min`, `temp_max`, `temp_avg` | °C | Batteriesteuergerät |
+| Zellspannung min / max / Mittel | `zelle_min`, `zelle_max`, `zelle_avg` | V | Batteriesteuergerät |
+| Kapazität (Mittel, min/max der Zellen) | `kapazitaet`, `kapazitaet_min`, `kapazitaet_max` | Ah | Batteriesteuergerät |
+| Batteriegesundheit | `soh` | % | Batteriesteuergerät |
+| Reichweite | `reichweite` | km | Kombiinstrument |
+| Außentemperatur | `aussentemp` | °C | Kombiinstrument |
+| 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
+| Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |
+| Lädt | `laden` | ON/OFF | Strom > 0,5 A für mind. 60 s |
+
+Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
+Noch **nicht** entschlüsselt sind die Werte des Ladegeräts (Phasenspannung, Ladeleistung AC, Ladeende).
+Die Rohdaten sind aber schon unter *Diagnose* sichtbar. Hilfe willkommen, siehe [Mitmachen](#mitmachen).
+
+## Hardware
+
+- **MeatPi WiCAN-OBD** (ESP32-C3, Hardware 3.x), **nicht** die Pro- oder USB-Version.
+  Für die Pro-Version gibt es in der Original-Firmware ein fertiges i3-Profil, für den C3 nicht. Genau dafür ist
+  dieses Projekt da.
+- BMW i3 / i3s (I01). Getestet: i3 94 Ah, Baujahr 2017. Andere Baujahre sehr wahrscheinlich gleich,
+  Rückmeldungen willkommen.
+- Optional: **Waveshare ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2).
+
+## Installation
+
+Fertige Dateien liegen im Ordner [`bin/`](bin):
+
+| Datei | Wofür |
+|---|---|
+| `bmw_i3_wican_ota.bin` | Update über eine Weboberfläche (Original-Firmware oder diese) |
+| `bmw_i3_wican_full.bin` | Komplett-Image für USB, an Adresse `0x0` |
+
+### Variante A: über die Weboberfläche der Original-Firmware (empfohlen)
+
+1. Mit dem WiCAN verbinden (Hotspot oder Heim-WLAN) und seine Weboberfläche öffnen.
+2. Dort das Firmware-Update aufrufen und `bmw_i3_wican_ota.bin` hochladen.
+3. Der WiCAN startet neu und öffnet den Hotspot **`BMW-i3`**, weiter mit [Einrichtung](#einrichtung).
+
+**Sicherheitsnetz:** Der Bootloader der Original-Firmware hat einen Rollback. Diese Firmware meldet sich erst
+nach 60 Sekunden stabilem Betrieb als „gut“. Stürzt sie vorher ab oder startet neu, kommt beim nächsten Start
+automatisch die Original-Firmware zurück.
+
+### Variante B: per USB
+
+USB-C-Kabel an den WiCAN, dann entweder
+
+- im Browser (Chrome/Edge) mit dem offiziellen [Espressif Web-Flasher](https://espressif.github.io/esptool-js/):
+  `bmw_i3_wican_full.bin` an Adresse `0x0` schreiben, oder
+- mit esptool:
+  ```
+  esptool.py --chip esp32c3 write_flash 0x0 bin/bmw_i3_wican_full.bin
+  ```
+
+## Einrichtung
+
+1. Mit dem WLAN **`BMW-i3`** verbinden, Passwort **`i3dashboard`**.
+2. Die Einrichtungsseite öffnet sich von selbst (sonst `http://192.168.4.1`).
+3. Heim-WLAN wählen (*Suchen*), MQTT-Server eintragen, **Speichern & neu starten**.
+4. Ab jetzt erreichbar unter `http://bmw-i3.local` oder der IP aus dem Router.
+
+Empfohlen: unter *Einstellungen* das **Hotspot-Passwort ändern** und ein **Passwort für die Weboberfläche**
+setzen. Wer das Display nutzt, trägt das neue Hotspot-Passwort auch in `dashboard_config.h` ein.
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Batteriewerte alle | 10 s | Mit verbundenem Display: Spannung/Strom jede Sekunde |
+| Seltene Werte alle | 300 s | SOH, Kapazität, Reichweite, Außentemperatur |
+| Auto wach ab | 13,2 V | Darunter wird nicht gesendet |
+| Schlafmodus nach | 3 min | unter der Schwelle, frühestens 5 min nach dem Start |
+| Topic-Präfix | `bmw_i3` | |
+| Namen in Home Assistant | Deutsch | oder English |
+
+## Home Assistant & ioBroker
+
+- **Home Assistant:** MQTT-Integration einrichten, Discovery ist an. Das Gerät **BMW i3** erscheint mit allen
+  Sensoren von selbst.
+- **ioBroker:** MQTT-Adapter als Broker oder Client, die Objekte entstehen automatisch
+  (`mqtt.0.bmw_i3.soc.state` usw.).
+
+Beispiel-Karte, Automation und Details: [docs/smarthome.md](docs/smarthome.md).
+
+## MQTT-Topics
+
+| Topic | Inhalt |
+|---|---|
+| `bmw_i3/status` | `online`, `sleep` (Auto schläft, Adapter im Schlafmodus) oder `offline` (Last Will) |
+| `bmw_i3/<schlüssel>/state` | Messwerte aus der Tabelle oben, z. B. `bmw_i3/soc/state` → `98.7` |
+| `bmw_i3/auto_wach/state` | `ON` / `OFF` |
+| `bmw_i3/laden/state` | `ON` / `OFF` |
+| `bmw_i3/bordnetz/state` | 12-V-Spannung |
+| `bmw_i3/zuletzt/state` | Zeitpunkt der letzten Antwort vom Auto (ISO 8601) |
+| `bmw_i3/rssi/state`, `ip/state`, `uptime/state` | Adapter-Diagnose |
+| `homeassistant/…/config` | Discovery (abschaltbar) |
+
+Alle Werte sind *retained*. Geänderte Werte werden höchstens alle 2 s gesendet, alle 10 min kommt alles einmal komplett.
+
+## Energie: weckt das Auto nie
+
+Die wichtigste Regel der Firmware: **Es wird nur gesendet, wenn das Bordnetz über der Wach-Schwelle liegt.**
+Das ist der Fall, wenn der DC/DC-Wandler läuft, also beim Fahren, Laden oder Klimatisieren. Ein schlafendes
+Auto wird dadurch nie geweckt.
+
+- Fällt das Bordnetz unter die Schwelle (Standard 13,2 V), wartet der Adapter 3 Minuten und geht dann in den
+  Schlafmodus: CAN und WLAN aus, alle 2 Sekunden eine Spannungsmessung. Das ist dasselbe Verfahren wie bei der
+  Original-Firmware. Den Ruhestrom habe ich noch nicht selbst gemessen.
+- Steigt die Spannung wieder (Auto entriegelt, Laden beginnt), startet der Adapter neu und verbindet sich.
+- Ohne messbare Bordnetzspannung (USB am Schreibtisch) wird ebenfalls nichts gesendet.
+- `0 V` als Schwelle schaltet die Prüfung ab (nur zum Testen).
+
+Tipp: Die 12-V-Spannung (`bordnetz`) in Home Assistant oder ioBroker aufzeichnen und die ersten Tage im Blick behalten.
+
+## Display im Auto (optional)
+
+Ein **Waveshare ESP32-S3-Touch-AMOLED-1.8** zeigt die Werte live. Es verbindet sich mit dem Hotspot des WiCAN,
+im Auto braucht es also kein anderes WLAN. Optik wie bei meinen anderen Dashboards: alle Messwerte weiß,
+Farbe nur in Balken und Symbolen.
+
+- Leistung mit Balken (rot = Entnahme, grün = Laden/Rekuperation), Spannung und Strom jede Sekunde
+- Ladezustand groß mit Akku-Symbol, SOC HV und Zellspannungs-Differenz
+- Reichweite, Batterietemperatur mit Ampel, Außentemperatur, 12-V-Bordnetz
+- Statussymbole: CAN (Auto antwortet), MQTT, Heim-WLAN des WiCAN, Verbindung zum WiCAN
+- **BOOT-Taster:** Detailseite mit SOH, Kapazität, Zellen, SOC-Fenster, WLAN, API-PIN, Helligkeit, Display-Akku, Nachlaufzeit
+- **Nachlaufzeit:** schaltet sich nach dem Abstellen selbst ab, wenn die USB-Versorgung wegfällt (0–5 min)
+
+**Bauen** (Arduino-IDE), Sketch-Ordner [`dashboard/BMW_i3_Dashboard`](dashboard/BMW_i3_Dashboard):
+
+1. Boardpaket *esp32* von Espressif (3.1 oder neuer).
+2. Bibliotheken: **lvgl 8.4.0** (nicht 9.x), **ArduinoJson 7**, **XPowersLib**, außerdem *GFX Library for Arduino*,
+   *Arduino_DriveBus*, *Adafruit XCA9554* und *Adafruit BusIO* aus dem
+   [Waveshare-Paket](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8) (`examples/arduino/libraries`).
+3. Aus demselben Ordner die `lv_conf.h` nach `Arduino/libraries/` kopieren.
+4. Board *ESP32S3 Dev Module*, Flash 16 MB, PSRAM *OPI PSRAM*, USB Mode *Hardware CDC and JTAG*.
+5. In `dashboard_config.h` Hotspot-Name und -Passwort prüfen, hochladen.
+
+Optional: In der WiCAN-Weboberfläche eine **API-PIN** setzen und dieselbe auf der Detailseite des Displays eintragen.
+
+## Zurück zur Original-Firmware
+
+Die Partitionstabelle ist dieselbe wie bei der Original-Firmware, deshalb geht es in beide Richtungen über die
+Weboberfläche:
+
+1. Original-Firmware von [github.com/meatpiHQ/wican-fw/releases](https://github.com/meatpiHQ/wican-fw/releases)
+   laden: die Datei für **OBD** (nicht Pro, nicht USB).
+2. In dieser Firmware unter **Update** hochladen.
+
+Notfalls per USB mit den Werkzeugen und Anleitungen von MeatPi.
+
+## Selbst bauen
+
+```
+pip install platformio
+pio run -e wican                 # baut .pio/build/wican/firmware.bin
+pio run -e wican -t upload       # per USB flashen
+```
+
+Arduino-IDE: Sketch-Ordner `firmware/BMW_i3_WiCAN`, Board *ESP32C3 Dev Module*, *USB CDC On Boot: Enabled*,
+Flash 4 MB, Bibliothek *PubSubClient*. Die `partitions.csv` im Ordner wird automatisch verwendet.
+
+Tests und Werkzeuge in [`tools/`](tools):
+
+| Datei | Zweck |
+|---|---|
+| `test_protocol.cpp` | prüft ISO-TP und Umrechnungen gegen den echten Mitschnitt |
+| `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots) |
+| `render_dashboard.sh` | rendert die Display-Ansichten mit LVGL am PC |
+
+## Wie funktioniert das?
+
+Der i3 beantwortet an der OBD-Buchse BMW-Diagnoseanfragen mit *erweiterter Adressierung*: Das erste Datenbyte
+jedes CAN-Frames ist die Adresse des Steuergeräts. Die Original-Firmware des C3 bildet einen ELM327 nach und kann
+diese Adressierung nicht. Deshalb funktioniert das i3-Profil dort nur auf dem Pro. Diese Firmware spricht den
+CAN-Controller des ESP32-C3 direkt an, baut die Anfragen selbst und setzt mehrteilige Antworten (ISO-TP) inklusive
+Flow Control in Mikrosekunden zusammen.
+
+```
+firmware/BMW_i3_WiCAN/
+  i3_protocol.*   Kennungen, Umrechnungen, ISO-TP (ohne Arduino, am PC testbar)
+  i3_can.*        CAN-Treiber, Abfrage-Zeitplan, Messwertspeicher (eigener Task)
+  power.*         12-V-Messung, Auto wach/schläft, Schlafmodus, Rollback-Schutz
+  net.*           Hotspot + Heim-WLAN, Captive Portal, mDNS, NTP
+  mqtt_link.*     MQTT, Home-Assistant-Discovery
+  web_ui.*        Weboberfläche und JSON-API (/api, /api/data)
+dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashboard)
+```
+
+## Mitmachen
+
+- **Ladegerät entschlüsseln:** Mitschnitt mit *electrified* während des AC-Ladens, Anleitung in
+  [docs/protocol.md](docs/protocol.md#mitschnitt-selbst-machen-android). Bitte mit Screenshot der App-Anzeige.
+- **Andere Baujahre / i3s / REx:** Rückmeldung, ob alle Werte stimmen. Die Seite *Diagnose* zeigt die Rohantworten.
+- Fehler und Wünsche als [Issue](../../issues).
+
+## Danke
+
+- [MeatPi WiCAN](https://github.com/meatpiHQ/wican-fw): offene Hardware und Firmware. Die Pinbelegung stammt
+  aus deren Quellcode, Code wurde nicht übernommen.
+- Die App **electrified** als Referenz für die Werte
+- [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
+  [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
+
+BMW und i3 sind Marken der BMW AG. Dieses Projekt steht in keiner Verbindung zu BMW oder MeatPi Electronics.
+
+---
+
+## English
+
+**What it is:** a replacement firmware for the MeatPi **WiCAN-OBD (ESP32-C3)** that reads the BMW i3 (I01) via the
+OBD port and publishes the data via MQTT with Home Assistant auto-discovery. ioBroker and any other MQTT client
+work as well. The stock C3 firmware emulates an ELM327 and cannot do BMW's extended addressing, which is why the
+official i3 profile only works on the WiCAN Pro. This firmware drives the CAN controller directly.
+
+**Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
+cell voltage min/max/avg, capacity (Ah), SOH, range, outside temperature, 12 V battery, car awake, charging.
+Charger values are not decoded yet.
+
+**Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
+the stock firmware back if this one fails to start), or flash `bin/bmw_i3_wican_full.bin` at `0x0` via USB.
+Then join Wi-Fi **`BMW-i3`** (password **`i3dashboard`**). The setup page opens automatically: enter your Wi-Fi and
+MQTT broker. Home Assistant names can be switched to English in the settings.
+
+**Battery safety:** the adapter only transmits when the 12 V system is above the wake threshold (default 13.2 V,
+i.e. DC/DC converter running), so it never wakes the car. Below the threshold it goes to sleep after 3 minutes.
+
+**Going back:** upload the stock WiCAN *OBD* firmware from the MeatPi releases page via *Update*.
+
+**Disclaimer:** use at your own risk. No warranty, no liability for any damage to the adapter, vehicle or battery.
+Not affiliated with BMW or MeatPi Electronics. Licensed under MIT.

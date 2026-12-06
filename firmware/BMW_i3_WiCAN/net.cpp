@@ -1,0 +1,143 @@
+/*
+ * net.cpp - siehe net.h
+ */
+#include "net.h"
+#include "config.h"
+#include "i3_can.h"
+#include "hw_wican.h"
+#include <WiFi.h>
+#include <DNSServer.h>
+#include <ESPmDNS.h>
+#include <time.h>
+
+#define STA_TIMEOUT_MS          15000    // so lange auf eine Verbindung warten
+#define STA_RETRY_MS            30000    // naechster Versuch
+#define STA_RETRY_DISPLAY_MS    300000   // ... wenn das Display am Hotspot haengt (unterwegs)
+#define DISPLAY_ACTIVE_MS       5000
+
+static DNSServer s_dns;
+static bool s_dns_on = false;
+static bool s_sta_was = false;
+static uint32_t s_sta_try_at = 0;
+static uint32_t s_sta_started = 0;
+static bool s_sta_connecting = false;
+static int s_sta_net = 0;                 // 0 = erstes, 1 = zweites Heim-WLAN
+static uint32_t s_display_seen = 0;
+static bool s_mdns = false;
+static bool s_ntp = false;
+
+static const char *ssid_of(int n) { return n == 0 ? cfg.wifi_ssid : cfg.wifi2_ssid; }
+static const char *pass_of(int n) { return n == 0 ? cfg.wifi_pass : cfg.wifi2_pass; }
+
+static void start_sta(int n) {
+  if (!ssid_of(n)[0]) n = 1 - n;
+  if (!ssid_of(n)[0]) return;
+  s_sta_net = n;
+  log_event("WLAN: verbinde mit \"%s\"", ssid_of(n));
+  WiFi.begin(ssid_of(n), pass_of(n));
+  s_sta_connecting = true;
+  s_sta_started = millis();
+}
+
+void net_begin() {
+  pinMode(PIN_LED_CONNECTED, OUTPUT);
+  digitalWrite(PIN_LED_CONNECTED, HIGH);
+
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.setHostname(cfg.hostname);
+  WiFi.setAutoReconnect(false);   // Wiederverbinden steuern wir selbst (zwei Netze, Display)
+  WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
+  log_event("Hotspot \"%s\" auf %s", cfg.ap_ssid, WiFi.softAPIP().toString().c_str());
+
+  if (config_has_wifi()) {
+    start_sta(0);
+  } else {
+    s_dns.start(53, "*", WiFi.softAPIP());
+    s_dns_on = true;
+    log_event("Einrichtung: Captive Portal aktiv");
+  }
+}
+
+static void on_sta_connected() {
+  log_event("WLAN: verbunden mit \"%s\", IP %s, %d dBm", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
+            WiFi.RSSI());
+  digitalWrite(PIN_LED_CONNECTED, LOW);
+  if (!s_mdns) {
+    s_mdns = MDNS.begin(cfg.hostname);
+    if (s_mdns) MDNS.addService("http", "tcp", 80);
+  }
+  if (!s_ntp) {
+    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.nist.gov");
+    s_ntp = true;
+  }
+}
+
+void net_loop() {
+  if (s_dns_on) s_dns.processNextRequest();
+
+  bool up = WiFi.status() == WL_CONNECTED;
+  uint32_t now = millis();
+
+  if (up && !s_sta_was) {
+    s_sta_connecting = false;
+    on_sta_connected();
+  } else if (!up && s_sta_was) {
+    log_event("WLAN: Verbindung verloren");
+    digitalWrite(PIN_LED_CONNECTED, HIGH);
+    s_sta_try_at = now + 2000;
+  }
+  s_sta_was = up;
+
+  if (up || !config_has_wifi()) return;
+
+  if (s_sta_connecting && now - s_sta_started > STA_TIMEOUT_MS) {
+    s_sta_connecting = false;
+    WiFi.disconnect(false, false);
+    // Laeuft das Display am Hotspot (unterwegs), stoeren Verbindungsversuche
+    // die Uebertragung (Kanalwechsel) - dann nur noch selten versuchen.
+    s_sta_try_at = now + (net_display_active() ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS);
+    s_sta_net = 1 - s_sta_net;   // naechstes Mal das andere Netz
+  }
+  if (!s_sta_connecting && (int32_t)(now - s_sta_try_at) >= 0) start_sta(s_sta_net);
+}
+
+bool net_sta_connected() { return WiFi.status() == WL_CONNECTED; }
+String net_sta_ssid() { return net_sta_connected() ? WiFi.SSID() : String(); }
+String net_ip() { return net_sta_connected() ? WiFi.localIP().toString() : String(); }
+int net_rssi() { return net_sta_connected() ? WiFi.RSSI() : 0; }
+int net_ap_clients() { return WiFi.softAPgetStationNum(); }
+String net_ap_ip() { return WiFi.softAPIP().toString(); }
+bool net_setup_mode() { return !config_has_wifi(); }
+
+bool net_time_valid() {
+  time_t t = time(nullptr);
+  return t > 1700000000;
+}
+
+void net_display_seen() { s_display_seen = millis(); }
+
+bool net_display_active() { return s_display_seen && millis() - s_display_seen < DISPLAY_ACTIVE_MS; }
+
+void net_scan_start() {
+  if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true, false);
+}
+
+String net_scan_json() {
+  int n = WiFi.scanComplete();
+  if (n < 0) return "[]";
+  String j = "[";
+  for (int i = 0; i < n; i++) {
+    String s = WiFi.SSID(i);
+    if (!s.length()) continue;
+    s.replace("\\", "\\\\");
+    s.replace("\"", "\\\"");
+    if (j.length() > 1) j += ",";
+    j += "{\"s\":\"" + s + "\",\"r\":" + String(WiFi.RSSI(i)) + ",\"e\":" +
+         String(WiFi.encryptionType(i) != WIFI_AUTH_OPEN ? 1 : 0) + "}";
+  }
+  j += "]";
+  return j;
+}

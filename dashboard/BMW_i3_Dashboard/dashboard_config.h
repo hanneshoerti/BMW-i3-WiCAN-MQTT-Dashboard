@@ -1,0 +1,29 @@
+#pragma once
+/*
+ * dashboard_config.h - Einstellungen, die zum WiCAN passen muessen
+ * ------------------------------------------------------------------------
+ * Hotspot-Name und -Passwort wie in der WiCAN-Weboberflaeche unter
+ * Einstellungen -> Hotspot. Standard der Firmware: "BMW-i3" / "i3dashboard".
+ */
+
+#define WICAN_AP_SSID "BMW-i3"
+#define WICAN_AP_PASS "i3dashboard"
+
+// Feste Adresse des WiCAN in seinem eigenen Hotspot
+#define WICAN_API_URL "http://192.168.4.1/api/data"
+
+// So oft werden die Werte abgefragt (ms). Der WiCAN fragt Spannung/Strom
+// bei verbundenem Display jede Sekunde beim Auto ab.
+#define WICAN_POLL_MS 500
+
+// Nach dieser Zeit ohne Antwort zeigt das Display "Warte auf WiCAN"
+#define WICAN_STALE_MS 4000
+
+// Temperatur-Ampel fuer die Batterie (Balken gruen -> amber -> rot)
+#define BATT_TEMP_AMBER_C 35
+#define BATT_TEMP_RED_C   45
+#define BATT_TEMP_COLD_C  0     // darunter amber (kalte Batterie, weniger Leistung)
+
+// Skala des Leistungsbalkens (kW)
+#define POWER_SCALE_DRIVE_KW  50   // Verbrauch, springt bei Ueberschreitung auf 125
+#define POWER_SCALE_CHARGE_KW 11   // Laden, springt bei Ueberschreitung auf 50 (DC)

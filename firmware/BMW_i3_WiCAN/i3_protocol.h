@@ -1,0 +1,102 @@
+#pragma once
+/*
+ * i3_protocol.h - Diagnose-Kennungen des BMW i3 (I01) und ISO-TP-Empfang
+ * ------------------------------------------------------------------------
+ * Bewusst ohne Arduino-Abhaengigkeiten, damit sich Dekodierung und ISO-TP
+ * am PC gegen echte Mitschnitte testen lassen (siehe tools/test_protocol.cpp).
+ *
+ * Grundlagen (siehe docs/protocol.md):
+ *   - CAN 500 kbit/s, 11-Bit-IDs, erweiterte Adressierung
+ *   - Anfrage an 0x6F1: [Steuergeraet, 03, 22, DID-hi, DID-lo, 00, 00, 00]
+ *   - Antwort von 0x600 + Steuergeraet, erstes Byte F1 (= Tester-Adresse)
+ *   - Flow Control nach dem First Frame: [Steuergeraet, 30, 00, 00, ...]
+ */
+#include <stdint.h>
+#include <stddef.h>
+
+#define I3_TESTER_ID   0x6F1
+#define I3_TESTER_ADDR 0xF1
+
+// Steuergeraete
+#define ECU_SME   0x07   // Batteriesteuergeraet (Hochvoltspeicher)
+#define ECU_KOMBI 0x60   // Kombiinstrument
+#define ECU_LADER 0x15   // Ladeelektronik
+
+// ---------------------------------------------------------------------
+// Messwerte
+// ---------------------------------------------------------------------
+enum ValId {
+  V_SOC = 0, V_SOC_HV, V_SOC_MAX, V_SOC_MIN,
+  V_VOLT, V_CURR, V_POWER,
+  V_T_MIN, V_T_MAX, V_T_AVG,
+  V_C_MIN, V_C_MAX, V_C_AVG,
+  V_CAP, V_CAP_MIN, V_CAP_MAX,
+  V_SOH, V_RANGE, V_OUT_T,
+  V_COUNT
+};
+
+struct ValDef {
+  const char *key;      // MQTT-Topic, JSON-Schluessel, HA unique_id
+  const char *name_de;
+  const char *name_en;
+  const char *unit;
+  const char *dev_class; // Home-Assistant device_class (oder nullptr)
+  const char *icon;      // mdi-Icon (oder nullptr)
+  uint8_t decimals;
+  bool diag;             // in HA als Diagnose-Entitaet
+};
+
+extern const ValDef I3_VALS[V_COUNT];
+
+// ---------------------------------------------------------------------
+// Anfragen
+// ---------------------------------------------------------------------
+enum ReqKind {
+  K_LIVE = 0,  // Spannung/Strom: bei verbundenem Display jede Sekunde
+  K_FAST,      // Batteriewerte
+  K_SLOW,      // aendert sich selten
+  K_RAW        // noch nicht entschluesselt, nur Rohdaten fuer die Diagnose
+};
+
+struct ReqDef {
+  const char *name;
+  uint8_t ecu;
+  uint16_t did;
+  uint8_t kind;
+  bool primary;   // antwortet diese nicht, schlaeft das Auto
+};
+
+extern const ReqDef I3_REQS[];
+extern const int I3_REQ_COUNT;
+
+// Wird fuer jeden dekodierten Wert aufgerufen.
+typedef void (*i3_value_sink_t)(int val_id, float value, void *ctx);
+
+// p = Antwort ab dem Byte 0x62 (positive Antwort), len = Laenge.
+// Gibt false zurueck, wenn die Antwort nicht passt (falsche DID, zu kurz).
+bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, void *ctx);
+
+// ---------------------------------------------------------------------
+// ISO-TP-Empfang (erweiterte Adressierung)
+// ---------------------------------------------------------------------
+#define ISOTP_MAX 256
+
+struct IsoTpRx {
+  uint8_t buf[ISOTP_MAX];
+  int len;      // erwartete Laenge
+  int got;      // bereits empfangen
+  uint8_t sn;   // naechste erwartete Sequenznummer
+  bool multi;   // First Frame gesehen
+};
+
+enum IsoTpResult {
+  ISOTP_NONE = 0,     // Frame ignoriert / nichts zu tun
+  ISOTP_FC_NEEDED,    // First Frame empfangen -> jetzt Flow Control senden
+  ISOTP_PENDING,      // 7F xx 78: Steuergeraet braucht laenger, weiter warten
+  ISOTP_DONE,         // Antwort komplett in buf[0..len)
+  ISOTP_ERROR         // Sequenzfehler
+};
+
+void isotp_reset(IsoTpRx &s);
+// d = 8 Datenbytes eines Frames vom Steuergeraet (d[0] muss F1 sein)
+IsoTpResult isotp_feed(IsoTpRx &s, const uint8_t *d, int dlc);

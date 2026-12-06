@@ -1,0 +1,84 @@
+# BMW i3 (I01): Diagnose-Kennungen
+
+Ermittelt aus einem Bluetooth-Mitschnitt der Android-App **electrified** (BMW i3 94 Ah, Baujahr 2017, vLinker BM+)
+und Wert für Wert mit deren Anzeige abgeglichen. Danach auf einem WiCAN-OBD mit rohen CAN-Frames nachgeprüft.
+Der Test `tools/test_protocol.cpp` spielt die echten Antworten durch die Firmware-Dekodierung.
+
+*English: diagnostic identifiers (UDS ReadDataByIdentifier, service 0x22) of the BMW i3 high-voltage battery,
+instrument cluster and charger, verified against the electrified app.*
+
+## Grundlagen
+
+| | |
+|---|---|
+| Bus | CAN 500 kbit/s, 11-Bit-IDs, an der OBD-Buchse |
+| Adressierung | BMW-typisch „erweitert“: das erste Datenbyte ist die Zieladresse |
+| Anfrage | CAN-ID `0x6F1`, Daten `[SG, 03, 22, DID-hi, DID-lo, 00, 00, 00]` |
+| Antwort | CAN-ID `0x600 + SG`, erstes Byte `F1` (Tester-Adresse), dann ISO-TP |
+| Flow Control | nach dem First Frame: `[SG, 30, 00, 00, 00, 00, 00, 00]` an `0x6F1` |
+| Bitte warten | `F1 03 7F 22 78`: Steuergerät braucht länger, die Antwort folgt |
+
+Beispiel: Ladezustand
+
+```
+→ 6F1  07 03 22 DD BC 00 00 00          Anfrage an SG 07, DID DDBC
+← 607  F1 10 09 62 DD BC 03 DB          First Frame, 9 Bytes, positive Antwort 62
+→ 6F1  07 30 00 00 00 00 00 00          Flow Control
+← 607  F1 21 03 4F 00 6E FF FF          Consecutive Frame
+   → 62 DD BC 03 DB 03 4F 00 6E  =  98,7 % / Fenster 84,7 / 11,0
+```
+
+Byte-Index unten: `0` = `62`, `1–2` = DID, ab `3` die Daten. `u16[i]` = zwei Bytes ab `i`, Big Endian.
+
+## Batteriesteuergerät (SME), Adresse `07`, Antwort `0x607`
+
+| DID | Wert | Umrechnung | Beispiel → Anzeige |
+|---|---|---|---|
+| `DDBC` | Ladezustand (Anzeige), SOC-Fenster oben / unten | `u16[3]/10`, `u16[5]/10`, `u16[7]/10` % | `03 DB 03 4F 00 6E` → 98,7 / 84,7 / 11,0 |
+| `DD68` | HV-Spannung | `u16[3]/100` V | `98 50` → 389,9 V |
+| `DD69` | HV-Strom (negativ = Entladung) | `s32[3]/100` A | `FF FF FE 87` → −3,77 A |
+| `DDC4` | SOC HV (brutto) | `u16[3]/100` % | `1F B8` → 81,2 % |
+| `DDC0` | Temperatur min / max / Mittel | `s16[3]`, `s16[5]`, `s16[7]` `/100` °C | `FE 0D FE D5 FE 90` → −5,0 / −3,0 / −3,7 |
+| `DDBF` | Zellspannung min / max | `u16[3]`, `u16[5]` `/1000` V | `0F DB 0F DF` → 4,059 / 4,063 |
+| `DFA0` | Kapazität min / max / Mittel, Zellspannung min / max / Mittel, … | Kapazität `u16[3,5,7]/100` Ah, Zelle `u16[9,11,13]/10000` V | `21 DB` → 86,7 Ah |
+| `6335` | SOH | `s32[3]` % | `00 00 00 56` → 86 % |
+
+Leistung = Spannung × Strom (so rechnet es auch electrified: 390 V × −3,77 A = −1,47 kW).
+
+## Kombiinstrument, Adresse `60`, Antwort `0x660`
+
+Antwortet vermutlich nur bei eingeschalteter Zündung.
+
+| DID | Wert | Umrechnung | Beispiel |
+|---|---|---|---|
+| `420C` | Reichweite | `u16[5]` km (`u16[3]`, `u16[7]`, `u16[9]`: weitere Reichweiten, Bedeutung offen) | `00 66` → 102 km |
+| `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
+| `D107` | vermutlich Geschwindigkeit | offen (`00 00` im Stand) | |
+
+## Ladeelektronik, Adresse `15`, Antwort `0x615`: noch offen
+
+electrified fragt `DF25`, `DE84`, `DE86`, `DE87` und `DFBB` ab (Tab „AC Ladegerät“: Ladestatus, Ladeende,
+Phasenspannung, Strom, Leistung). Ohne Ladevorgang:
+
+```
+DF25  62 DF 25 00
+DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
+DE86  62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00
+DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
+```
+
+Die Firmware liest diese Kennungen alle 10 Minuten und zeigt sie unter **Diagnose**. Wer einen Mitschnitt
+**während des AC-Ladens** hat (mit Screenshot der electrified-Anzeige), bitte als Issue einreichen.
+
+## Sonstiges
+
+- Adresse `40`, DID `F190`: Fahrgestellnummer (ASCII)
+- Adresse `1A`, DID `DE6E`: lange Antwort, Bedeutung offen
+
+## Mitschnitt selbst machen (Android)
+
+1. Entwickleroptionen → **Bluetooth-HCI-Snoop-Log** auf **Aktiviert** (nicht „Gefiltert“), Bluetooth aus und an.
+2. electrified mit einem ELM327-Adapter (z. B. vLinker BM+) verbinden, jeden Tab eine Minute offen lassen,
+   Screenshots machen.
+3. `adb bugreport bugreport.zip`, darin `btsnoop_hci.log` suchen (`unzip -l bugreport.zip | grep btsnoop`).
+4. Die ELM327-Befehle stehen als Text im Log (z. B. `22 DD BC`, `ATCEA07`).

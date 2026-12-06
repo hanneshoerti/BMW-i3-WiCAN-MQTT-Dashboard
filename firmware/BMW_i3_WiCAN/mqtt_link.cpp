@@ -1,0 +1,248 @@
+/*
+ * mqtt_link.cpp - siehe mqtt_link.h
+ */
+#include "mqtt_link.h"
+#include "config.h"
+#include "version.h"
+#include "net.h"
+#include "power.h"
+#include "i3_can.h"
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <time.h>
+
+#define RECONNECT_MS     15000
+#define STATUS_MS        60000    // Bordnetz, WLAN, Laufzeit
+#define FULL_REFRESH_MS  600000   // alle Werte erneut senden
+#define DIRTY_FLUSH_MS   2000
+
+static WiFiClient s_net;
+static PubSubClient s_mqtt(s_net);
+static uint32_t s_last_try = 0;
+static uint32_t s_last_status = 0;
+static uint32_t s_last_full = 0;
+static uint32_t s_last_flush = 0;
+static uint32_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet
+static bool s_disc_cleared = false;
+static bool s_last_awake = false, s_last_charging = false;
+static char s_state[40] = "aus";
+
+String mqtt_device_id() {
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  char b[20];
+  snprintf(b, sizeof(b), "bmw_i3_%02x%02x%02x", mac[3], mac[4], mac[5]);
+  return String(b);
+}
+
+static String tp(const char *key) { return String(cfg.mqtt_prefix) + "/" + key + "/state"; }
+static String status_topic() { return String(cfg.mqtt_prefix) + "/status"; }
+
+static bool pub(const String &topic, const String &payload, bool retain = true) {
+  return s_mqtt.publish(topic.c_str(), payload.c_str(), retain);
+}
+
+static String fmt(float v, int dec) {
+  char b[24];
+  snprintf(b, sizeof(b), "%.*f", dec, v);
+  return String(b);
+}
+
+// ---------------------------------------------------------------------
+// Home Assistant Discovery
+// ---------------------------------------------------------------------
+struct ExtraDef {
+  const char *comp;       // sensor | binary_sensor
+  const char *key;
+  const char *de;
+  const char *en;
+  const char *unit;
+  const char *dev_class;
+  const char *icon;
+  bool diag;
+};
+
+static const ExtraDef EXTRAS[] = {
+  { "sensor",        "bordnetz",  "12-V-Bordnetz",        "12 V battery",        "V",   "voltage",          nullptr,            false },
+  { "binary_sensor", "auto_wach", "Auto wach",            "Car awake",           nullptr, "power",          "mdi:car-electric", false },
+  { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
+  { "sensor",        "zuletzt",   "Letzte Abfrage",       "Last update",         nullptr, "timestamp",      nullptr,            false },
+  { "sensor",        "rssi",      "WLAN-Signal",          "Wi-Fi signal",        "dBm", "signal_strength",  nullptr,            true  },
+  { "sensor",        "ip",        "IP-Adresse",           "IP address",          nullptr, nullptr,          "mdi:ip-network",   true  },
+  { "sensor",        "uptime",    "Laufzeit Adapter",     "Adapter uptime",      "s",   "duration",         nullptr,            true  },
+};
+static const int EXTRA_COUNT = sizeof(EXTRAS) / sizeof(EXTRAS[0]);
+
+static String disc_topic(const char *comp, const char *key) {
+  return String("homeassistant/") + comp + "/" + mqtt_device_id() + "/" + key + "/config";
+}
+
+static String device_json() {
+  String ip = net_ip();
+  String j = "\"dev\":{\"ids\":[\"" + mqtt_device_id() + "\"],\"name\":\"BMW i3\","
+             "\"mf\":\"BMW\",\"mdl\":\"i3 (I01) via MeatPi WiCAN\",\"sw\":\"" FW_VERSION "\"";
+  if (ip.length()) j += ",\"cu\":\"http://" + ip + "/\"";
+  j += "}";
+  return j;
+}
+
+static void publish_entity(const char *comp, const char *key, const char *name, const char *unit,
+                           const char *dev_class, const char *icon, bool diag, bool measurement) {
+  String id = mqtt_device_id();
+  String p = "{\"name\":\"" + String(name) + "\",\"uniq_id\":\"" + id + "_" + key + "\","
+             "\"stat_t\":\"" + tp(key) + "\",";
+  if (unit) p += "\"unit_of_meas\":\"" + String(unit) + "\",";
+  if (dev_class) p += "\"dev_cla\":\"" + String(dev_class) + "\",";
+  if (icon) p += "\"ic\":\"" + String(icon) + "\",";
+  if (measurement) p += "\"stat_cla\":\"measurement\",";
+  if (diag) p += "\"ent_cat\":\"diagnostic\",";
+  p += device_json() + "}";
+  s_mqtt.publish(disc_topic(comp, key).c_str(), p.c_str(), true);
+  s_mqtt.loop();
+}
+
+static void publish_discovery() {
+  bool en = cfg.lang == 1;
+  for (int i = 0; i < V_COUNT; i++) {
+    const ValDef &d = I3_VALS[i];
+    publish_entity("sensor", d.key, en ? d.name_en : d.name_de, d.unit, d.dev_class, d.icon, d.diag, true);
+  }
+  for (int i = 0; i < EXTRA_COUNT; i++) {
+    const ExtraDef &e = EXTRAS[i];
+    bool meas = !strcmp(e.comp, "sensor") && e.unit && strcmp(e.key, "uptime");
+    publish_entity(e.comp, e.key, en ? e.en : e.de, e.unit, e.dev_class, e.icon, e.diag, meas);
+  }
+  // Verbindungsstatus des Adapters selbst
+  String id = mqtt_device_id();
+  // Status kann online / sleep / offline sein -> per Template auf ON/OFF abbilden
+  String p = "{\"name\":\"Adapter online\",\"uniq_id\":\"" + id + "_online\",\"stat_t\":\"" + status_topic() +
+             "\",\"val_tpl\":\"{{ 'ON' if value == 'online' else 'OFF' }}\",\"dev_cla\":\"connectivity\","
+             "\"ent_cat\":\"diagnostic\"," + device_json() + "}";
+  s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), p.c_str(), true);
+  log_event("MQTT: Home-Assistant-Discovery gesendet");
+}
+
+static void clear_discovery() {
+  for (int i = 0; i < V_COUNT; i++) s_mqtt.publish(disc_topic("sensor", I3_VALS[i].key).c_str(), "", true);
+  for (int i = 0; i < EXTRA_COUNT; i++) s_mqtt.publish(disc_topic(EXTRAS[i].comp, EXTRAS[i].key).c_str(), "", true);
+  s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), "", true);
+}
+
+// ---------------------------------------------------------------------
+// Werte senden
+// ---------------------------------------------------------------------
+static void publish_values(uint32_t mask) {
+  for (int i = 0; i < V_COUNT; i++) {
+    if (!(mask & (1u << i))) continue;
+    float v;
+    if (i3_get(i, v)) pub(tp(I3_VALS[i].key), fmt(v, I3_VALS[i].decimals));
+    s_mqtt.loop();
+  }
+}
+
+static void publish_status() {
+  pub(tp("bordnetz"), fmt(power_vbat(), 1));
+  pub(tp("auto_wach"), power_car_awake() ? "ON" : "OFF");
+  pub(tp("laden"), i3_charging() ? "ON" : "OFF");
+  pub(tp("rssi"), String(net_rssi()));
+  pub(tp("ip"), net_ip());
+  pub(tp("uptime"), String(millis() / 1000));
+  s_last_awake = power_car_awake();
+  s_last_charging = i3_charging();
+
+  uint32_t age = i3_last_response_age_ms();
+  if (age != UINT32_MAX && net_time_valid()) {
+    time_t t = time(nullptr) - age / 1000;
+    struct tm tmv;
+    gmtime_r(&t, &tmv);
+    char b[32];
+    strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &tmv);
+    pub(tp("zuletzt"), b);
+  }
+}
+
+static bool try_connect() {
+  s_mqtt.setServer(cfg.mqtt_host, cfg.mqtt_port);
+  s_mqtt.setBufferSize(1200);
+  s_mqtt.setKeepAlive(30);
+  String cid = mqtt_device_id();
+  bool ok = s_mqtt.connect(cid.c_str(), cfg.mqtt_user[0] ? cfg.mqtt_user : nullptr,
+                           cfg.mqtt_user[0] ? cfg.mqtt_pass : nullptr, status_topic().c_str(), 1, true, "offline");
+  if (!ok) {
+    snprintf(s_state, sizeof(s_state), "Fehler (%d)", s_mqtt.state());
+    log_event("MQTT: Verbindung zu %s:%u fehlgeschlagen (%d)", cfg.mqtt_host, cfg.mqtt_port, s_mqtt.state());
+    return false;
+  }
+  strlcpy(s_state, "verbunden", sizeof(s_state));
+  log_event("MQTT: verbunden mit %s:%u", cfg.mqtt_host, cfg.mqtt_port);
+  pub(status_topic(), "online");
+  if (cfg.ha_discovery) {
+    publish_discovery();
+  } else if (!s_disc_cleared) {
+    clear_discovery();
+    s_disc_cleared = true;
+  }
+  publish_values(0xFFFFFFFF);
+  publish_status();
+  s_last_status = s_last_full = millis();
+  return true;
+}
+
+void mqtt_begin() {}
+
+void mqtt_loop() {
+  uint32_t now = millis();
+  s_pending |= i3_take_dirty();   // auch ohne Verbindung sammeln
+
+  if (!cfg.mqtt_en || !cfg.mqtt_host[0]) {
+    strlcpy(s_state, cfg.mqtt_en ? "kein Server" : "aus", sizeof(s_state));
+    if (s_mqtt.connected()) s_mqtt.disconnect();
+    return;
+  }
+  if (!net_sta_connected()) {
+    strlcpy(s_state, "kein WLAN", sizeof(s_state));
+    return;
+  }
+  if (!s_mqtt.connected()) {
+    if (strcmp(s_state, "verbunden") == 0) {
+      strlcpy(s_state, "getrennt", sizeof(s_state));
+      log_event("MQTT: Verbindung verloren");
+    }
+    if (s_last_try == 0 || now - s_last_try >= RECONNECT_MS) {
+      s_last_try = now;
+      if (try_connect()) s_pending = 0;
+    }
+    return;
+  }
+
+  s_mqtt.loop();
+
+  if (s_pending && now - s_last_flush >= DIRTY_FLUSH_MS) {
+    s_last_flush = now;
+    uint32_t m = s_pending;
+    s_pending = 0;
+    publish_values(m);
+  }
+  if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || now - s_last_status >= STATUS_MS) {
+    s_last_status = now;
+    publish_status();
+  }
+  if (now - s_last_full >= FULL_REFRESH_MS) {
+    s_last_full = now;
+    publish_values(0xFFFFFFFF);
+  }
+}
+
+bool mqtt_connected() { return s_mqtt.connected(); }
+const char *mqtt_state_text() { return s_state; }
+
+void mqtt_prepare_sleep() {
+  if (!s_mqtt.connected()) return;
+  pub(tp("auto_wach"), "OFF");
+  pub(tp("laden"), "OFF");
+  pub(tp("bordnetz"), fmt(power_vbat(), 1));
+  pub(status_topic(), "sleep");
+  s_mqtt.loop();
+  delay(200);
+  s_mqtt.disconnect();   // sauber trennen: kein Last Will, Status bleibt "sleep"
+}
