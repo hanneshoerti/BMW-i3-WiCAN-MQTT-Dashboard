@@ -9,12 +9,13 @@
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
+#include <Preferences.h>
 #include <time.h>
 
-#define STA_TIMEOUT_MS          15000    // so lange auf eine Verbindung warten
+#define STA_TIMEOUT_MS          20000    // so lange auf eine Verbindung warten (schwaches Signal braucht laenger)
 #define STA_RETRY_MS            30000    // naechster Versuch
-#define STA_RETRY_DISPLAY_MS    300000   // ... wenn ein Geraet am Hotspot haengt oder es oft nicht klappt
-#define STA_FAILS_BEFORE_SLOW   2        // danach nur noch alle 5 min suchen (schont den Hotspot)
+#define STA_RETRY_DISPLAY_MS    120000   // ... wenn das Display am Hotspot haengt und ohnehin gesucht werden muss
+#define STA_DIRECT_TRIES        3        // so oft direkt (gemerkter Kanal/Router), dann einmal normal suchen
 #define DISPLAY_ACTIVE_MS       5000
 
 static DNSServer s_dns;
@@ -25,6 +26,31 @@ static uint32_t s_sta_started = 0;
 static bool s_sta_connecting = false;
 static int s_sta_net = 0;                 // 0 = erstes, 1 = zweites Heim-WLAN
 static int s_sta_fails = 0;               // Fehlversuche seit der letzten Verbindung
+
+// Gemerkter Router (BSSID) und Kanal je Heim-WLAN: direkte Anmeldung ohne Suchlauf
+// ueber alle Kanaele. Schneller, robuster bei schwachem Signal und der eigene
+// Hotspot wird kaum unterbrochen.
+struct StaHint {
+  uint8_t bssid[6];
+  uint8_t channel;   // 0 = unbekannt
+  char ssid[33];
+};
+static StaHint s_hint[2];
+
+static void load_hints() {
+  Preferences p;
+  if (!p.begin("i3net", true)) return;
+  p.getBytes("h0", &s_hint[0], sizeof(StaHint));
+  p.getBytes("h1", &s_hint[1], sizeof(StaHint));
+  p.end();
+}
+
+static void save_hint(int n) {
+  Preferences p;
+  p.begin("i3net", false);
+  p.putBytes(n ? "h1" : "h0", &s_hint[n], sizeof(StaHint));
+  p.end();
+}
 static uint32_t s_display_seen = 0;
 static bool s_mdns = false;
 static bool s_ntp = false;
@@ -36,8 +62,17 @@ static void start_sta(int n) {
   if (!ssid_of(n)[0]) n = 1 - n;
   if (!ssid_of(n)[0]) return;
   s_sta_net = n;
-  log_event(TXT("WLAN: verbinde mit \"%s\"", "Wi-Fi: connecting to \"%s\""), ssid_of(n));
-  WiFi.begin(ssid_of(n), pass_of(n));
+  const StaHint &h = s_hint[n];
+  bool direct = h.channel >= 1 && h.channel <= 13 && strcmp(h.ssid, ssid_of(n)) == 0 &&
+                (s_sta_fails % (STA_DIRECT_TRIES + 1)) != STA_DIRECT_TRIES;   // ab und zu normal suchen (Router gewechselt?)
+  if (direct) {
+    log_event(TXT("WLAN: verbinde mit \"%s\" (Kanal %u, direkt)", "Wi-Fi: connecting to \"%s\" (channel %u, direct)"),
+              ssid_of(n), h.channel);
+    WiFi.begin(ssid_of(n), pass_of(n), h.channel, h.bssid);
+  } else {
+    log_event(TXT("WLAN: verbinde mit \"%s\"", "Wi-Fi: connecting to \"%s\""), ssid_of(n));
+    WiFi.begin(ssid_of(n), pass_of(n));
+  }
   s_sta_connecting = true;
   s_sta_started = millis();
 }
@@ -51,7 +86,9 @@ void net_begin() {
   WiFi.setHostname(cfg.hostname);
   WiFi.setAutoReconnect(false);   // Wiederverbinden steuern wir selbst (zwei Netze, Display)
   WiFi.setSleep(false);           // kein Modem-Sleep: Hotspot antwortet zuverlaessig
+  WiFi.setTxPower(WIFI_POWER_19_5dBm);   // volle Sendeleistung (Auto in der Garage, schwaches Heim-WLAN)
   WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
+  load_hints();
   log_event(TXT("Hotspot \"%s\" auf %s", "Hotspot \"%s\" on %s"), cfg.ap_ssid, WiFi.softAPIP().toString().c_str());
 
   if (config_has_wifi()) {
@@ -64,6 +101,16 @@ void net_begin() {
 }
 
 static void on_sta_connected() {
+  // Router und Kanal fuer die naechste direkte Anmeldung merken (nur bei Aenderung schreiben)
+  StaHint h = {};
+  memcpy(h.bssid, WiFi.BSSID(), 6);
+  h.channel = WiFi.channel();
+  strlcpy(h.ssid, WiFi.SSID().c_str(), sizeof(h.ssid));
+  int n = strcmp(h.ssid, cfg.wifi2_ssid) == 0 && cfg.wifi2_ssid[0] ? 1 : 0;
+  if (memcmp(&h, &s_hint[n], sizeof(h)) != 0) {
+    s_hint[n] = h;
+    save_hint(n);
+  }
   log_event(TXT("WLAN: verbunden mit \"%s\", IP %s, %d dBm", "Wi-Fi: connected to \"%s\", IP %s, %d dBm"), WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
             WiFi.RSSI());
   digitalWrite(PIN_LED_CONNECTED, LOW);
@@ -103,11 +150,11 @@ void net_loop() {
     // Haengt ein Geraet (Display, Handy) am Hotspot oder klappt es wiederholt nicht
     // (unterwegs, schwaches Heim-WLAN), nur noch alle 5 min suchen.
     s_sta_fails++;
-    bool slow = net_display_active() || net_ap_clients() > 0 || s_sta_fails >= STA_FAILS_BEFORE_SLOW;
+    bool slow = net_display_active() && !s_hint[s_sta_net].channel;   // ohne gemerkten Kanal stoert die Suche das Display
     s_sta_try_at = now + (slow ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS);
-    log_event(TXT("WLAN: keine Verbindung, nächster Versuch in %u s", "Wi-Fi: not connected, next attempt in %u s"),
-              (unsigned)((slow ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS) / 1000));
-    s_sta_net = 1 - s_sta_net;   // naechstes Mal das andere Netz
+    log_event(TXT("WLAN: keine Verbindung (%d), nächster Versuch in %u s", "Wi-Fi: not connected (%d), next attempt in %u s"),
+              (int)WiFi.status(), (unsigned)((slow ? STA_RETRY_DISPLAY_MS : STA_RETRY_MS) / 1000));
+    if (cfg.wifi2_ssid[0]) s_sta_net = 1 - s_sta_net;   // naechstes Mal das andere Netz
   }
   if (!s_sta_connecting && (int32_t)(now - s_sta_try_at) >= 0) start_sta(s_sta_net);
 }
