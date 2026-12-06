@@ -13,7 +13,7 @@ static const TrEntry TR[] = {
   // allgemein
   { "lang",         "de",                         "en" },
   { "dec",          ",",                          "." },
-  { "foot",         "Open Source · Nutzung auf eigene Gefahr", "Open source · use at your own risk" },
+  { "foot",         "Open Source. Nutzung auf eigene Gefahr.", "Open source. Use at your own risk." },
   { "connecting",   "verbinde...",                "connecting..." },
   { "never",        "noch nie",                   "never" },
   { "just_now",     "gerade eben",                "just now" },
@@ -46,6 +46,22 @@ static const TrEntry TR[] = {
   { "wifi_disc",    "WLAN getrennt",              "Wi-Fi disconnected" },
   { "disp_conn",    "Display verbunden",          "Display connected" },
   { "charging",     "Lädt",                       "Charging" },
+  { "charging_with","Lädt mit %s",                "Charging at %s" },
+  { "done_at",      "fertig um %s",               "done at %s" },
+  { "car_sleeps",   "Auto schläft, letzte Werte", "Car asleep, last known values" },
+  { "zone_charge",  "Laden / Rekuperation",       "Charging / regen" },
+  { "zone_drive",   "Antrieb",                    "Drive" },
+  { "soh_good",     "gut, wie erwartet für das Alter", "good, as expected for its age" },
+  { "soh_mid",      "spürbar gealtert",           "noticeably aged" },
+  { "soh_low",      "stark gealtert",             "heavily aged" },
+  { "cap_of",       "%p % von %n Ah (neu, brutto)", "%p % of %n Ah (new, gross)" },
+  { "cold",         "kalt, weniger Leistung",     "cold, reduced power" },
+  { "cell_spread",  "Streuung",                   "spread" },
+  { "spread",       "Streuung",                   "spread" },
+  { "usable",       "nutzbarer Bereich",          "usable window" },
+  { "history",      "Verlauf (2 Stunden)",        "History (2 hours)" },
+  { "hist_empty",   "Noch kein Verlauf. Er beginnt, sobald das Auto wach ist, und zeigt die letzten 2 Stunden.",
+                    "No history yet. It starts once the car is awake and covers the last 2 hours." },
   { "ac_charging",  "AC-Laden",                   "AC charging" },
   { "ac_volt",      "Spannung",                   "Voltage" },
   { "ac_curr",      "Strom",                      "Current" },
@@ -76,11 +92,11 @@ static const TrEntry TR[] = {
 
   // Diagnose
   { "diag_info",    "Rohantworten aller Anfragen. Byte 0 ist <span class='mono'>62</span> (positive Antwort), dann die "
-                    "Kennung (DID), dann die Daten. Die Lader-Kennungen sind noch nicht entschlüsselt: Mitschnitte "
-                    "während des AC-Ladens helfen weiter (Issue auf GitHub).",
+                    "Kennung (DID), dann die Daten. Noch offen sind einzelne Bytes der Lader-Kennungen (DE84, DFBB) und "
+                    "Phase 2/3 beim dreiphasigen Laden: Mitschnitte helfen weiter (Issue auf GitHub).",
                     "Raw responses of all requests. Byte 0 is <span class='mono'>62</span> (positive response), then the "
-                    "identifier (DID), then the data. The charger identifiers are not decoded yet: logs recorded while "
-                    "AC charging help (issue on GitHub)." },
+                    "identifier (DID), then the data. Still open: some bytes of the charger identifiers (DE84, DFBB) and "
+                    "phases 2/3 when charging on three phases: logs help (issue on GitHub)." },
   { "requests",     "Anfragen",                   "Requests" },
   { "value",        "Wert",                       "Value" },
   { "ecu",          "SG",                         "ECU" },

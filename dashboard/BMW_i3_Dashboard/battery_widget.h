@@ -20,6 +20,10 @@ typedef struct {
   lv_obj_t *nub;
   lv_obj_t *seg[BATTERY_WIDGET_MAX_SEGMENTS];
   int count;
+  float level;          // Fuellstand in Balken (fuer die Ladeanimation)
+  uint32_t fill;        // aktuelle Fuellfarbe
+  bool charging;
+  int pulse_idx;        // Balken, der beim Laden pulsiert (-1 = keiner)
 } battery_widget_t;
 
 // Erzeugt das Symbol mit der Gesamtgroesse width x height (inkl. Pol-Nase).
@@ -28,6 +32,9 @@ void battery_widget_create(battery_widget_t *w, lv_obj_t *parent, int width, int
 
 // percent: 0..100, fill_color: Farbe der gefuellten Balken (0xRRGGBB)
 void battery_widget_set(battery_widget_t *w, float percent, uint32_t fill_color);
+
+// Ladeanimation: der naechste noch nicht volle Balken pulsiert in pulse_color
+void battery_widget_set_charging(battery_widget_t *w, bool charging, uint32_t pulse_color);
 
 // Standard-Farblogik: <=15 % rot, <=30 % amber, sonst gruen
 uint32_t battery_widget_color_for_percent(float percent);

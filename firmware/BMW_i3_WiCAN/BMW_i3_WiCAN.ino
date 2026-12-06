@@ -32,6 +32,7 @@
 #include "web_ui.h"
 #include "i3_can.h"
 #include "i18n.h"
+#include "history.h"
 
 static void before_sleep() { mqtt_prepare_sleep(); }
 
@@ -60,6 +61,7 @@ void loop() {
   net_loop();
   web_loop();
   mqtt_loop();
+  history_loop();
   i3_set_display_active(net_display_active());
   delay(2);
 }

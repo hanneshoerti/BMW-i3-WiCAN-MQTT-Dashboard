@@ -10,6 +10,7 @@
 #include "mqtt_link.h"
 #include "i3_can.h"
 #include "i18n.h"
+#include "history.h"
 #include <WebServer.h>
 #include <Update.h>
 
@@ -57,7 +58,7 @@ static bool auth() {
 
 static String head(const char *title, const char *active) {
   String h = FPSTR(PAGE_HEAD);
-  h += "<nav><span class='brand'>BMW i3 · WiCAN</span>";
+  h += "<nav><span class='brand'>BMW i3 WiCAN</span>";
   const char *links[][2] = { { "/", "Status" }, { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
                              { "/dp", TXT("Diagnose", "Diagnostics") } };
   for (auto &l : links) {
@@ -452,6 +453,12 @@ static void h_api_data() {
   server.send(200, "application/json", j);
 }
 
+static void h_hist() {
+  if (!auth()) return;
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", history_json());
+}
+
 static void h_scan() {
   if (!auth()) return;
   if (server.hasArg("start")) net_scan_start();
@@ -487,6 +494,7 @@ void web_begin() {
   server.on("/api/dp", HTTP_GET, h_api_dp);
   server.on("/api/data", HTTP_GET, h_api_data);
   server.on("/scan", HTTP_GET, h_scan);
+  server.on("/api/hist", HTTP_GET, h_hist);
   server.on("/reboot", HTTP_POST, h_reboot);
   server.onNotFound(h_not_found);
   server.begin();

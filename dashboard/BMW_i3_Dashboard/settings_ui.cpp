@@ -30,7 +30,7 @@ static lv_obj_t *s_dashboard = nullptr;
 enum { D_SOH, D_CAP, D_CAPMM, D_CELLS, D_CELLAVG, D_TEMP, D_WINDOW, D_SOCHV,
        D_CHG, D_ACU, D_ACI, D_ACP, D_REST, D_COUNT };
 static lv_obj_t *s_detail[D_COUNT];
-static lv_obj_t *s_soh_bar;
+static lv_obj_t *s_soh_bar, *s_cap_bar;
 
 static lv_obj_t *s_wifi_dot, *s_wifi_status, *s_wifi_details;
 static lv_obj_t *s_api_pin_label;
@@ -271,6 +271,12 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   lv_obj_set_style_bg_opa(s_soh_bar, LV_OPA_COVER, 0);
   lv_obj_set_style_bg_color(s_soh_bar, lv_color_hex(COL_GREEN), LV_PART_INDICATOR);
   s_detail[D_CAP] = detail_row(bc, "Kapazität", "Capacity");
+  s_cap_bar = lv_bar_create(bc);
+  lv_obj_set_size(s_cap_bar, LV_PCT(100), 6);
+  lv_bar_set_range(s_cap_bar, 0, 1000);
+  lv_obj_set_style_bg_color(s_cap_bar, lv_color_hex(COL_TRACK), 0);
+  lv_obj_set_style_bg_opa(s_cap_bar, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(s_cap_bar, lv_color_hex(COL_GREEN), LV_PART_INDICATOR);
   s_detail[D_CAPMM] = detail_row(bc, "Zellen min-max", "Cells min-max");
   s_detail[D_CELLS] = detail_row(bc, "Zellspannung", "Cell voltage");
   s_detail[D_CELLAVG] = detail_row(bc, "Mittel / Diff", "Avg / diff");
@@ -362,7 +368,15 @@ static void apply_data() {
     lv_obj_set_style_bg_color(s_soh_bar, lv_color_hex(d.soh.v < 70 ? COL_RED : d.soh.v < 80 ? COL_AMBER : COL_GREEN),
                               LV_PART_INDICATOR);
   }
-  if (d.cap.valid) { snprintf(b, sizeof(b), "%.1f Ah", d.cap.v); set_detail(D_CAP, b); }
+  if (d.cap.valid) {
+    // Bezug: Brutto-Kapazitaet neu (60 / 94 / 120 Ah je nach Batterie)
+    int nom = d.cap.v > 100 ? 120 : d.cap.v > 65 ? 94 : 60;
+    float q = d.cap.v / nom;
+    snprintf(b, sizeof(b), ui_t("%.1f Ah (%d %% von %d)", "%.1f Ah (%d %% of %d)"), d.cap.v, (int)(q * 100 + 0.5f), nom);
+    set_detail(D_CAP, b);
+    lv_bar_set_value(s_cap_bar, (int)(q * 1000), LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(s_cap_bar, lv_color_hex(q < 0.7f ? COL_RED : q < 0.8f ? COL_AMBER : COL_GREEN), LV_PART_INDICATOR);
+  }
   if (d.cap_min.valid && d.cap_max.valid) {
     snprintf(b, sizeof(b), "%.1f - %.1f Ah", d.cap_min.v, d.cap_max.v);
     set_detail(D_CAPMM, b);

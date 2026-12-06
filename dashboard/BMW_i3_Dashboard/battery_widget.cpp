@@ -21,6 +21,10 @@ void battery_widget_create(battery_widget_t *w, lv_obj_t *parent, int width, int
   if (segments < 1) segments = 1;
   if (segments > BATTERY_WIDGET_MAX_SEGMENTS) segments = BATTERY_WIDGET_MAX_SEGMENTS;
   w->count = segments;
+  w->level = 0;
+  w->fill = BW_COL_GREEN;
+  w->charging = false;
+  w->pulse_idx = -1;
 
   w->root = lv_obj_create(parent);
   lv_obj_remove_style_all(w->root);
@@ -70,20 +74,61 @@ void battery_widget_create(battery_widget_t *w, lv_obj_t *parent, int width, int
   }
 }
 
+static uint32_t s_pulse_color = 0x9BDB4A;
+
+static lv_color_t seg_color(battery_widget_t *w, int i) {
+  float f = w->level - (float)i;
+  if (f < 0) f = 0;
+  if (f > 1) f = 1;
+  return lv_color_mix(lv_color_hex(w->fill), lv_color_hex(BW_COL_TRACK), (uint8_t)(f * 255.0f + 0.5f));
+}
+
+static void pulse_cb(void *var, int32_t v) {
+  battery_widget_t *w = (battery_widget_t *)var;
+  if (w->pulse_idx < 0 || w->pulse_idx >= w->count) return;
+  lv_obj_set_style_bg_color(w->seg[w->pulse_idx], lv_color_mix(lv_color_hex(s_pulse_color), seg_color(w, w->pulse_idx), (uint8_t)v), 0);
+}
+
+static void retarget_pulse(battery_widget_t *w) {
+  int idx = (int)w->level;
+  if (idx >= w->count) idx = w->count - 1;   // voll: letzter Balken pulsiert weiter
+  if (idx != w->pulse_idx && w->pulse_idx >= 0 && w->pulse_idx < w->count)
+    lv_obj_set_style_bg_color(w->seg[w->pulse_idx], seg_color(w, w->pulse_idx), 0);
+  w->pulse_idx = idx;
+}
+
+void battery_widget_set_charging(battery_widget_t *w, bool charging, uint32_t pulse_color) {
+  if (!w || !w->count) return;
+  s_pulse_color = pulse_color;
+  if (charging == w->charging) return;
+  w->charging = charging;
+  if (charging) {
+    retarget_pulse(w);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, w);
+    lv_anim_set_exec_cb(&a, pulse_cb);
+    lv_anim_set_values(&a, 0, 255);
+    lv_anim_set_time(&a, 800);
+    lv_anim_set_playback_time(&a, 800);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+    lv_anim_start(&a);
+  } else {
+    lv_anim_del(w, pulse_cb);
+    if (w->pulse_idx >= 0 && w->pulse_idx < w->count)
+      lv_obj_set_style_bg_color(w->seg[w->pulse_idx], seg_color(w, w->pulse_idx), 0);
+    w->pulse_idx = -1;
+  }
+}
+
 void battery_widget_set(battery_widget_t *w, float percent, uint32_t fill_color) {
   if (!w || !w->count) return;
   if (percent < 0) percent = 0;
   if (percent > 100) percent = 100;
 
-  lv_color_t track = lv_color_hex(BW_COL_TRACK);
-  lv_color_t fill = lv_color_hex(fill_color);
-  float level = percent / 100.0f * (float)w->count;  // in "Balken"
-
-  for (int i = 0; i < w->count; i++) {
-    float f = level - (float)i;
-    if (f < 0) f = 0;
-    if (f > 1) f = 1;
-    lv_color_t c = lv_color_mix(fill, track, (uint8_t)(f * 255.0f + 0.5f));
-    lv_obj_set_style_bg_color(w->seg[i], c, 0);
-  }
+  w->level = percent / 100.0f * (float)w->count;  // in "Balken"
+  w->fill = fill_color;
+  for (int i = 0; i < w->count; i++) lv_obj_set_style_bg_color(w->seg[i], seg_color(w, i), 0);
+  if (w->charging) retarget_pulse(w);
 }

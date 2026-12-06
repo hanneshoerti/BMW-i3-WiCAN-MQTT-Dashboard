@@ -90,7 +90,8 @@ int main() {
     { V_VOLT, 390.0f, 0.5f }, { V_CURR, -3.77f, 0.005f },  { V_SOC_HV, 81.2f, 0.05f },
     { V_T_MIN, -5.0f, 0.05f }, { V_T_MAX, -3.0f, 0.05f },  { V_T_AVG, -3.7f, 0.05f },
     { V_C_MIN, 4.06f, 0.005f }, { V_C_MAX, 4.06f, 0.005f }, { V_C_AVG, 4.06f, 0.005f },
-    { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE, 102.0f, 0.01f },
+    { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE, 108.0f, 0.01f },   { V_RANGE_COMFORT, 102.0f, 0.01f },
+    { V_RANGE_ECOPROPLUS, 161.0f, 0.01f },
     { V_OUT_T, -6.0f, 0.01f },
     { V_CHG_STATE, 1.0f, 0.01f }, { V_AC_VOLT, 230.0f, 0.5f }, { V_AC_CURR, 5.9f, 0.01f },
     { V_CHG_REMAIN, 226.0f, 0.5f },   // 17:34 + 226 min = 21:20

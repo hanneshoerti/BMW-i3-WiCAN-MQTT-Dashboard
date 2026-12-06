@@ -1,160 +1,317 @@
 #pragma once
 /*
  * web_pages.h - HTML, CSS und JavaScript der Weboberflaeche
- * Optik wie beim MXR4000GT-Gateway (dunkel, Karten, Live-Werte alle 2 s).
+ * ------------------------------------------------------------------------
+ * Gestaltung angelehnt an den i3 selbst: Carbon und Graphit, BMW-i-Blau als
+ * einziger Akzent (beim Laden pulsierend wie der Ring an der Ladebuchse),
+ * Leistungsbalken wie im Kombiinstrument (links Laden, rechts Antrieb).
+ * Nur Systemschriften und kein Nachladen von aussen: im Auto gibt es kein Internet.
+ * Texte als {{schluessel}}, siehe i18n.cpp.
  */
 #include <Arduino.h>
 
 static const char PAGE_HEAD[] PROGMEM = R"HTML(<!DOCTYPE html><html lang='{{lang}}'><head><meta charset='UTF-8'>
-<meta name='viewport' content='width=device-width,initial-scale=1'><title>BMW i3</title>
-<link rel='icon' href='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect x=%223%22 y=%229%22 width=%2224%22 height=%2214%22 rx=%223%22 fill=%22none%22 stroke=%22%230cf%22 stroke-width=%223%22/><rect x=%2227%22 y=%2213%22 width=%223%22 height=%226%22 fill=%22%230cf%22/><rect x=%227%22 y=%2213%22 width=%2212%22 height=%226%22 fill=%22%230f9%22/></svg>'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><meta name='theme-color' content='#16191d'>
+<title>BMW i3</title>
+<link rel='icon' href='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22none%22 stroke=%22%231c69d4%22 stroke-width=%225%22/></svg>'>
 <style>
-:root{--bg:#1a1a2e;--card:#16213e;--card2:#1e2a4a;--line:#2a3558;--txt:#e0e0e0;--mut:#8b93a7;--g:#0f9;--c:#0cf;--o:#f90;--r:#f55}
-*{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:var(--bg);color:var(--txt)}
-nav{background:var(--card);padding:10px 20px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0006}
-nav .brand{color:var(--g);font-weight:700;margin-right:14px;display:flex;align-items:center;gap:8px}
-nav a{color:var(--c);text-decoration:none;padding:6px 12px;border-radius:6px}nav a:hover,nav a.act{background:var(--c);color:#000}
-.w{max-width:960px;margin:0 auto;padding:18px}
-h1{color:var(--g);margin:6px 0 12px;font-size:1.7em}h2{color:var(--c);border-bottom:1px solid #444;padding-bottom:5px;margin:4px 0 12px;font-size:1.2em}
-.card{background:var(--card);border-radius:10px;padding:16px;margin:10px 0}
-.hdr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
-.pill{padding:5px 14px;border-radius:20px;font-weight:600;background:#333;color:#ccc;font-size:.9em}
-.p-ok{background:var(--g);color:#000}.p-warn{background:var(--o);color:#000}.p-off{background:#3a4466;color:#cfd3dc}.p-err{background:var(--r);color:#fff}
-.live{margin-left:auto;color:var(--mut);font-size:.85em;display:flex;align-items:center;gap:6px}
-.live i{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}.live i.on{background:var(--g);box-shadow:0 0 8px var(--g)}
-.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.top .card{margin:0;text-align:center}
-.top h3{margin:0 0 6px;color:var(--mut);font-weight:500;font-size:.95em}
-.sub{color:var(--mut);font-size:.85em;margin-top:6px}
-.bat{width:100%;max-width:250px}.gauge{width:100%;max-width:250px}
-.b-wall{fill:none;stroke:var(--c);stroke-width:4}.b-cap{fill:var(--c)}.b-in{fill:#0e1730}
-.b-fill{fill:var(--g);transition:width 1s ease,fill .8s}.b-num{fill:#fff;font-size:40px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#000a;stroke-width:4px}
-.b-unit{fill:#fff;font-size:20px}
-.g-bg{fill:none;stroke:var(--line);stroke-width:16}
-.g-val{fill:none;stroke:var(--g);stroke-width:16;stroke-dasharray:251.33;stroke-dashoffset:251.33;transition:stroke-dashoffset .8s ease,stroke .8s}
-.g-num{fill:#fff;font-size:34px;font-weight:700;text-anchor:middle}.g-unit{fill:var(--mut);font-size:12px;text-anchor:middle}.g-lim{fill:#666;font-size:11px;text-anchor:middle}
-.big{font-size:3.2em;font-weight:700;color:#fff;line-height:1.1;margin-top:18px}.big small{font-size:.4em;color:var(--mut);font-weight:500;margin-left:4px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;margin:10px 0}
-.tile{background:var(--card);border-radius:10px;padding:12px 14px}
-.tile .l{color:var(--mut);font-size:.78em;text-transform:uppercase;letter-spacing:.05em}
-.tile .v{font-size:1.5em;font-weight:700;color:var(--c);margin-top:4px}.tile .s{color:var(--mut);font-size:.8em;margin-top:3px;min-height:1em}
-.bar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--g);transition:width .8s,background .8s}
-table{width:100%;border-collapse:collapse;margin:6px 0}td,th{padding:7px 10px;border:1px solid #333;text-align:left;vertical-align:top}
-th{background:var(--card);color:var(--c)}tr:hover{background:var(--card2)}td.mono,.mono{font-family:ui-monospace,Consolas,monospace;font-size:.85em;word-break:break-all}
-input,select{background:#0f1730;color:var(--txt);border:1px solid #445;padding:8px 10px;border-radius:6px;width:100%;font-size:1em}
-input[type=checkbox]{width:auto;transform:scale(1.3);margin-right:6px}
-.row{display:grid;grid-template-columns:220px 1fr;gap:10px;align-items:center;margin:9px 0}.row label{color:#aab}
-.row .h{grid-column:2;color:var(--mut);font-size:.82em;margin-top:-4px}
-@media(max-width:600px){.row{grid-template-columns:1fr}.row .h{grid-column:1}.tiles{grid-template-columns:1fr 1fr}.w{padding:12px}}
-button,input[type=submit]{background:var(--c);color:#000;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:700;width:auto;font-size:1em}
-button.red{background:var(--r);color:#fff}button.grn{background:var(--g)}button.sm{padding:5px 12px;font-size:.85em}
-.btns{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
-.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:.85em}.on{background:var(--g);color:#000}.off{background:var(--r);color:#fff}
-.warn{border-left:4px solid var(--o);background:#2a2412;padding:10px 14px;border-radius:6px;margin:10px 0;color:#f0e2c0}
-.info{border-left:4px solid var(--c);background:#11263a;padding:10px 14px;border-radius:6px;margin:10px 0}
-progress{width:100%;height:18px}.c-g{color:var(--g)!important}.c-r{color:var(--r)!important}.c-o{color:var(--o)!important}
-footer{color:#667;font-size:.8em;text-align:center;padding:20px}a{color:var(--c)}
+:root{
+ --base:#16191d;--panel:#1d2126;--panel2:#242930;--line:#2f353d;--text:#e9edf2;--mute:#8c96a3;--faint:#5d6672;
+ --blue:#1c69d4;--blue-hi:#4c9bff;--warn:#f2a33a;--crit:#e5484d;
+ --disp:'Bahnschrift','DIN Alternate','DIN Next LT Pro','D-DIN','Roboto Condensed','Arial Narrow',system-ui,sans-serif;
+ --body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+ --txt:var(--text);--mut:var(--mute);--c:var(--blue-hi);--g:var(--blue-hi);--r:var(--crit);--o:var(--warn);--card:var(--panel);--card2:var(--panel2)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--base);color:var(--text);font:15px/1.5 var(--body);font-variant-numeric:tabular-nums}
+a{color:var(--blue-hi)}
+:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px}
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:10px max(18px,env(safe-area-inset-left));
+ background:color-mix(in srgb,var(--base) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .brand{font:600 18px var(--disp);letter-spacing:.02em;margin-right:16px;display:flex;align-items:center;gap:9px;color:var(--text)}
+nav .brand:before{content:'';width:14px;height:14px;border-radius:50%;border:3px solid var(--blue)}
+nav a{color:var(--mute);text-decoration:none;padding:6px 12px;border-radius:8px;font-weight:500}
+nav a:hover{color:var(--text);background:var(--panel)}nav a.act{color:var(--text);background:var(--panel2)}
+.w{max-width:1040px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 28px}
+h1{font:600 30px/1.1 var(--disp);margin:8px 0 16px;letter-spacing:.01em}
+h2{font:600 19px/1.2 var(--disp);margin:0 0 14px;letter-spacing:.01em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0}
+.sub{color:var(--mute);font-size:13px}
+/* Formulare (Einstellungen, Update) */
+input,select{background:var(--base);color:var(--text);border:1px solid var(--line);padding:9px 11px;border-radius:9px;width:100%;font:inherit}
+input:focus,select:focus{border-color:var(--blue)}
+input[type=checkbox]{width:auto;accent-color:var(--blue);transform:scale(1.25);margin-right:6px}
+.row{display:grid;grid-template-columns:230px 1fr;gap:10px;align-items:center;margin:10px 0}.row label{color:var(--mute)}
+.row .h{grid-column:2;color:var(--faint);font-size:13px;margin-top:-4px}
+button,input[type=submit]{background:var(--blue);color:#fff;border:none;padding:10px 20px;border-radius:9px;cursor:pointer;font:600 15px var(--body);width:auto}
+button:hover,input[type=submit]:hover{background:var(--blue-hi)}
+button.red{background:var(--crit)}button.sm{padding:6px 12px;font-size:13px;background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.info,.warn{padding:12px 14px;border-radius:10px;margin:12px 0;border:1px solid var(--line)}
+.info{background:color-mix(in srgb,var(--blue) 12%,var(--panel))}
+.warn{background:color-mix(in srgb,var(--warn) 12%,var(--panel));border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500}td:nth-child(3).mono{white-space:nowrap;word-break:normal}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;word-break:break-all}
+progress{width:100%;height:10px;accent-color:var(--blue)}
+.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:13px}.on{background:var(--blue);color:#fff}.off{background:var(--crit);color:#fff}
+footer{color:var(--faint);font-size:12.5px;text-align:center;padding:24px}
+@media(max-width:640px){.row{grid-template-columns:1fr}.row .h{grid-column:1}h1{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>)HTML";
 
-static const char PAGE_FOOT[] PROGMEM = R"HTML(</div><footer>BMW i3 WiCAN · {{foot}}</footer></body></html>)HTML";
+static const char PAGE_FOOT[] PROGMEM = R"HTML(</div><footer>BMW i3 WiCAN. {{foot}}</footer></body></html>)HTML";
 
 // ---------------------------------------------------------------------
 // Status / Dashboard
 // ---------------------------------------------------------------------
 static const char PAGE_STATUS[] PROGMEM = R"HTML(
-<div class='hdr'>
- <span id='pa' class='pill'>--</span><span id='pc' class='pill'>CAN</span>
- <span id='pw' class='pill'>{{wifi}}</span><span id='pm' class='pill'>MQTT</span><span id='pd' class='pill p-off'>Display</span>
- <span class='live'><i id='dot'></i><span id='age'>{{connecting}}</span></span>
+<style>
+.w>h1{display:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.chip.ok{color:var(--text)}.chip.ok i{background:var(--blue-hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 30%,transparent)}
+.chip.bad i{background:var(--crit)}.chip.mid i{background:var(--warn)}
+.live{margin-left:auto;font-size:13px;color:var(--faint)}
+/* Hero: Carbon */
+.hero{position:relative;border-radius:22px;padding:26px 28px;overflow:hidden;border:1px solid var(--line);
+ background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(0,0,0,.25)),
+  repeating-linear-gradient(45deg,#1b1e22 0 6px,#16191c 6px 12px),repeating-linear-gradient(-45deg,rgba(255,255,255,.025) 0 6px,transparent 6px 12px);
+ display:grid;grid-template-columns:1.25fr 1fr;gap:28px}
+.lbl{color:var(--mute);font-size:14px;margin-bottom:2px}
+.soc{font:600 clamp(64px,11vw,112px)/.95 var(--disp);letter-spacing:-.01em;display:flex;align-items:baseline;gap:6px}
+.soc small{font-size:.32em;color:var(--mute);font-weight:500}
+.segs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;height:26px;margin:18px 0 10px}
+.segs b{border-radius:3px;background:#2a3038}
+.segs b.f{background:var(--blue)}.segs b.lo{background:var(--warn)}.segs b.cr{background:var(--crit)}
+.segs b.edge{background:linear-gradient(90deg,var(--blue) var(--p),#2a3038 var(--p))}
+.hero.chg .segs b.next{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{background:#2a3038}50%{background:var(--blue-hi);box-shadow:0 0 14px var(--blue)}}
+.flow{height:6px;border-radius:3px;background:#2a3038;overflow:hidden;position:relative;opacity:.35;transition:opacity .6s}
+.hero.chg .flow{opacity:1}
+.hero.chg .flow:after{content:'';position:absolute;inset:0;width:200%;
+ background:repeating-linear-gradient(90deg,transparent 0 22px,var(--blue) 22px 52px,var(--blue-hi) 52px 60px,transparent 60px 90px);
+ animation:flow 1.4s linear infinite}
+@keyframes flow{to{transform:translateX(-90px)}}
+.state{margin-top:12px;font-size:15px;color:var(--mute);min-height:1.5em}
+.hero.chg .state{color:var(--text)}.state b{font-weight:600;color:var(--blue-hi)}
+.range .big{font:600 clamp(44px,7vw,64px)/1 var(--disp);display:flex;align-items:baseline;gap:6px}
+.range .big small{font-size:.38em;color:var(--mute);font-weight:500}
+.modes{margin-top:16px;display:grid;gap:9px}
+.mode{display:grid;grid-template-columns:86px 1fr 46px;align-items:center;gap:10px;font-size:13.5px;color:var(--mute)}
+.mode span:last-child{text-align:right;color:var(--text);font-family:var(--disp);font-size:16px}
+.mbar{height:5px;border-radius:3px;background:#2a3038;overflow:hidden}.mbar i{display:block;height:100%;width:0;background:var(--mute);transition:width .8s}
+.mode.cur{color:var(--text)}.mode.cur .mbar i{background:var(--blue-hi)}
+.out{margin-top:16px;font-size:14px;color:var(--mute)}
+/* Leistungsbalken wie im Kombi */
+.power{display:grid;grid-template-columns:auto 1fr;gap:6px 26px;align-items:end}
+.pval{font:600 44px/1 var(--disp)}.pval small{font-size:.4em;color:var(--mute);margin-left:4px;font-weight:500}
+.pdir{color:var(--mute);font-size:14px}
+.meter{grid-column:1/-1;position:relative;height:18px;margin-top:12px;border-radius:9px;background:#2a3038;overflow:hidden}
+.meter .zero{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);left:var(--z);z-index:2}
+.meter .fill{position:absolute;top:0;bottom:0;transition:left .5s,width .5s,background .5s}
+.ticks{grid-column:1/-1;position:relative;height:16px;font-size:11.5px;color:var(--faint)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.zones{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-top:-2px}
+/* Laden */
+.charge{display:none;border-color:color-mix(in srgb,var(--blue) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 14%,var(--panel)),var(--panel))}
+.charge.on{display:block}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
+.kv div span{display:block;color:var(--mute);font-size:13px}.kv div b{font:600 26px/1.2 var(--disp)}
+.kv div b small{font-size:.55em;color:var(--mute);font-weight:500;margin-left:3px}
+/* Batterie */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2 .card{margin:0}
+.metric{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.metric b{font:600 30px/1.1 var(--disp)}.metric b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
+.hbar{position:relative;height:10px;border-radius:5px;background:#2a3038;margin:12px 0 8px;overflow:hidden}
+.hbar i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:5px;background:var(--blue);transition:width .8s,left .8s,background .8s}
+.hbar .zone{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--blue) 20%,transparent)}
+.hbar .mark{position:absolute;top:-2px;bottom:-2px;width:3px;border-radius:2px;background:var(--text);transition:left .8s}
+.scale{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint)}
+/* Verlauf */
+.chart{width:100%;height:190px;display:block}
+.chart .grid line{stroke:var(--line);stroke-width:1}
+.chart text{fill:var(--faint);font-size:11px;font-family:var(--body)}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.empty{color:var(--mute);font-size:14px;padding:28px 0;text-align:center}
+details.card summary{cursor:pointer;font:600 17px var(--disp);list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary:after{content:'+';float:right;color:var(--mute)}details[open].card summary:after{content:'–'}
+details table{margin-top:10px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding:22px}.grid2{grid-template-columns:1fr}.power{grid-template-columns:1fr}}
+</style>
+<div class='chips'>
+ <span class='chip' id='pa'><i></i><span>--</span></span><span class='chip' id='pc'><i></i><span>CAN</span></span>
+ <span class='chip' id='pw'><i></i><span>{{wifi}}</span></span><span class='chip' id='pm'><i></i><span>MQTT</span></span>
+ <span class='chip' id='pd'><i></i><span>Display</span></span><span class='live' id='age'>{{connecting}}</span>
 </div>
-<div class='top'>
- <div class='card'><h3>{{soc}}</h3>
-  <svg viewBox='0 0 240 120' class='bat'>
-   <rect x='8' y='16' width='206' height='88' rx='14' class='b-in'/>
-   <rect id='bf' x='14' y='22' width='0' height='76' rx='9' class='b-fill'/>
-   <rect x='8' y='16' width='206' height='88' rx='14' class='b-wall'/>
-   <rect x='216' y='44' width='14' height='32' rx='4' class='b-cap'/>
-   <text x='111' y='74' class='b-num'><tspan id='bt'>--</tspan><tspan class='b-unit' dx='3'>%</tspan></text>
-  </svg>
-  <div class='sub' id='bs'>&nbsp;</div>
+<section class='hero' id='hero'>
+ <div>
+  <div class='lbl'>{{soc}}</div>
+  <div class='soc'><span id='soc'>--</span><small>%</small></div>
+  <div class='segs' id='segs'></div>
+  <div class='flow' aria-hidden='true'></div>
+  <div class='state' id='state'>&nbsp;</div>
  </div>
- <div class='card'><h3>{{power}}</h3>
-  <svg viewBox='0 0 200 125' class='gauge'>
-   <path d='M20,105 A80,80 0 0 1 180,105' class='g-bg'/>
-   <path id='gp' d='M20,105 A80,80 0 0 1 180,105' class='g-val'/>
-   <text x='100' y='88' class='g-num' id='gpt'>--</text><text x='100' y='106' class='g-unit'>kW</text>
-   <text x='20' y='122' class='g-lim'>0</text><text x='180' y='122' class='g-lim' id='gpm'>50</text>
-  </svg>
-  <div class='sub' id='gps'>&nbsp;</div>
- </div>
- <div class='card'><h3>{{range}}</h3>
+ <div class='range'>
+  <div class='lbl'>{{range}}</div>
   <div class='big'><span id='rw'>--</span><small>km</small></div>
-  <div class='sub' id='rws'>&nbsp;</div>
+  <div class='modes'>
+   <div class='mode' id='m0'><span>Comfort</span><div class='mbar'><i></i></div><span>--</span></div>
+   <div class='mode' id='m1'><span>ECO PRO</span><div class='mbar'><i></i></div><span>--</span></div>
+   <div class='mode' id='m2'><span>ECO PRO+</span><div class='mbar'><i></i></div><span>--</span></div>
+  </div>
+  <div class='out' id='out'>&nbsp;</div>
  </div>
+</section>
+<section class='card'>
+ <div class='power'>
+  <div><div class='lbl'>{{power}}</div><div class='pval'><span id='pv'>--</span><small>kW</small></div></div>
+  <div class='pdir' id='pdir'>&nbsp;</div>
+  <div class='meter' id='meter'><div class='fill' id='pfill'></div><div class='zero'></div></div>
+  <div class='ticks' id='ticks'></div>
+  <div class='zones'><span>{{zone_charge}}</span><span>{{zone_drive}}</span></div>
+ </div>
+</section>
+<section class='card charge' id='chg'>
+ <h2>{{ac_charging}}</h2>
+ <div class='kv'>
+  <div><span>{{power}}</span><b id='c_p'>--<small>kW</small></b></div>
+  <div><span>{{ac_volt}} ({{phase1}})</span><b id='c_u'>--<small>V</small></b></div>
+  <div><span>{{ac_curr}} ({{phase1}})</span><b id='c_i'>--<small>A</small></b></div>
+  <div><span>{{chg_end}}</span><b id='c_e'>--</b><span id='c_r'></span></div>
+ </div>
+</section>
+<div class='grid2'>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{soh_long}}</span><b id='soh'>--<small>%</small></b></div>
+  <div class='hbar'><i id='b_soh'></i></div>
+  <div class='sub' id='s_soh'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{capacity}}</span><b id='cap'>--<small>Ah</small></b></div>
+  <div class='hbar'><i id='b_cap'></i></div>
+  <div class='sub' id='s_cap'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{batt_temp}}</span><b id='tmp'>--<small>°C</small></b></div>
+  <div class='hbar'><span class='zone' style='left:41.7%;width:33.3%'></span><i id='b_tmp'></i></div>
+  <div class='scale'><span>-10</span><span>15</span><span>35</span><span>50 °C</span></div>
+  <div class='sub' id='s_tmp'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{cell_v}}</span><b id='cel'>--<small>V</small></b></div>
+  <div class='hbar'><i id='b_cel'></i></div>
+  <div class='scale'><span>0 mV</span><span>50 mV</span></div>
+  <div class='sub' id='s_cel'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{soc_hv}}</span><b id='shv'>--<small>%</small></b></div>
+  <div class='hbar'><span class='zone' id='z_win'></span><span class='mark' id='k_shv'></span></div>
+  <div class='sub' id='s_shv'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='kv'>
+   <div><span>{{hv_volt}}</span><b id='t_u'>--<small>V</small></b></div>
+   <div><span>{{hv_curr}}</span><b id='t_i'>--<small>A</small></b></div>
+   <div><span>{{v12}}</span><b id='t_b'>--<small>V</small></b></div>
+  </div>
+ </section>
 </div>
-<div class='card' id='chg' style='display:none'><h2>⚡ {{ac_charging}}</h2><div class='tiles' style='margin:0'>
- <div class='tile' style='background:#0f1a33'><div class='l'>{{power}}</div><div class='v c-g' id='c_p'>--</div><div class='s'>AC</div></div>
- <div class='tile' style='background:#0f1a33'><div class='l'>{{ac_volt}}</div><div class='v' id='c_u'>--</div><div class='s'>{{phase1}}</div></div>
- <div class='tile' style='background:#0f1a33'><div class='l'>{{ac_curr}}</div><div class='v' id='c_i'>--</div><div class='s'>{{phase1}}</div></div>
- <div class='tile' style='background:#0f1a33'><div class='l'>{{chg_end}}</div><div class='v' id='c_e'>--</div><div class='s' id='c_r'></div></div>
-</div></div>
-<div class='tiles'>
- <div class='tile'><div class='l'>{{hv_volt}}</div><div class='v' id='t_u'>--</div><div class='s' id='s_u'></div></div>
- <div class='tile'><div class='l'>{{hv_curr}}</div><div class='v' id='t_i'>--</div><div class='s' id='s_i'></div></div>
- <div class='tile'><div class='l'>{{batt_temp}}</div><div class='v' id='t_t'>--</div><div class='s' id='s_t'></div><div class='bar'><i id='b_t'></i></div></div>
- <div class='tile'><div class='l'>{{cell_v}}</div><div class='v' id='t_c'>--</div><div class='s' id='s_c'></div></div>
- <div class='tile'><div class='l'>{{capacity}}</div><div class='v' id='t_k'>--</div><div class='s' id='s_k'></div></div>
- <div class='tile'><div class='l'>SOH</div><div class='v' id='t_h'>--</div><div class='s'>{{soh_long}}</div><div class='bar'><i id='b_h'></i></div></div>
- <div class='tile'><div class='l'>{{soc_hv}}</div><div class='v' id='t_s'>--</div><div class='s' id='s_s'></div></div>
- <div class='tile'><div class='l'>{{v12}}</div><div class='v' id='t_b'>--</div><div class='s' id='s_b'></div></div>
-</div>
-<div class='card'><h2>{{system}}</h2><table>
+<section class='card'>
+ <h2>{{history}}</h2>
+ <svg class='chart' id='chart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{history}}'></svg>
+ <div class='legend'><span><i style='background:var(--blue-hi)'></i>{{soc}}</span><span><i style='background:var(--mute)'></i>{{power}}</span></div>
+</section>
+<details class='card'><summary>{{system}}</summary><table>
  <tr><td>Firmware</td><td id='y_fw'>--</td></tr><tr><td>{{home_wifi}}</td><td id='y_w'>--</td></tr>
  <tr><td>Hotspot</td><td id='y_ap'>--</td></tr><tr><td>MQTT</td><td id='y_m'>--</td></tr>
  <tr><td>{{last_resp}}</td><td id='y_l'>--</td></tr><tr><td>{{energy}}</td><td id='y_e'>--</td></tr>
  <tr><td>{{free_mem}}</td><td id='y_h'>--</td></tr><tr><td>{{uptime}}</td><td id='y_up'>--</td></tr>
-</table></div>
+</table></details>
 <script>
-const $=i=>document.getElementById(i),L=251.33,DEC='{{dec}}';let last=0;
+const $=i=>document.getElementById(i),DEC='{{dec}}',LANG=document.documentElement.lang;let last=0;
+const PMIN=-50,PMAX=125,Z=-PMIN/(PMAX-PMIN)*100;
 function f(v,d){return v==null?'--':Number(v).toFixed(d).replace('.',DEC)}
 function agoT(x){return '{{ago}}'.replace('%s',x)}
-function pill(id,t,c){const e=$(id);e.textContent=t;e.className='pill '+c}
-function dur(s){if(s==null)return'--';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+' d ':'')+(d||h?h+' h ':'')+m+' min'}
 function ago(ms){if(ms==null)return'{{never}}';const s=Math.round(ms/1000);return s<5?'{{just_now}}':agoT(s<120?s+' s':s<7200?Math.round(s/60)+' min':Math.round(s/3600)+' h')}
-function cB(p){return p<15?'#f55':p<30?'#f90':'#0f9'}
-function bar(id,frac,col){const e=$(id);e.style.width=Math.max(0,Math.min(100,frac*100))+'%';e.style.background=col}
+function dur(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+' d ':'')+(d||h?h+' h ':'')+m+' min'}
+function chip(id,t,c){const e=$(id);e.className='chip '+c;e.lastChild.textContent=t}
+function num(id,v,d){const e=$(id);e.firstChild.nodeValue=f(v,d)}
+function bar(id,frac,col){const e=$(id);e.style.width=Math.max(0,Math.min(100,frac*100))+'%';if(col)e.style.background=col}
+function hc(p){return p<70?'var(--crit)':p<80?'var(--warn)':'var(--blue)'}
+const segs=$('segs');for(let i=0;i<20;i++)segs.appendChild(document.createElement('b'));
+const tk=$('ticks');[-50,0,25,50,75,100,125].forEach(v=>{const s=document.createElement('span');s.style.left=((v-PMIN)/(PMAX-PMIN)*100)+'%';s.textContent=Math.abs(v);tk.appendChild(s)});
+$('meter').style.setProperty('--z',Z+'%');
 function upd(d){last=Date.now();const v=d.v;
- pill('pa','{{car}} '+d.mode,d.awake?'p-ok':'p-off');
- pill('pc',d.resp?'{{can_ok}}':d.busc==0?'{{can_off}}':'{{can_quiet}}',d.resp?'p-ok':d.busc==3?'p-err':'p-off');
- pill('pw',d.sta?'{{wifi}} '+d.rssi+' dBm':'{{wifi_disc}}',d.sta?'p-ok':'p-off');
- pill('pm','MQTT '+d.mqtt,d.mq==1?'p-ok':d.mq==0?'p-off':'p-warn');
- pill('pd',d.disp?'{{disp_conn}}':'Display',d.disp?'p-ok':'p-off');
- const s=v.soc;$('bt').textContent=s==null?'--':f(s,1);$('bf').setAttribute('width',s==null?0:Math.max(0,Math.min(1,s/100))*194);$('bf').style.fill=cB(s||0);
- $('bs').textContent=d.chg?'⚡ {{charging}}':'';
- const ch=d.chg||(v.ac_spannung>0&&v.ac_strom>0);$('chg').style.display=ch?'':'none';
- if(ch){$('c_p').textContent=f(v.ac_leistung,2)+' kW';$('c_u').textContent=f(v.ac_spannung,0)+' V';$('c_i').textContent=f(v.ac_strom,1)+' A';
-  const r=v.restladezeit;if(r>0){const e=new Date(Date.now()+r*60000);$('c_e').textContent=e.toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit'});
-   $('c_r').textContent='{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min');$('bs').textContent='⚡ {{charging}} · {{until}} '+$('c_e').textContent}
-  else{$('c_e').textContent='--';$('c_r').textContent=''}}
- const p=v.leistung;if(p!=null){const m=p>0.05?(p>11?50:11):(Math.abs(p)>50?125:50),col=p>0.05?'#0f9':'#f55';$('gpm').textContent=m;const e=$('gp');e.style.strokeDashoffset=L*(1-Math.min(1,Math.abs(p)/m));e.style.stroke=col;
-  $('gpt').textContent=f(Math.abs(p),Math.abs(p)<10?2:1);$('gps').textContent=p>0.05?'{{p_in}}':p<-0.05?'{{p_out}}':'{{p_none}}';}
- else{$('gpt').textContent='--';$('gp').style.strokeDashoffset=L;$('gps').innerHTML='&nbsp;'}
- $('rw').textContent=v.reichweite==null?'--':Math.round(v.reichweite);$('rws').textContent=v.aussentemp==null?'':'{{outside}} '+f(v.aussentemp,1)+' °C';
- $('t_u').textContent=f(v.spannung,1)+' V';$('t_i').textContent=f(v.strom,2)+' A';$('s_i').textContent=v.strom==null?'':v.strom>0?'{{chg_short}}':'{{dis_short}}';
- $('t_t').textContent=f(v.temp_avg,1)+' °C';$('s_t').textContent=v.temp_min==null?'':'min '+f(v.temp_min,1)+' / max '+f(v.temp_max,1)+' °C';
- if(v.temp_avg!=null)bar('b_t',(v.temp_avg+10)/55,v.temp_max>45?'#f55':v.temp_max>35||v.temp_min<0?'#f90':'#0f9');
- $('t_c').textContent=f(v.zelle_avg!=null?v.zelle_avg:v.zelle_min,3)+' V';
- $('s_c').textContent=v.zelle_min==null?'':f(v.zelle_min,3)+' – '+f(v.zelle_max,3)+' V · Δ '+Math.round((v.zelle_max-v.zelle_min)*1000)+' mV';
- $('t_k').textContent=f(v.kapazitaet,1)+' Ah';$('s_k').textContent=v.kapazitaet_min==null?'':'{{cells}} '+f(v.kapazitaet_min,1)+' – '+f(v.kapazitaet_max,1)+' Ah';
- $('t_h').textContent=v.soh==null?'--':v.soh+' %';if(v.soh!=null)bar('b_h',v.soh/100,v.soh<70?'#f55':v.soh<80?'#f90':'#0f9');
- $('t_s').textContent=f(v.soc_hv,1)+' %';$('s_s').textContent=v.soc_min==null?'':'{{window}} '+f(v.soc_min,1)+' – '+f(v.soc_max,1)+' %';
- $('t_b').textContent=f(d.vbat,1)+' V';$('s_b').textContent='{{awake_from}} '+f(d.awakev,1)+' V';
- $('y_fw').textContent=d.fw+' · '+d.host;$('y_w').textContent=d.sta?d.ssid+' · '+d.ip+' · '+d.rssi+' dBm':(d.setup?'{{not_set}}':'{{disconnected}}');
- $('y_ap').textContent=d.apssid+' · '+d.apip+' · '+d.apn+' {{devices}}';$('y_m').textContent=d.mqtt+(d.mqhost?' · '+d.mqhost:'');
- $('y_l').textContent=ago(d.lastresp);$('y_e').textContent='{{v12_short}} '+f(d.vbat,1)+' V · '+(d.sleepin?'{{sleep_in}}'.replace('%s',d.sleepin):d.sleep?'{{sleep_on}}':'{{sleep_off}}');
- $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up);}
+ chip('pa','{{car}} '+d.mode,d.awake?'ok':'');
+ chip('pc',d.resp?'{{can_ok}}':d.busc==0?'{{can_off}}':'{{can_quiet}}',d.resp?'ok':d.busc==3?'bad':'');
+ chip('pw',d.sta?'{{wifi}} '+d.rssi+' dBm':'{{wifi_disc}}',d.sta?'ok':'');
+ chip('pm','MQTT '+d.mqtt,d.mq==1?'ok':d.mq==0?'':'mid');
+ chip('pd',d.disp?'{{disp_conn}}':'Display',d.disp?'ok':'');
+ // Ladezustand + Segmente
+ const s=v.soc;num('soc',s,1);const n=s==null?0:s/5;
+ [...segs.children].forEach((b,i)=>{b.className='';b.style.removeProperty('--p');
+  const cls=s<15?'cr':s<30?'lo':'f';if(i+1<=n)b.className=cls;else if(i<n){b.className='edge';b.style.setProperty('--p',((n-i)*100)+'%')}
+  if(i==Math.floor(n))b.classList.add('next')});
+ const ch=d.chg||(v.ac_spannung>0&&v.ac_strom>0);$('hero').classList.toggle('chg',!!ch);
+ const r=v.restladezeit;let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
+ $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
+ // Reichweite
+ $('rw').textContent=v.reichweite==null?'--':Math.round(v.reichweite);
+ const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],mx=Math.max(1,...md.filter(x=>x!=null));
+ md.forEach((x,i)=>{const e=$('m'+i);e.lastElementChild.textContent=x==null?'--':Math.round(x);e.querySelector('i').style.width=(x==null?0:x/mx*100)+'%';
+  e.classList.toggle('cur',x!=null&&v.reichweite!=null&&Math.round(x)==Math.round(v.reichweite))});
+ $('out').textContent=v.aussentemp==null?'':'{{outside}} '+f(v.aussentemp,1)+' °C';
+ // Leistung: positiv = in den Akku
+ const p=v.leistung,pf=$('pfill');
+ if(p!=null){num('pv',Math.abs(p),Math.abs(p)<10?2:1);const x=Math.max(PMIN,Math.min(PMAX,-p));
+  const a=(Math.min(x,0)-PMIN)/(PMAX-PMIN)*100,b=(Math.max(x,0)-PMIN)/(PMAX-PMIN)*100;pf.style.left=a+'%';pf.style.width=(b-a)+'%';
+  pf.style.background=p>0.05?'var(--blue-hi)':(-p>50?'var(--warn)':'var(--text)');
+  $('pdir').textContent=p>0.05?'{{p_in}}':p<-0.05?'{{p_out}}':'{{p_none}}'}
+ else{$('pv').firstChild.nodeValue='--';pf.style.width=0;$('pdir').innerHTML='&nbsp;'}
+ // Laden
+ $('chg').classList.toggle('on',!!ch);
+ if(ch){num('c_p',v.ac_leistung,2);num('c_u',v.ac_spannung,0);num('c_i',v.ac_strom,1);
+  $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
+ // Batterie
+ num('soh',v.soh,0);if(v.soh!=null)bar('b_soh',v.soh/100,hc(v.soh));
+ $('s_soh').textContent=v.soh==null?'':v.soh>=80?'{{soh_good}}':v.soh>=70?'{{soh_mid}}':'{{soh_low}}';
+ const nom=v.kapazitaet>100?120:v.kapazitaet>65?94:60;num('cap',v.kapazitaet,1);
+ if(v.kapazitaet!=null){const q=v.kapazitaet/nom;bar('b_cap',q,hc(q*100));
+  $('s_cap').textContent='{{cap_of}}'.replace('%p',Math.round(q*100)).replace('%n',nom)+(v.kapazitaet_min!=null?' – {{cells}} '+f(v.kapazitaet_min,1)+'–'+f(v.kapazitaet_max,1)+' Ah':'')}
+ num('tmp',v.temp_avg,1);
+ if(v.temp_min!=null){const L=t=>(Math.max(-10,Math.min(50,t))+10)/60*100,e=$('b_tmp');e.style.left=L(v.temp_min)+'%';e.style.width=Math.max(1.2,L(v.temp_max)-L(v.temp_min))+'%';
+  e.style.background=v.temp_max>45?'var(--crit)':(v.temp_max>35||v.temp_min<0)?'var(--warn)':'var(--blue)';
+  $('s_tmp').textContent='min '+f(v.temp_min,1)+' / max '+f(v.temp_max,1)+' °C'+(v.temp_min<0?' – {{cold}}':'')}
+ num('cel',v.zelle_avg!=null?v.zelle_avg:v.zelle_min,3);
+ if(v.zelle_min!=null){const mv=Math.round((v.zelle_max-v.zelle_min)*1000);bar('b_cel',mv/50,mv>30?'var(--crit)':mv>15?'var(--warn)':'var(--blue)');
+  $('s_cel').textContent=f(v.zelle_min,3)+' – '+f(v.zelle_max,3)+' V, {{spread}} '+mv+' mV'}
+ num('shv',v.soc_hv,1);
+ if(v.soc_min!=null){const z=$('z_win');z.style.left=v.soc_min+'%';z.style.width=(v.soc_max-v.soc_min)+'%';$('k_shv').style.left='calc('+(v.soc_hv||0)+'% - 1px)';
+  $('s_shv').textContent='{{window}} '+f(v.soc_min,1)+' – '+f(v.soc_max,1)+' % ({{usable}})'}
+ num('t_u',v.spannung,1);num('t_i',v.strom,2);num('t_b',d.vbat,1);
+ // System
+ $('y_fw').textContent=d.fw+', '+d.host;$('y_w').textContent=d.sta?d.ssid+', '+d.ip+', '+d.rssi+' dBm':(d.setup?'{{not_set}}':'{{disconnected}}');
+ $('y_ap').textContent=d.apssid+', '+d.apip+', '+d.apn+' {{devices}}';$('y_m').textContent=d.mqtt+(d.mqhost?', '+d.mqhost:'');
+ $('y_l').textContent=ago(d.lastresp);$('y_e').textContent='{{v12_short}} '+f(d.vbat,1)+' V, '+(d.sleepin?'{{sleep_in}}'.replace('%s',d.sleepin):d.sleep?'{{sleep_on}}':'{{sleep_off}}')+', {{awake_from}} '+f(d.awakev,1)+' V';
+ $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up)}
+// Verlauf (letzte 2 h)
+function chart(h){const svg=$('chart'),W=1000,H=190,T=7200,P=h.p||[];
+ if(P.length<2){svg.innerHTML="<foreignObject x='0' y='0' width='1000' height='190'><div xmlns='http://www.w3.org/1999/xhtml' class='empty'>{{hist_empty}}</div></foreignObject>";return}
+ const X=a=>W-(a/T)*W,Ys=s=>H-16-(s/100)*(H-28),kmax=Math.max(5,...P.map(p=>Math.abs(p[2]||0))),Yp=k=>(H-16)/2-(k/kmax)*((H-28)/2);
+ let g="<g class='grid'>";[0,25,50,75,100].forEach(s=>g+=`<line x1='0' x2='${W}' y1='${Ys(s)}' y2='${Ys(s)}'/>`);g+='</g>';
+ [0,50,100].forEach(s=>g+=`<text x='4' y='${Ys(s)-4}'>${s} %</text>`);
+ [120,90,60,30].forEach(m=>g+=`<text x='${X(m*60)+4}' y='${H-3}'>-${m} min</text>`);
+ const seg=(fy,key)=>{let d='',prev=null;P.forEach(p=>{if(p[key]==null){prev=null;return}const cmd=(prev==null||prev-p[0]>90)?'M':'L';d+=cmd+X(p[0]).toFixed(1)+','+fy(p[key]).toFixed(1);prev=p[0]});return d};
+ svg.innerHTML=g+`<path d='${seg(Yp,2)}' fill='none' stroke='var(--mute)' stroke-width='1.5' vector-effect='non-scaling-stroke'/>`+
+  `<path d='${seg(Ys,1)}' fill='none' stroke='var(--blue-hi)' stroke-width='2.5' vector-effect='non-scaling-stroke' stroke-linejoin='round'/>`}
+async function hist(){try{const r=await fetch('/api/hist',{cache:'no-store'});if(r.ok)chart(await r.json())}catch(e){}setTimeout(hist,30000)}
 async function poll(){try{const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,2000)}
-setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s');$('dot').className=a>=0&&a<5?'on':''},1000);
-poll();
+setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s')},1000);
+poll();hist();
 </script>)HTML";
 
 // ---------------------------------------------------------------------

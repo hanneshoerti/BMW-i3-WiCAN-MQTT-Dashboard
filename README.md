@@ -46,8 +46,10 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 
 ## Bilder
 
-**Weboberfläche** (`http://bmw-i3.local`): Live-Werte alle 2 Sekunden. Beim Laden mit eigener Karte für
-Ladeleistung, Spannung, Strom und Ladeende.
+**Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
+wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
+(Bezug 94 Ah neu), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden pulsiert der
+Akku blau wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden.
 
 <p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 
@@ -77,7 +79,8 @@ Ladeleistung, Spannung, Strom und Ladeende.
 | Zellspannung min / max / Mittel | `zelle_min`, `zelle_max`, `zelle_avg` | V | Batteriesteuergerät |
 | Kapazität (Mittel, min/max der Zellen) | `kapazitaet`, `kapazitaet_min`, `kapazitaet_max` | Ah | Batteriesteuergerät |
 | Batteriegesundheit | `soh` | % | Batteriesteuergerät |
-| Reichweite | `reichweite` | km | Kombiinstrument |
+| Reichweite (wie im Tacho, aktueller Fahrmodus) | `reichweite` | km | Kombiinstrument |
+| Reichweite Comfort / ECO PRO / ECO PRO+ | `reichweite_comfort`, `reichweite_ecopro`, `reichweite_ecoproplus` | km | Kombiinstrument (Zuordnung vermutet) |
 | Außentemperatur | `aussentemp` | °C | Kombiinstrument |
 | 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
 | Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |

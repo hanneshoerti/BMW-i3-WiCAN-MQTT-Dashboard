@@ -15,7 +15,7 @@
 #define DISPLAY_FAST_MS      5000   // uebrige Batteriewerte bei verbundenem Display
 #define DISPLAY_SLOW_MS      30000  // Reichweite usw. bei verbundenem Display
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
-#define PROBE_INTERVAL_MS    300000 // Auto antwortet nicht: alle 5 min nachsehen
+#define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
 #define MAX_PRIMARY_FAILS    3
 #define CHARGE_MIN_A         0.5f   // ab diesem Ladestrom ...
 #define CHARGE_HOLD_MS       60000  // ... und so lange am Stueck gilt "laedt"

@@ -34,6 +34,9 @@ const ValDef I3_VALS[V_COUNT] = {
   { "ac_leistung",    "AC-Ladeleistung",                  "AC charging power",          "kW",  "power",       nullptr,                      2, false },
   { "restladezeit",   "Restladezeit",                     "Remaining charge time",      "min", "duration",    nullptr,                      0, false },
   { "ladestatus",     "Ladestatus (roh)",                 "Charging state (raw)",       nullptr, nullptr,     "mdi:ev-station",             0, true  },
+  { "reichweite_comfort",   "Reichweite Comfort",         "Range Comfort",              "km",  "distance",    nullptr,                      0, false },
+  { "reichweite_ecopro",    "Reichweite ECO PRO",         "Range ECO PRO",              "km",  "distance",    nullptr,                      0, false },
+  { "reichweite_ecoproplus","Reichweite ECO PRO+",        "Range ECO PRO+",             "km",  "distance",    nullptr,                      0, false },
 };
 
 const ReqDef I3_REQS[] = {
@@ -113,9 +116,14 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(7)) return false;
       out(V_SOH, (float)s32(p, 3));
       return true;
-    case 0x420C:  // 62 42 0C 00 6C 00 66 00 66 00 A2 -> Reichweite 102 km (zweiter Wert)
-      if (!need(7)) return false;
-      out(V_RANGE, (float)u16(p, 5));
+    case 0x420C:  // 62 42 0C 00 91 00 85 00 91 00 91 -> Kombi 145, Comfort 133, ECO PRO 145, ECO PRO+ 145
+      // Wert 1 = Anzeige im Kombi (aktueller Fahrmodus, vom Besitzer bestaetigt),
+      // Werte 2-4 = Comfort / ECO PRO / ECO PRO+ (Zuordnung vermutet)
+      if (!need(11)) return false;
+      out(V_RANGE, (float)u16(p, 3));
+      out(V_RANGE_COMFORT, (float)u16(p, 5));
+      out(V_RANGE_ECOPRO, (float)u16(p, 7));
+      out(V_RANGE_ECOPROPLUS, (float)u16(p, 9));
       return true;
     case 0xD112:  // 62 D1 12 44 44 -> 0x44 / 2 - 40 = -6,0 °C
       if (!need(4)) return false;

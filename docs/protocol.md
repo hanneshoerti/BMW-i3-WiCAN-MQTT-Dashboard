@@ -51,7 +51,7 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
-| `420C` | Reichweite | `u16[5]` km (`u16[3]`, `u16[7]`, `u16[9]`: weitere Reichweiten, Bedeutung offen) | `00 66` → 102 km |
+| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort, `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der drei vermutet) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
 | `D107` | vermutlich Geschwindigkeit | offen (`00 00` im Stand) | |
 

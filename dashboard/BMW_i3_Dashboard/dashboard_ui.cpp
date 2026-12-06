@@ -320,6 +320,7 @@ void dashboard_set_data(const i3_data_t *d) {
     lv_label_set_text_fmt(soc_int, "%d", ip);
     lv_label_set_text_fmt(soc_frac, "%d", fp);
     battery_widget_set(&batt, p, battery_widget_color_for_percent(p));
+    battery_widget_set_charging(&batt, d->charging, 0xB6F05A);   // Ladeanimation: naechster Balken pulsiert
   } else {
     lv_label_set_text(soc_int, "--");
     lv_label_set_text(soc_frac, "-");

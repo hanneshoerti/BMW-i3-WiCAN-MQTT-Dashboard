@@ -48,15 +48,16 @@ def page(title, active, body):
     nav = "".join(f"<a href='{u}'{' class=\"act\"' if u == active else ''}>{t if isinstance(t, str) else t[LANG]}</a>"
                   for u, t in NAV)
     t = title if isinstance(title, str) else title[LANG]
-    return tr(HEAD + f"<nav><span class='brand'>BMW i3 · WiCAN</span>{nav}</nav><div class='w'><h1>{t}</h1>" + body + FOOT)
+    return tr(HEAD + f"<nav><span class='brand'>BMW i3 WiCAN</span>{nav}</nav><div class='w'><h1>{t}</h1>" + body + FOOT)
 
 
 API = {
     "v": {"soc": 98.7, "soc_hv": 81.2, "soc_max": 84.7, "soc_min": 11.0, "spannung": 389.9, "strom": -3.77,
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
           "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
-          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0,
-          "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0},
+          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 108, "aussentemp": -6.0,
+          "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0,
+          "reichweite_comfort": 102, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161},
     "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
@@ -137,11 +138,24 @@ class H(BaseHTTPRequestHandler):
             if CHARGING:
                 a["v"].update(soc=93.2, soc_hv=77.6, spannung=371.4, strom=3.4, leistung=1.26, temp_avg=-1.9,
                               temp_min=-3.0, temp_max=-0.8, ac_spannung=230, ac_strom=5.9, ac_leistung=1.36,
-                              restladezeit=226, ladestatus=1, reichweite=145, aussentemp=-7.0)
+                              restladezeit=226, ladestatus=1, reichweite=147, aussentemp=-7.0,
+                              reichweite_comfort=134, reichweite_ecopro=145, reichweite_ecoproplus=147)
                 a["chg"] = 1
             if LANG:
                 a.update(mode="awake", mqtt="connected")
             self.send(json.dumps(a), "application/json")
+        elif p == "/api/hist":
+            import math
+            pts = []
+            for i in range(240):
+                ago = (239 - i) * 30
+                if 2400 < ago < 3300:      # Luecke: Auto hat geschlafen
+                    continue
+                t = i / 239
+                soc = 62 + 32 * t if CHARGING else 81 - 18 * t
+                kw = (1.3 + 0.1 * math.sin(i / 5)) if CHARGING else (-12 - 10 * math.sin(i / 7) - (6 if i % 17 < 4 else 0) + (14 if i % 23 < 3 else 0))
+                pts.append([ago, round(soc, 1), round(kw, 2)])
+            self.send(json.dumps({"step": 30, "p": pts}), "application/json")
         elif p == "/api/dp":
             self.send(json.dumps(DP), "application/json")
         else:
