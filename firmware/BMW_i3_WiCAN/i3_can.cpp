@@ -4,6 +4,7 @@
 #include "i3_can.h"
 #include "hw_wican.h"
 #include "config.h"
+#include "i18n.h"
 #include "driver/twai.h"
 #include <stdarg.h>
 
@@ -116,18 +117,18 @@ static bool driver_start() {
   f.acceptance_mask = ((uint32_t)0x0FF << 21) | 0x1FFFFF;
   f.single_filter = true;
   if (twai_driver_install(&g, &t, &f) != ESP_OK) {
-    log_event("CAN: Treiber-Installation fehlgeschlagen");
+    log_event(TXT("CAN: Treiber-Installation fehlgeschlagen", "CAN: driver install failed"));
     return false;
   }
   if (twai_start() != ESP_OK) {
     twai_driver_uninstall();
-    log_event("CAN: Start fehlgeschlagen");
+    log_event(TXT("CAN: Start fehlgeschlagen", "CAN: start failed"));
     return false;
   }
   digitalWrite(PIN_CAN_STBY, LOW);  // Transceiver aktiv
   s_driver_on = true;
   s_bus = 1;
-  log_event("CAN: gestartet (500 kbit/s)");
+  log_event(TXT("CAN: gestartet (500 kbit/s)", "CAN: started (500 kbit/s)"));
   return true;
 }
 
@@ -138,7 +139,7 @@ static void driver_stop() {
   twai_driver_uninstall();
   s_driver_on = false;
   s_bus = 0;
-  log_event("CAN: gestoppt");
+  log_event(TXT("CAN: gestoppt", "CAN: stopped"));
 }
 
 static void bus_health() {
@@ -146,7 +147,7 @@ static void bus_health() {
   twai_status_info_t st;
   if (twai_get_status_info(&st) != ESP_OK) return;
   if (st.state == TWAI_STATE_BUS_OFF) {
-    if (s_bus != 3) log_event("CAN: Bus-Off, starte Wiederherstellung");
+    if (s_bus != 3) log_event(TXT("CAN: Bus-Off, starte Wiederherstellung", "CAN: bus-off, recovering"));
     s_bus = 3;
     twai_initiate_recovery();
   } else if (st.state == TWAI_STATE_STOPPED) {
@@ -172,7 +173,7 @@ static int run_request(const ReqDef &r, uint8_t *out, char *err, size_t err_len)
   twai_clear_receive_queue();
   uint8_t req[8] = { r.ecu, 0x03, 0x22, (uint8_t)(r.did >> 8), (uint8_t)(r.did & 0xFF), 0, 0, 0 };
   if (!send_frame(req)) {
-    strlcpy(err, "Senden fehlgeschlagen", err_len);
+    strlcpy(err, TXT("Senden fehlgeschlagen", "send failed"), err_len);
     return -1;
   }
 
@@ -203,13 +204,13 @@ static int run_request(const ReqDef &r, uint8_t *out, char *err, size_t err_len)
         memcpy(out, rx.buf, rx.len);
         return rx.len;
       case ISOTP_ERROR:
-        strlcpy(err, "Sequenzfehler", err_len);
+        strlcpy(err, TXT("Sequenzfehler", "sequence error"), err_len);
         return -1;
       default:
         break;
     }
   }
-  strlcpy(err, rx.multi ? "Antwort unvollständig" : "keine Antwort", err_len);
+  strlcpy(err, rx.multi ? TXT("Antwort unvollständig", "incomplete response") : TXT("keine Antwort", "no response"), err_len);
   return -1;
 }
 
@@ -321,10 +322,10 @@ static void can_task(void *arg) {
       int n = run_request(r, resp, err, sizeof(err));
       bool ok = false;
       if (n > 0 && resp[0] == 0x7F) {
-        snprintf(err, sizeof(err), "abgelehnt (NRC %02X)", n >= 3 ? resp[2] : 0);
+        snprintf(err, sizeof(err), TXT("abgelehnt (NRC %02X)", "rejected (NRC %02X)"), n >= 3 ? resp[2] : 0);
       } else if (n > 0) {
         ok = i3_decode(i, resp, n, sink, nullptr);
-        if (!ok) strlcpy(err, "unerwartete Antwort", sizeof(err));
+        if (!ok) strlcpy(err, TXT("unerwartete Antwort", "unexpected response"), sizeof(err));
       }
 
       portENTER_CRITICAL(&s_mux);
@@ -341,13 +342,14 @@ static void can_task(void *arg) {
 
       if (r.primary) {
         if (ok) {
-          if (s_primary_fails >= MAX_PRIMARY_FAILS) log_event("Auto antwortet wieder");
+          if (s_primary_fails >= MAX_PRIMARY_FAILS) log_event(TXT("Auto antwortet wieder", "Car responding again"));
           s_primary_fails = 0;
           s_last_resp = millis();
           asleep = false;
         } else {
           s_primary_fails++;
-          if (s_primary_fails == MAX_PRIMARY_FAILS) log_event("Batteriesteuergerät antwortet nicht (%s), frage seltener", err);
+          if (s_primary_fails == MAX_PRIMARY_FAILS)
+            log_event(TXT("Batteriesteuergerät antwortet nicht (%s), frage seltener", "Battery ECU not responding (%s), polling less often"), err);
           break;   // ohne Batteriesteuergeraet den Rest dieses Durchlaufs sparen
         }
       } else if (ok && r.ecu == ECU_SME) {
@@ -375,7 +377,7 @@ void i3_begin() {
 }
 
 void i3_set_allowed(bool allowed) {
-  if (allowed != s_allowed) log_event(allowed ? "Abfrage freigegeben" : "Abfrage pausiert");
+  if (allowed != s_allowed) log_event(allowed ? TXT("Abfrage freigegeben", "Polling enabled") : TXT("Abfrage pausiert", "Polling paused"));
   if (allowed && !s_allowed) s_primary_fails = 0;   // gleich wieder normal abfragen
   s_allowed = allowed;
 }
@@ -421,11 +423,13 @@ bool i3_responding() { return i3_last_response_age_ms() < 120000; }
 const char *i3_bus_state() {
   switch (s_bus) {
     case 1: return "ok";
-    case 2: return "Fehler";
+    case 2: return TXT("Fehler", "error");
     case 3: return "Bus-Off";
-    default: return "aus";
+    default: return TXT("aus", "off");
   }
 }
+
+int i3_bus_code() { return s_bus; }
 
 void i3_req_info(int index, ReqInfo &out) {
   memset(&out, 0, sizeof(out));

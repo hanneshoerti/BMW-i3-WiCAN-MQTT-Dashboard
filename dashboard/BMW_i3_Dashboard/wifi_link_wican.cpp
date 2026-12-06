@@ -112,6 +112,7 @@ static void poll_once() {
   d.sta = (doc["sta"] | 0) != 0;
   d.mqtt = (doc["mqtt"] | 0) != 0;
   strlcpy(d.fw, doc["fw"] | "", sizeof(d.fw));
+  d.lang = doc["lang"] | -1;   // -1 = aeltere WiCAN-Firmware ohne Sprachfeld
 
   portENTER_CRITICAL(&s_mux);
   s_shared = d;

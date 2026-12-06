@@ -9,6 +9,8 @@
  *  Das Display verbindet sich mit dessen Hotspot und fragt /api/data ab.
  *  Aufbau wie das Surron-Combi-Dashboard.
  *
+ *  Sprache (Deutsch/English) kommt automatisch vom WiCAN.
+ *
  *  BOOT-Taster (GPIO0) kurz druecken: Detailseite (SOH, Kapazitaet, Zellen,
  *  WLAN, API-PIN, Helligkeit, Display-Akku, Nachlaufzeit). Nochmal = zurueck.
  *
@@ -52,8 +54,9 @@
 #include "dashboard_ui.h"
 #include "settings_ui.h"
 #include "wifi_link_wican.h"
+#include "ui_lang.h"
 
-#define DASH_BUILD 1
+#define DASH_BUILD 2
 
 // Nachlaufzeit: AXP2101 meldet, ob USB (= Versorgung aus dem Auto) anliegt
 #define SHUTDOWN_SEC_DEFAULT 120
@@ -115,6 +118,16 @@ static void my_touchpad_read(lv_indev_drv_t *drv, lv_indev_data_t *data) {
 static void on_wican_state(bool connected) { dashboard_set_link_status(connected); }
 
 static void on_wican_data(const i3_data_t *d) {
+  // Sprache vom WiCAN uebernehmen (Einstellung "Sprache / Language") und merken
+  if (d->lang >= 0 && d->lang != ui_lang()) {
+    ui_set_lang(d->lang);
+    dashboard_refresh_lang();
+    settings_ui_refresh_lang();
+    Preferences p;
+    p.begin("i3dash", false);
+    p.putInt("lang", d->lang);
+    p.end();
+  }
   dashboard_set_waiting(false);
   dashboard_set_data(d);
   settings_ui_set_data(d);
@@ -230,7 +243,9 @@ void setup() {
   int bright = p.getInt("bright", 200);
   shutdownSeconds = constrain((p.getInt("shutdown", SHUTDOWN_SEC_DEFAULT) / 30) * 30, 0, 300);
   String pin = p.getString("apipin", "");
+  int lang = p.getInt("lang", 0);
   p.end();
+  ui_set_lang(lang);   // vor dem Aufbau der Oberflaeche
   gfx->setBrightness(bright);
 
   lv_obj_t *scr = lv_scr_act();

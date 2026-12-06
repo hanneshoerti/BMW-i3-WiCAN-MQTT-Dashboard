@@ -16,7 +16,8 @@
 void mqtt_begin();
 void mqtt_loop();
 bool mqtt_connected();
-const char *mqtt_state_text();
+const char *mqtt_state_text();       // in der eingestellten Sprache
+int mqtt_state_code();               // 0 aus, 1 verbunden, 2 sonst (Fehler, kein WLAN, ...)
 String mqtt_device_id();
 
 // vor dem Schlafmodus: Status "sleep" senden und sauber trennen

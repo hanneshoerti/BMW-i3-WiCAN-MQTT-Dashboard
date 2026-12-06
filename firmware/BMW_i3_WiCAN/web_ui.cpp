@@ -9,6 +9,7 @@
 #include "power.h"
 #include "mqtt_link.h"
 #include "i3_can.h"
+#include "i18n.h"
 #include <WebServer.h>
 #include <Update.h>
 
@@ -57,7 +58,8 @@ static bool auth() {
 static String head(const char *title, const char *active) {
   String h = FPSTR(PAGE_HEAD);
   h += "<nav><span class='brand'>BMW i3 · WiCAN</span>";
-  const char *links[][2] = { { "/", "Status" }, { "/config", "Einstellungen" }, { "/update", "Update" }, { "/dp", "Diagnose" } };
+  const char *links[][2] = { { "/", "Status" }, { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
+                             { "/dp", TXT("Diagnose", "Diagnostics") } };
   for (auto &l : links) {
     h += "<a href='";
     h += l[0];
@@ -76,7 +78,7 @@ static void send_page(const char *title, const char *active, const String &body)
   p += body;
   p += FPSTR(PAGE_FOOT);
   server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "text/html; charset=utf-8", p);
+  server.send(200, "text/html; charset=utf-8", i18n_apply(p));
 }
 
 static void jnum(String &j, const char *key, float v, bool valid, int dec) {
@@ -108,8 +110,7 @@ static void h_root() {
   if (!auth()) return;
   String body;
   if (net_setup_mode()) {
-    body += "<div class='info'><b>Willkommen!</b> Noch kein Heim-WLAN eingerichtet. Unter "
-            "<a href='/config'>Einstellungen</a> WLAN und MQTT eintragen. Das Dashboard funktioniert auch ohne.</div>";
+    body += "<div class='info'>{{welcome}}</div>";
   }
   body += FPSTR(PAGE_STATUS);
   send_page("BMW i3", "/", body);
@@ -143,8 +144,10 @@ static String row_in(const char *label, const char *name, const String &value, c
 
 static String row_pw(const char *label, const char *name, bool is_set, const char *hint = nullptr) {
   return row_in(label, name, "", "password", hint,
-                is_set ? "placeholder='gespeichert – leer lassen = unverändert' autocomplete='new-password'"
-                       : "placeholder='nicht gesetzt' autocomplete='new-password'");
+                is_set ? TXT("placeholder='gespeichert – leer lassen = unverändert' autocomplete='new-password'",
+                             "placeholder='saved – leave empty to keep' autocomplete='new-password'")
+                       : TXT("placeholder='nicht gesetzt' autocomplete='new-password'",
+                             "placeholder='not set' autocomplete='new-password'"));
 }
 
 static String row_cb(const char *label, const char *name, bool on, const char *hint = nullptr) {
@@ -172,65 +175,88 @@ static void h_config_get() {
   if (!auth()) return;
   String b = "<form method='POST' action='/config'>";
 
-  b += "<div class='card'><h2>Heim-WLAN</h2>";
-  b += "<div class='row'><label for='ssid'>WLAN-Name</label><div style='display:flex;gap:8px'>"
+  b += "<div class='card'><h2>Sprache / Language</h2>";
+  b += "<div class='row'><label for='lang'>Sprache / Language</label><select id='lang' name='lang'>"
+       "<option value='0'" + String(cfg.lang == 0 ? " selected" : "") + ">Deutsch</option>"
+       "<option value='1'" + String(cfg.lang == 1 ? " selected" : "") + ">English</option></select>"
+       "<div class='h'>" + String(TXT("Weboberfläche, Home Assistant und Display", "Web interface, Home Assistant and display")) +
+       "</div></div></div>";
+
+  b += "<div class='card'><h2>" + String(TXT("Heim-WLAN", "Home Wi-Fi")) + "</h2>";
+  b += "<div class='row'><label for='ssid'>" + String(TXT("WLAN-Name", "Network name")) + "</label><div style='display:flex;gap:8px'>"
        "<input id='ssid' name='ssid' value='" + esc(cfg.wifi_ssid) + "' autocomplete='off'>"
-       "<button type='button' class='sm' id='sb' onclick='scan()'>Suchen</button></div>"
+       "<button type='button' class='sm' id='sb' onclick='scan()'>" + String(TXT("Suchen", "Scan")) + "</button></div>"
        "<div id='nets' class='nets'></div></div>";
-  b += row_pw("Passwort", "pass", cfg.wifi_pass[0]);
-  b += row_in("2. WLAN (optional)", "ssid2", cfg.wifi2_ssid, "text", "z. B. Garage und Haus");
-  b += row_pw("2. Passwort", "pass2", cfg.wifi2_pass[0]);
-  b += row_in("Gerätename", "host", cfg.hostname, "text", "erreichbar als http://name.local");
+  b += row_pw(TXT("Passwort", "Password"), "pass", cfg.wifi_pass[0]);
+  b += row_in(TXT("2. WLAN (optional)", "2nd network (optional)"), "ssid2", cfg.wifi2_ssid, "text", TXT("z. B. Garage und Haus", "e.g. garage and house"));
+  b += row_pw(TXT("2. Passwort", "2nd password"), "pass2", cfg.wifi2_pass[0]);
+  b += row_in(TXT("Gerätename", "Device name"), "host", cfg.hostname, "text", TXT("erreichbar als http://name.local", "reachable as http://name.local"));
   b += "</div>";
 
-  b += "<div class='card'><h2>Hotspot (Display &amp; Einrichtung)</h2>";
-  b += row_in("Hotspot-Name", "apssid", cfg.ap_ssid, "text", "muss im Display gleich eingestellt sein");
-  b += row_pw("Hotspot-Passwort", "appass", cfg.ap_pass[0], "mind. 8 Zeichen, Standard: i3dashboard");
+  b += "<div class='card'><h2>" + String(TXT("Hotspot (Display &amp; Einrichtung)", "Hotspot (display &amp; setup)")) + "</h2>";
+  b += row_in(TXT("Hotspot-Name", "Hotspot name"), "apssid", cfg.ap_ssid, "text",
+              TXT("muss im Display gleich eingestellt sein", "must match the display configuration"));
+  b += row_pw(TXT("Hotspot-Passwort", "Hotspot password"), "appass", cfg.ap_pass[0],
+              TXT("mind. 8 Zeichen, Standard: i3dashboard", "at least 8 characters, default: i3dashboard"));
   b += row_in("API-PIN (Display)", "apipin", cfg.api_pin, "text",
-              "optional, 4–10 Ziffern, schützt /api/data. Im Display gleich eintragen. Leer = aus.",
+              TXT("optional, 4–10 Ziffern, schützt /api/data. Im Display gleich eintragen. Leer = aus.",
+                  "optional, 4–10 digits, protects /api/data. Enter the same PIN on the display. Empty = off."),
               "inputmode='numeric' pattern='[0-9]{0,10}'");
   b += "</div>";
 
   b += "<div class='card'><h2>MQTT</h2>";
-  b += row_cb("MQTT aktiv", "mqen", cfg.mqtt_en);
-  b += row_in("Server", "mqhost", cfg.mqtt_host, "text", "IP oder Name des Brokers (ioBroker, Mosquitto, Home Assistant)");
+  b += row_cb(TXT("MQTT aktiv", "MQTT enabled"), "mqen", cfg.mqtt_en);
+  b += row_in("Server", "mqhost", cfg.mqtt_host, "text",
+              TXT("IP oder Name des Brokers (ioBroker, Mosquitto, Home Assistant)", "IP or name of the broker (ioBroker, Mosquitto, Home Assistant)"));
   b += row_in("Port", "mqport", String(cfg.mqtt_port), "number");
-  b += row_in("Benutzer", "mquser", cfg.mqtt_user);
-  b += row_pw("Passwort", "mqpass", cfg.mqtt_pass[0]);
-  b += row_in("Topic-Präfix", "mqpre", cfg.mqtt_prefix, "text", "Topics: präfix/soc/state usw.");
-  b += row_cb("Home-Assistant-Discovery", "hadisc", cfg.ha_discovery, "legt alle Sensoren in Home Assistant automatisch an");
-  b += "<div class='row'><label for='lang'>Namen in Home Assistant</label><select id='lang' name='lang'>"
-       "<option value='0'" + String(cfg.lang == 0 ? " selected" : "") + ">Deutsch</option>"
-       "<option value='1'" + String(cfg.lang == 1 ? " selected" : "") + ">English</option></select></div>";
+  b += row_in(TXT("Benutzer", "User"), "mquser", cfg.mqtt_user);
+  b += row_pw(TXT("Passwort", "Password"), "mqpass", cfg.mqtt_pass[0]);
+  b += row_in(TXT("Topic-Präfix", "Topic prefix"), "mqpre", cfg.mqtt_prefix, "text", TXT("Topics: präfix/soc/state usw.", "topics: prefix/soc/state etc."));
+  b += row_cb("Home Assistant Discovery", "hadisc", cfg.ha_discovery,
+              TXT("legt alle Sensoren in Home Assistant automatisch an", "creates all sensors in Home Assistant automatically"));
   b += "</div>";
 
-  b += "<div class='card'><h2>Abfrage</h2>";
-  b += row_in("Batteriewerte alle (s)", "pfast", String(cfg.poll_fast_s), "number",
-              "SOC, Spannung, Strom, Temperaturen. Mit verbundenem Display automatisch schneller.", "min='2' max='3600'");
-  b += row_in("Seltene Werte alle (s)", "pslow", String(cfg.poll_slow_s), "number",
-              "SOH, Kapazität, Reichweite, Außentemperatur", "min='30' max='86400'");
+  b += "<div class='card'><h2>" + String(TXT("Abfrage", "Polling")) + "</h2>";
+  b += row_in(TXT("Batteriewerte alle (s)", "Battery values every (s)"), "pfast", String(cfg.poll_fast_s), "number",
+              TXT("SOC, Spannung, Strom, Temperaturen. Mit verbundenem Display automatisch schneller.",
+                  "SOC, voltage, current, temperatures. Automatically faster while the display is connected."),
+              "min='2' max='3600'");
+  b += row_in(TXT("Seltene Werte alle (s)", "Slow values every (s)"), "pslow", String(cfg.poll_slow_s), "number",
+              TXT("SOH, Kapazität, Reichweite, Außentemperatur", "SOH, capacity, range, outside temperature"), "min='30' max='86400'");
   b += "</div>";
 
-  b += "<div class='card'><h2>Energie</h2>";
-  b += "<div class='info'>Der Adapter sendet nur, wenn das Bordnetz über der Wach-Schwelle liegt (DC/DC-Wandler aktiv: "
-       "Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.</div>";
-  b += row_in("Auto wach ab (V)", "awakev", String(cfg.awake_v, 1), "number",
-              "Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)", "step='0.1' min='0' max='15'");
-  b += row_cb("Schlafmodus", "sleep", cfg.sleep_en, "WLAN und CAN aus, wenn das Auto schläft (gleiches Verfahren wie die Original-Firmware)");
-  b += row_in("Schlafen nach (min)", "sleepmin", String(cfg.sleep_delay_min), "number", nullptr, "min='1' max='120'");
+  b += "<div class='card'><h2>" + String(TXT("Energie", "Power management")) + "</h2>";
+  b += "<div class='info'>" +
+       String(TXT("Der Adapter sendet nur, wenn das Bordnetz über der Wach-Schwelle liegt (DC/DC-Wandler aktiv: "
+                  "Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.",
+                  "The adapter only transmits while the 12 V system is above the wake threshold (DC/DC converter "
+                  "running: driving, charging, climate control). It never wakes the car.")) + "</div>";
+  b += row_in(TXT("Auto wach ab (V)", "Car awake above (V)"), "awakev", String(cfg.awake_v, 1), "number",
+              TXT("Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)",
+                  "Default 13.2 V. 0 = ignore voltage and always poll (testing only!)"),
+              "step='0.1' min='0' max='15'");
+  b += row_cb(TXT("Schlafmodus", "Sleep mode"), "sleep", cfg.sleep_en,
+              TXT("WLAN und CAN aus, wenn das Auto schläft (gleiches Verfahren wie die Original-Firmware)",
+                  "Wi-Fi and CAN off while the car sleeps (same method as the stock firmware)"));
+  b += row_in(TXT("Schlafen nach (min)", "Sleep after (min)"), "sleepmin", String(cfg.sleep_delay_min), "number", nullptr,
+              "min='1' max='120'");
   b += "</div>";
 
-  b += "<div class='card'><h2>Weboberfläche</h2>";
-  b += row_pw("Passwort", "webpass", cfg.web_pass[0], "Benutzer: admin. Leer lassen = unverändert.");
-  b += row_cb("Passwortschutz aus", "webpassoff", false);
+  b += "<div class='card'><h2>" + String(TXT("Weboberfläche", "Web interface")) + "</h2>";
+  b += row_pw(TXT("Passwort", "Password"), "webpass", cfg.web_pass[0],
+              TXT("Benutzer: admin. Leer lassen = unverändert.", "User: admin. Leave empty to keep."));
+  b += row_cb(TXT("Passwortschutz aus", "Disable password"), "webpassoff", false);
   b += "</div>";
 
-  b += "<div class='btns'><input type='submit' value='Speichern &amp; neu starten'></div></form>";
-  b += "<div class='card'><h2>Werkseinstellungen</h2><p>Löscht alle Einstellungen dieser Firmware.</p>"
-       "<form method='POST' action='/reset' onsubmit=\"return confirm('Wirklich alles zurücksetzen?')\">"
-       "<button class='red'>Zurücksetzen</button></form></div>";
+  b += "<div class='btns'><input type='submit' value='" + String(TXT("Speichern &amp; neu starten", "Save &amp; restart")) +
+       "'></div></form>";
+  b += "<div class='card'><h2>" + String(TXT("Werkseinstellungen", "Factory reset")) + "</h2><p>" +
+       String(TXT("Löscht alle Einstellungen dieser Firmware.", "Deletes all settings of this firmware.")) +
+       "</p><form method='POST' action='/reset' onsubmit=\"return confirm('" +
+       String(TXT("Wirklich alles zurücksetzen?", "Really reset everything?")) + "')\"><button class='red'>" +
+       String(TXT("Zurücksetzen", "Reset")) + "</button></form></div>";
   b += FPSTR(CONFIG_SCRIPT);
-  send_page("Einstellungen", "/config", b);
+  send_page(TXT("Einstellungen", "Settings"), "/config", b);
 }
 
 static void take(const char *name, char *dst, size_t len) {
@@ -244,7 +270,8 @@ static void take_pw(const char *name, char *dst, size_t len) {
 static void schedule_restart(const char *title, const char *text) {
   String b = "<div class='card'><p>";
   b += text;
-  b += "</p><p class='sub'>Neustart in wenigen Sekunden. Danach ggf. neu verbinden.</p></div>"
+  b += "</p><p class='sub'>" + String(TXT("Neustart in wenigen Sekunden. Danach ggf. neu verbinden.",
+                                          "Restarting in a few seconds. Reconnect afterwards if needed.")) + "</p></div>"
        "<script>setTimeout(()=>location.href='/',12000)</script>";
   send_page(title, "", b);
   s_restart_pending = true;
@@ -289,15 +316,17 @@ static void h_config_post() {
   for (char *c = cfg.hostname; *c; c++) if (!isalnum((unsigned char)*c) && *c != '-') *c = '-';
 
   config_save();
-  log_event("Einstellungen gespeichert");
-  schedule_restart("Gespeichert", "Die Einstellungen wurden gespeichert.");
+  log_event(TXT("Einstellungen gespeichert", "Settings saved"));
+  schedule_restart(TXT("Gespeichert", "Saved"), TXT("Die Einstellungen wurden gespeichert.", "The settings have been saved."));
 }
 
 static void h_reset() {
   if (!auth()) return;
   config_factory_reset();
-  log_event("Werkseinstellungen");
-  schedule_restart("Zurückgesetzt", "Alle Einstellungen wurden gelöscht. Der Hotspot heißt wieder \"BMW-i3\" (Passwort i3dashboard).");
+  log_event(TXT("Werkseinstellungen", "Factory reset"));
+  schedule_restart(TXT("Zurückgesetzt", "Reset done"),
+                   TXT("Alle Einstellungen wurden gelöscht. Der Hotspot heißt wieder \"BMW-i3\" (Passwort i3dashboard).",
+                       "All settings have been deleted. The hotspot is \"BMW-i3\" again (password i3dashboard)."));
 }
 
 static void h_update_get() {
@@ -309,7 +338,7 @@ static void h_update_done() {
   if (!auth()) return;
   bool ok = s_update_ok && !Update.hasError();
   server.sendHeader("Connection", "close");
-  server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : (Update.hasError() ? Update.errorString() : "keine gültige Datei"));
+  server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : (Update.hasError() ? Update.errorString() : TXT("keine gültige Datei", "no valid file")));
   if (ok) {
     s_restart_pending = true;
     s_restart_at = millis() + 1000;
@@ -329,19 +358,19 @@ static void h_update_upload() {
   } else if (u.status == UPLOAD_FILE_END) {
     if (Update.end(true)) {
       s_update_ok = true;
-      log_event("Update: %u Bytes, Neustart", u.totalSize);
+      log_event(TXT("Update: %u Bytes, Neustart", "Update: %u bytes, restarting"), u.totalSize);
     } else {
       Update.printError(Serial);
     }
   } else if (u.status == UPLOAD_FILE_ABORTED) {
     Update.abort();
-    log_event("Update abgebrochen");
+    log_event(TXT("Update abgebrochen", "Update aborted"));
   }
 }
 
 static void h_diag() {
   if (!auth()) return;
-  send_page("Diagnose", "/dp", FPSTR(PAGE_DIAG));
+  send_page(TXT("Diagnose", "Diagnostics"), "/dp", FPSTR(PAGE_DIAG));
 }
 
 // ---------------------------------------------------------------------
@@ -357,7 +386,7 @@ static void h_api() {
   j += ",\"sleep\":" + String(cfg.sleep_en ? 1 : 0);
   j += ",\"sleepin\":" + String(power_sleep_in_s());
   j += ",\"resp\":" + String(i3_responding() ? 1 : 0);
-  j += ",\"bus\":\"" + String(i3_bus_state()) + "\"";
+  j += ",\"bus\":\"" + String(i3_bus_state()) + "\",\"busc\":" + String(i3_bus_code());
   uint32_t age = i3_last_response_age_ms();
   j += ",\"lastresp\":" + (age == UINT32_MAX ? String("null") : String(age));
   j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
@@ -370,7 +399,7 @@ static void h_api() {
   j += ",\"apip\":\"" + net_ap_ip() + "\"";
   j += ",\"apn\":" + String(net_ap_clients());
   j += ",\"disp\":" + String(net_display_active() ? 1 : 0);
-  j += ",\"mqtt\":\"" + String(mqtt_state_text()) + "\"";
+  j += ",\"mqtt\":\"" + String(mqtt_state_text()) + "\",\"mq\":" + String(mqtt_state_code());
   j += ",\"mqhost\":\"" + jesc(cfg.mqtt_host) + "\"";
   j += ",\"fw\":\"" FW_VERSION "\",\"host\":\"" + jesc(cfg.hostname) + "\"";
   j += ",\"heap\":" + String(ESP.getFreeHeap());
@@ -417,6 +446,7 @@ static void h_api_data() {
   j += ",\"vbat\":" + String(power_vbat(), 1);
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"mqtt\":" + String(mqtt_connected() ? 1 : 0);
+  j += ",\"lang\":" + String(cfg.lang);
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);
@@ -442,7 +472,7 @@ static void h_not_found() {
     server.send(302, "text/plain", "");
     return;
   }
-  server.send(404, "text/plain", "Nicht gefunden");
+  server.send(404, "text/plain", TXT("Nicht gefunden", "Not found"));
 }
 
 void web_begin() {

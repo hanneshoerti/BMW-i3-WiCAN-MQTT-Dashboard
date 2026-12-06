@@ -23,6 +23,7 @@ void settings_ui_set_api_pin_callback(settings_api_pin_cb_t cb);
 
 void settings_ui_toggle();
 void settings_ui_refresh();                       // 1x pro Sekunde, nur wenn sichtbar
+void settings_ui_refresh_lang();                  // nach ui_set_lang()
 void settings_ui_set_data(const i3_data_t *d);    // letzte Werte vom WiCAN
 void settings_ui_set_esp_battery(int percent, float volts, bool charging);
 void settings_ui_set_vbus_state(bool vbus_in, int seconds_left);

@@ -26,7 +26,8 @@ uint32_t i3_take_dirty();            // Bitmaske geaenderter Werte seit dem letz
 bool i3_charging();                  // aus dem Strom abgeleitet (siehe i3_can.cpp)
 bool i3_responding();                // Batteriesteuergeraet hat in den letzten 2 min geantwortet
 uint32_t i3_last_response_age_ms();  // UINT32_MAX = noch nie
-const char *i3_bus_state();          // "aus", "ok", "Fehler", "Bus-Off"
+const char *i3_bus_state();          // Text in der eingestellten Sprache
+int i3_bus_code();                   // 0 aus, 1 ok, 2 Fehler, 3 Bus-Off
 
 // Diagnose je Anfrage
 struct ReqInfo {

@@ -31,6 +31,7 @@
 #include "mqtt_link.h"
 #include "web_ui.h"
 #include "i3_can.h"
+#include "i18n.h"
 
 static void before_sleep() { mqtt_prepare_sleep(); }
 
@@ -51,7 +52,7 @@ void setup() {
   mqtt_begin();
   power_set_sleep_hook(before_sleep);
 
-  log_event("Start: " FW_NAME " " FW_VERSION ", Bordnetz %.1f V", power_vbat());
+  log_event(TXT("Start: " FW_NAME " " FW_VERSION ", Bordnetz %.1f V", "Start: " FW_NAME " " FW_VERSION ", 12 V: %.1f V"), power_vbat());
 }
 
 void loop() {

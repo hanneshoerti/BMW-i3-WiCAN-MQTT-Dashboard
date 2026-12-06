@@ -3,3 +3,4 @@
 *.o
 /tools/t
 /build/
+__pycache__/

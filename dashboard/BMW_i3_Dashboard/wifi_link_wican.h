@@ -31,6 +31,7 @@ struct i3_data_t {
   bool sta;            // WiCAN im Heim-WLAN
   bool mqtt;           // WiCAN mit MQTT verbunden
   char fw[12];         // Firmware-Version des WiCAN
+  int lang;            // 0 = Deutsch, 1 = English (Einstellung im WiCAN)
 };
 
 typedef void (*wican_state_cb_t)(bool connected);

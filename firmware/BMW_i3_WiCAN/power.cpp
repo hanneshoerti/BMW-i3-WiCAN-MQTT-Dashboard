@@ -5,6 +5,7 @@
 #include "hw_wican.h"
 #include "config.h"
 #include "i3_can.h"
+#include "i18n.h"
 #include <WiFi.h>
 #include "esp_sleep.h"
 #include "esp_ota_ops.h"
@@ -45,7 +46,7 @@ static void confirm_firmware() {
   esp_ota_img_states_t st;
   if (esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
     esp_ota_mark_app_valid_cancel_rollback();
-    log_event("Firmware bestätigt (kein Rollback mehr)");
+    log_event(TXT("Firmware bestätigt (kein Rollback mehr)", "Firmware confirmed (no more rollback)"));
   }
 }
 
@@ -66,8 +67,8 @@ PowerMode power_mode() { return s_mode; }
 
 const char *power_mode_text() {
   switch (s_mode) {
-    case PM_AWAKE: return "wach";
-    case PM_LOW:   return "schläft";
+    case PM_AWAKE: return TXT("wach", "awake");
+    case PM_LOW:   return TXT("schläft", "asleep");
     default:       return "USB";
   }
 }
@@ -94,7 +95,7 @@ uint32_t power_sleep_in_s() {
 // Schlafmodus: CAN und WLAN aus, alle 2 s die Bordnetzspannung messen.
 // Steigt sie ueber die Schwelle, startet der Adapter neu.
 static void enter_sleep() {
-  log_event("Schlafmodus (Bordnetz %.1f V)", s_vbat);
+  log_event(TXT("Schlafmodus (Bordnetz %.1f V)", "Sleep mode (12 V: %.1f V)"), s_vbat);
   if (s_sleep_hook) s_sleep_hook();
   i3_shutdown();
   WiFi.disconnect(true);
@@ -140,7 +141,9 @@ void power_loop() {
   else m = PM_LOW;
 
   if (m != s_mode) {
-    log_event("Bordnetz %.1f V: %s", s_vbat, m == PM_AWAKE ? "Auto wach" : m == PM_LOW ? "Auto schläft" : "USB-Versorgung");
+    log_event(TXT("Bordnetz %.1f V: %s", "12 V system %.1f V: %s"), s_vbat,
+              m == PM_AWAKE ? TXT("Auto wach", "car awake")
+                            : m == PM_LOW ? TXT("Auto schläft", "car asleep") : TXT("USB-Versorgung", "USB power"));
     s_mode = m;
     s_low_since = (m == PM_LOW) ? now : 0;
   }
