@@ -22,7 +22,7 @@
 
 // So oft werden die Werte abgefragt (ms). Der WiCAN fragt Spannung/Strom
 // bei verbundenem Display jede Sekunde beim Auto ab.
-#define WICAN_POLL_MS 500
+#define WICAN_POLL_MS 250
 
 // Nach dieser Zeit ohne Antwort zeigt das Display "Warte auf WiCAN"
 #define WICAN_STALE_MS 4000

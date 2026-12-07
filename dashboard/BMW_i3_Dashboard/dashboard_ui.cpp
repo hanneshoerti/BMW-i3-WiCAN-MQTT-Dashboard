@@ -22,6 +22,7 @@
 #include "ui_lang.h"
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 
 #define COL_GREEN   0x639922
 #define COL_AMBER   0xEF9F27
@@ -150,11 +151,16 @@ static void refresh_status() {
   }
 }
 
+// Nur neu zeichnen, wenn sich der Text aendert (Daten kommen alle 250 ms)
+static void set_txt(lv_obj_t *l, const char *t) {
+  if (strcmp(lv_label_get_text(l), t) != 0) lv_label_set_text(l, t);
+}
+
 static void fmt(lv_obj_t *l, const i3_value_t &v, const char *f) {
-  if (!v.valid) { lv_label_set_text(l, "--"); return; }
+  if (!v.valid) { set_txt(l, "--"); return; }
   char b[16];
   snprintf(b, sizeof(b), f, v.v);
-  lv_label_set_text(l, b);
+  set_txt(l, b);
 }
 
 // ---------------------------------------------------------------------
@@ -355,7 +361,7 @@ void dashboard_set_data(const i3_data_t *d) {
     float kw = d->power.v;
     char b[16];
     snprintf(b, sizeof(b), fabsf(kw) >= 100 ? "%.0f" : fabsf(kw) >= 10 ? "%.1f" : "%.2f", kw);
-    lv_label_set_text(power_val, b);
+    set_txt(power_val, b);
     bool in = kw > 0.05f;
     float mag = fabsf(kw);
     int scale = in ? (mag > POWER_SCALE_CHARGE_KW ? 50 : POWER_SCALE_CHARGE_KW)

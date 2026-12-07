@@ -12,9 +12,9 @@
 #define REQ_TIMEOUT_MS       1000   // bis zur ersten Antwort bzw. zwischen den Frames
 #define REQ_PENDING_MS       3000   // nach "7F 22 78" (Steuergeraet braucht laenger)
 #define REQ_GAP_MS           15     // Pause zwischen zwei Anfragen
-#define LIVE_INTERVAL_MS     1000   // Spannung/Strom bei verbundenem Display
-#define DISPLAY_FAST_MS      5000   // uebrige Batteriewerte bei verbundenem Display
-#define DISPLAY_SLOW_MS      30000  // Reichweite usw. bei verbundenem Display
+#define LIVE_INTERVAL_MS     250    // Spannung/Strom (= Leistungsbalken) bei verbundenem Display
+#define DISPLAY_FAST_MS      10000  // uebrige Batteriewerte bei verbundenem Display
+#define DISPLAY_SLOW_MS      60000  // Reichweite usw. bei verbundenem Display
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
 #define MAX_PRIMARY_FAILS    3
@@ -254,6 +254,14 @@ static void hex_into(char *dst, size_t len, const uint8_t *p, int n) {
   if (n * 3 > (int)len - 1 && pos + 4 < len) strlcat(dst, " …", len);
 }
 
+static uint32_t interval_for(const ReqDef &r);
+static bool live_due() {
+  uint32_t now = millis();
+  for (int i = 0; i < I3_REQ_COUNT; i++)
+    if (I3_REQS[i].kind == K_LIVE && (!s_req[i].last_try || now - s_req[i].last_try >= interval_for(I3_REQS[i]))) return true;
+  return false;
+}
+
 static uint32_t interval_for(const ReqDef &r) {
   bool disp = s_display;
   uint32_t fast = (uint32_t)cfg.poll_fast_s * 1000;
@@ -434,7 +442,10 @@ static void can_task(void *arg) {
       } else if (ok && r.ecu == ECU_SME) {
         s_last_resp = millis();
       }
+      if (r.kind == K_LIVE) derived_values(millis());   // Leistung sofort neu, nicht erst am Ende der Runde
       vTaskDelay(pdMS_TO_TICKS(REQ_GAP_MS));
+      // Nach einer langsamen Anfrage zuerst wieder Spannung/Strom, damit der Leistungsbalken fluessig bleibt
+      if (r.kind != K_LIVE && !asleep && live_due()) i = -1;
     }
 
     derived_values(millis());
@@ -470,6 +481,22 @@ void i3_set_allowed(bool allowed) {
 bool i3_is_allowed() { return s_allowed; }
 
 void i3_set_display_active(bool active) { s_display = active; }
+
+// Kapazitaet des Akkus im Neuzustand (Bezug fuer den Kapazitaetsbalken):
+// 60 Ah (2013-2016, 22 kWh), 94 Ah (2016-2018, 33 kWh), 120 Ah (ab 2018, 42 kWh).
+// Automatisch: gemessene Kapazitaet / SOH ergibt den Neuwert, davon das naechstliegende Modell.
+int i3_nominal_ah() {
+  if (cfg.batt_ah) return cfg.batt_ah;
+  float cap, soh;
+  if (!i3_get(V_CAP, cap)) return 0;
+  float est = cap;
+  if (i3_get(V_SOH, soh) && soh >= 50 && soh <= 110) est = cap * 100.0f / soh;
+  static const int NOM[] = { 60, 94, 120 };
+  int best = NOM[0];
+  for (int n : NOM)
+    if (fabsf(est - n) < fabsf(est - best)) best = n;
+  return best;
+}
 
 void i3_shutdown() {
   s_allowed = false;

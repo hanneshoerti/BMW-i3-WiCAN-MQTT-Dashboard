@@ -233,6 +233,19 @@ static void h_config_get() {
                   "Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.",
                   "The adapter only transmits while the 12 V system is above the wake threshold (DC/DC converter "
                   "running: driving, charging, climate control). It never wakes the car.")) + "</div>";
+  b += String("<div class='row'><label for='battah'>") + TXT("Akku", "Battery") + "</label><select id='battah' name='battah'>";
+  {
+    static const int OPT[] = { 0, 60, 94, 120 };
+    for (int o : OPT) {
+      b += "<option value='" + String(o) + "'" + (cfg.batt_ah == o ? " selected" : "") + ">";
+      b += o == 0 ? String(TXT("Automatisch erkennen", "Detect automatically"))
+                  : String(o) + " Ah" + (o == 60 ? " (2013–2016, 22 kWh)" : o == 94 ? " (2016–2018, 33 kWh)" : " (2018–2022, 42 kWh)");
+      b += "</option>";
+    }
+  }
+  b += String("</select><div class='h'>") +
+       TXT("Bezug für den Kapazitätsbalken. Automatisch: aus gemessener Kapazität und SOH.",
+           "Reference for the capacity bar. Automatic: from measured capacity and SOH.") + "</div></div>";
   b += row_in(TXT("Auto wach ab (V)", "Car awake above (V)"), "awakev", String(cfg.awake_v, 1), "number",
               TXT("Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)",
                   "Default 13.2 V. 0 = ignore voltage and always poll (testing only!)"),
@@ -309,6 +322,10 @@ static void h_config_post() {
     cfg.awake_v = constrain(v.toFloat(), 0.0f, 15.0f);
   }
   cfg.sleep_en = server.hasArg("sleep");
+  if (server.hasArg("battah")) {
+    int a = server.arg("battah").toInt();
+    cfg.batt_ah = (a == 60 || a == 94 || a == 120) ? a : 0;
+  }
   if (server.hasArg("sleepmin")) cfg.sleep_delay_min = constrain(server.arg("sleepmin").toInt(), 1, 120);
   take_pw("webpass", cfg.web_pass, sizeof(cfg.web_pass));
   if (server.hasArg("webpassoff")) cfg.web_pass[0] = 0;
@@ -392,6 +409,7 @@ static void h_api() {
   uint32_t age = i3_last_response_age_ms();
   j += ",\"lastresp\":" + (age == UINT32_MAX ? String("null") : String(age));
   j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
+  j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"setup\":" + String(net_setup_mode() ? 1 : 0);
   j += ",\"ssid\":\"" + jesc(net_sta_ssid()) + "\"";
@@ -449,6 +467,7 @@ static void h_api_data() {
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"mqtt\":" + String(mqtt_connected() ? 1 : 0);
   j += ",\"lang\":" + String(cfg.lang);
+  j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);

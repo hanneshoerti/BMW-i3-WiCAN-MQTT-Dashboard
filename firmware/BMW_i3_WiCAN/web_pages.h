@@ -281,7 +281,7 @@ function upd(d){last=Date.now();const v=d.v;
  // Batterie
  num('soh',v.soh,0);if(v.soh!=null)bar('b_soh',v.soh/100,hc(v.soh));
  $('s_soh').textContent=v.soh==null?'':v.soh>=80?'{{soh_good}}':v.soh>=70?'{{soh_mid}}':'{{soh_low}}';
- const nom=v.kapazitaet>100?120:v.kapazitaet>65?94:60;num('cap',v.kapazitaet,1);
+ const nom=d.nom||(v.kapazitaet>100?120:v.kapazitaet>65?94:60);num('cap',v.kapazitaet,1);
  if(v.kapazitaet!=null){const q=v.kapazitaet/nom;bar('b_cap',q,hc(q*100));
   $('s_cap').textContent='{{cap_of}}'.replace('%p',Math.round(q*100)).replace('%n',nom)+(v.kapazitaet_min!=null?' – {{cells}} '+f(v.kapazitaet_min,1)+'–'+f(v.kapazitaet_max,1)+' Ah':'')}
  num('tmp',v.temp_avg,1);

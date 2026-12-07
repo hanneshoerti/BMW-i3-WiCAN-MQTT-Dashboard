@@ -34,6 +34,7 @@ struct Config {
   // Energie
   bool sleep_en;
   float awake_v;             // ab dieser Bordnetzspannung gilt das Auto als wach
+  uint8_t batt_ah;           // Akku neu: 0 = automatisch, 60 / 94 / 120 Ah
   uint16_t sleep_delay_min;  // so lange unter awake_v, dann Schlafmodus
 
   // Schutz

@@ -372,7 +372,7 @@ static void apply_data() {
   }
   if (d.cap.valid) {
     // Bezug: Brutto-Kapazitaet neu (60 / 94 / 120 Ah je nach Batterie)
-    int nom = d.cap.v > 100 ? 120 : d.cap.v > 65 ? 94 : 60;
+    int nom = d.nom_ah > 0 ? d.nom_ah : (d.cap.v > 100 ? 120 : d.cap.v > 65 ? 94 : 60);   // vom WiCAN (Einstellung/Automatik)
     float q = d.cap.v / nom;
     snprintf(b, sizeof(b), ui_t("%.1f Ah (%d %% von %d)", "%.1f Ah (%d %% of %d)"), d.cap.v, (int)(q * 100 + 0.5f), nom);
     set_detail(D_CAP, b);

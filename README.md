@@ -48,7 +48,7 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
-(Bezug 94 Ah neu), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
+(Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
 der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
 bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 
@@ -102,8 +102,9 @@ siehe [Mitmachen](#mitmachen).
 - **MeatPi WiCAN-OBD** (ESP32-C3, Hardware 3.x), **nicht** die Pro- oder USB-Version.
   Für die Pro-Version gibt es in der Original-Firmware ein fertiges i3-Profil, für den C3 nicht. Genau dafür ist
   dieses Projekt da.
-- BMW i3 / i3s (I01). Getestet: i3 94 Ah, Baujahr 2017. Andere Baujahre sehr wahrscheinlich gleich,
-  Rückmeldungen willkommen.
+- BMW i3 / i3s (I01) mit 60 Ah (2013–2016), 94 Ah (2016–2018) oder 120 Ah (2018–2022). Getestet: i3 94 Ah,
+  Baujahr 2017. Die Akkugröße erkennt die Firmware selbst (gemessene Kapazität und SOH), unter *Einstellungen → Akku*
+  lässt sie sich auch fest einstellen. Rückmeldungen zu 60 Ah und 120 Ah sind sehr willkommen.
 - Optional: **Waveshare ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2).
 
 ## Installation
@@ -151,7 +152,7 @@ setzen. Wer das Display nutzt, trägt das neue Hotspot-Passwort auch in `dashboa
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| Batteriewerte alle | 10 s | Mit verbundenem Display: Spannung/Strom jede Sekunde |
+| Batteriewerte alle | 10 s | Mit verbundenem Display: Spannung/Strom 4× pro Sekunde (Leistungsbalken) |
 | Seltene Werte alle | 300 s | SOH, Kapazität, Reichweite, Außentemperatur |
 | Auto wach ab | 13,2 V | Darunter wird nicht gesendet |
 | Schlafmodus nach | 3 min | unter der Schwelle, frühestens 5 min nach dem Start |
@@ -205,7 +206,7 @@ Ein **Waveshare ESP32-S3-Touch-AMOLED-1.8** zeigt die Werte live. Es verbindet s
 im Auto braucht es also kein anderes WLAN. Optik wie bei meinen anderen Dashboards: alle Messwerte weiß,
 Farbe nur in Balken und Symbolen.
 
-- Leistung mit Balken (rot = Entnahme, grün = Laden/Rekuperation), Spannung und Strom jede Sekunde
+- Leistung mit Balken (rot = Entnahme, grün = Laden/Rekuperation), Spannung und Strom 4× pro Sekunde
 - Ladezustand groß mit Akku-Symbol, SOC HV und Zellspannungs-Differenz
 - Reichweite, Batterietemperatur mit Ampel, Außentemperatur, 12-V-Bordnetz
 - Beim Laden: Restladezeit unten links, Details zu AC-Spannung, -Strom und -Leistung
@@ -316,6 +317,7 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
 cell voltage min/max/avg, capacity (Ah), SOH, range, outside temperature, 12 V battery, car awake, charging.
+Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
 While AC charging: charging state, AC voltage/current/power (phase 1), remaining time and charging end.
 
 **Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
