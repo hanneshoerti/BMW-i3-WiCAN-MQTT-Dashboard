@@ -279,7 +279,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   temp_val = add_value(value_row(trow), NULL, &font_val_40, "°C", &font_ui_20);
   // Waermste und kaelteste Stelle im Akku (zweizeilig, rechts neben dem Mittelwert)
   temp_hi = label(trow, LV_SYMBOL_UP " --\n" LV_SYMBOL_DOWN " --", &font_ui_14, COL_MUTED);
-  lv_obj_set_style_text_align(temp_hi, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_set_style_text_align(temp_hi, LV_TEXT_ALIGN_LEFT, 0);   // Pfeile untereinander, Zahlen dahinter
   lv_obj_set_style_text_line_space(temp_hi, -1, 0);
   lv_obj_set_style_pad_bottom(temp_hi, 5, 0);
   lv_obj_t *tsp = lv_obj_create(tc);   // Abstand, damit der Balken unten mit "ECO PRO+" abschliesst
