@@ -208,6 +208,12 @@ static void poll_once() {
   d.cap_max = val(v["kapazitaet_max"]);
   d.soh = val(v["soh"]);
   d.range = val(v["reichweite"]);
+  // Anzeige: maximale Reichweite (ECO PRO+). Hoechster Wert aller Modi, damit es auch passt,
+  // falls die Zuordnung der Modi im Kombi anders ist als vermutet.
+  for (const char *k : { "reichweite_comfort", "reichweite_ecopro", "reichweite_ecoproplus" }) {
+    i3_value_t m = val(v[k]);
+    if (m.valid && m.v > 0 && m.v < 1000 && (!d.range.valid || m.v > d.range.v)) d.range = m;
+  }
   d.out_t = val(v["aussentemp"]);
   d.ac_volt = val(v["ac_spannung"]);
   d.ac_curr = val(v["ac_strom"]);

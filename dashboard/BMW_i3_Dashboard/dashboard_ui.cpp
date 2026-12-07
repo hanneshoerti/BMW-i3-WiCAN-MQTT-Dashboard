@@ -11,8 +11,8 @@
  *   [============ Balken: rot = Entnahme, gruen = Laden ===========]
  *   [ Akku-Symbol ]                                 [ 98.7 % ]
  *   [ 390.0 V ]                                      [ -3.8 A ]
- *   SOC HV 81.2 %  /  Diff 4 mV
- *   [ Reichweite  102 km ]      [ Akku  -3.7 °C + Balken ]
+ *   SOC HV 81.2 %      Zelle 4.061 V      Diff 4 mV
+ *   [ Reichweite 102 km  ECO PRO+ ]   [ Akku -4 °C  ^-3 v-5 + Balken ]
  *   Außen -6.0 °C                         [12-V-Batteriesymbol] 14.1 V
  * ------------------------------------------------------------------------
  */
@@ -49,9 +49,9 @@ static lv_obj_t *can_icon, *mqtt_icon, *home_icon, *wifi_icon;
 static lv_obj_t *power_val, *power_bar;
 static battery_widget_t batt;
 static lv_obj_t *soc_int, *soc_frac;
-static lv_obj_t *volt_val, *amp_val, *sub_label;
+static lv_obj_t *volt_val, *amp_val, *sub_label, *cell_val, *diff_val;
 static lv_obj_t *range_val;
-static lv_obj_t *temp_val, *temp_bar;
+static lv_obj_t *temp_val, *temp_bar, *temp_hi;   // temp_hi: max und min, zweizeilig
 static lv_obj_t *out_val, *vbat_val;
 static lv_obj_t *out_prefix, *out_unit;   // Fusszeile links: Aussentemperatur oder Restladezeit
 
@@ -168,7 +168,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
   lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
   lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-  lv_obj_set_style_pad_row(parent, 6, 0);
+  lv_obj_set_style_pad_row(parent, 4, 0);
 
   // ---------------- Kopfzeile ----------------
   lv_obj_t *top = row(parent, LV_FLEX_ALIGN_SPACE_BETWEEN);
@@ -241,7 +241,11 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_t *va = row(bc, LV_FLEX_ALIGN_SPACE_BETWEEN);
   volt_val = add_value(value_row(va), NULL, &font_val_40, "V", &font_ui_24);
   amp_val = add_value(value_row(va), NULL, &font_val_40, "A", &font_ui_24);
-  sub_label = label(bc, "SOC HV -- %  /  Diff -- mV", &font_ui_20, COL_VALUE);
+  // SOC HV | mittlere Zellspannung | Spannungsdifferenz der Zellen
+  lv_obj_t *subrow = row(bc, LV_FLEX_ALIGN_SPACE_BETWEEN);
+  sub_label = add_value(value_row(subrow), "SOC HV", &font_ui_20, "%", &font_ui_14);
+  cell_val = add_value(value_row(subrow), "Zelle", &font_ui_20, "V", &font_ui_14, "Cell");
+  diff_val = add_value(value_row(subrow), "Diff", &font_ui_20, "mV", &font_ui_14);
 
   // ---------------- Reichweite | Akku-Temperatur ----------------
   lv_obj_t *cards = lv_obj_create(parent);
@@ -256,15 +260,25 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_set_width(rc, 0);
   ui_tr_label(rc, "Reichweite", "Range", &font_ui_20, COL_MUTED);
   range_val = add_value(value_row(rc), NULL, &font_val_40, "km", &font_ui_20);
-  lv_obj_t *rbar = lv_obj_create(rc);   // Platzhalter, gleiche Hoehe wie der Temperaturbalken
-  lv_obj_remove_style_all(rbar);
-  lv_obj_set_size(rbar, 10, 6);
+  // Hoechste Reichweite = ECO PRO+ (wie im Tacho, wenn ECO PRO+ aktiv ist)
+  lv_obj_t *mode = label(rc, "ECO PRO+", &font_ui_14, COL_TEAL);
+  lv_obj_set_style_pad_top(mode, 2, 0);
 
   lv_obj_t *tc = card(cards);
   lv_obj_set_flex_grow(tc, 1);
   lv_obj_set_width(tc, 0);
   ui_tr_label(tc, "Akku", "Battery", &font_ui_20, COL_MUTED);
-  temp_val = add_value(value_row(tc), NULL, &font_val_40, "°C", &font_ui_20);
+  lv_obj_t *trow = row(tc, LV_FLEX_ALIGN_SPACE_BETWEEN);
+  lv_obj_set_flex_align(trow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
+  temp_val = add_value(value_row(trow), NULL, &font_val_40, "°C", &font_ui_20);
+  // Waermste und kaelteste Stelle im Akku (zweizeilig, rechts neben dem Mittelwert)
+  temp_hi = label(trow, LV_SYMBOL_UP " --\n" LV_SYMBOL_DOWN " --", &font_ui_14, COL_MUTED);
+  lv_obj_set_style_text_align(temp_hi, LV_TEXT_ALIGN_RIGHT, 0);
+  lv_obj_set_style_text_line_space(temp_hi, -1, 0);
+  lv_obj_set_style_pad_bottom(temp_hi, 5, 0);
+  lv_obj_t *tsp = lv_obj_create(tc);   // Abstand, damit der Balken unten mit "ECO PRO+" abschliesst
+  lv_obj_remove_style_all(tsp);
+  lv_obj_set_size(tsp, 10, 8);
   temp_bar = lv_bar_create(tc);
   style_bar(temp_bar, 6, 3);
   lv_bar_set_range(temp_bar, -10, 50);
@@ -329,12 +343,12 @@ void dashboard_set_data(const i3_data_t *d) {
   fmt(volt_val, d->volt, "%.1f");
   fmt(amp_val, d->curr, fabsf(d->curr.v) >= 100 ? "%.0f" : "%.1f");
 
-  char sub[64];
-  char hv[12] = "--", dmv[12] = "--";
-  if (d->soc_hv.valid) snprintf(hv, sizeof(hv), "%.1f", d->soc_hv.v);
-  if (d->c_min.valid && d->c_max.valid) snprintf(dmv, sizeof(dmv), "%d", (int)lroundf((d->c_max.v - d->c_min.v) * 1000.0f));
-  snprintf(sub, sizeof(sub), "SOC HV %s %%  /  Diff %s mV", hv, dmv);
-  lv_label_set_text(sub_label, sub);
+  fmt(sub_label, d->soc_hv, "%.1f");
+  fmt(cell_val, d->c_avg, "%.2f");
+  if (d->c_min.valid && d->c_max.valid)
+    lv_label_set_text_fmt(diff_val, "%d", (int)lroundf((d->c_max.v - d->c_min.v) * 1000.0f));
+  else
+    lv_label_set_text(diff_val, "--");
 
   // Leistung: positiv = in den Akku (Laden/Rekuperation), negativ = Entnahme
   if (d->power.valid) {
@@ -361,6 +375,8 @@ void dashboard_set_data(const i3_data_t *d) {
     snprintf(b, sizeof(b), "%.0f", d->t_avg.v);
     if (!strcmp(b, "-0")) strcpy(b, "0");
     lv_label_set_text(temp_val, b);
+    if (d->t_max.valid && d->t_min.valid)
+      lv_label_set_text_fmt(temp_hi, LV_SYMBOL_UP " %d\n" LV_SYMBOL_DOWN " %d", (int)lroundf(d->t_max.v), (int)lroundf(d->t_min.v));
     float hi = d->t_max.valid ? d->t_max.v : d->t_avg.v;
     float lo = d->t_min.valid ? d->t_min.v : d->t_avg.v;
     uint32_t col = hi >= BATT_TEMP_RED_C ? COL_RED : (hi >= BATT_TEMP_AMBER_C || lo < BATT_TEMP_COLD_C) ? COL_AMBER : COL_GREEN;
