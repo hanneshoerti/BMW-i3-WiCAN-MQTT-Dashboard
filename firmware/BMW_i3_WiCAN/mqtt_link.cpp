@@ -25,7 +25,8 @@ static uint32_t s_last_full = 0;
 static uint32_t s_last_flush = 0;
 static uint32_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet
 static bool s_disc_cleared = false;
-static bool s_last_awake = false, s_last_charging = false;
+static bool s_last_awake = false, s_last_charging = false, s_last_can = false;
+static int s_last_bus = -1;
 enum MqState { MQ_OFF, MQ_NO_SERVER, MQ_NO_WIFI, MQ_CONNECTED, MQ_LOST, MQ_ERROR };
 static MqState s_state = MQ_OFF;
 static int s_err = 0;
@@ -69,6 +70,8 @@ static const ExtraDef EXTRAS[] = {
   { "sensor",        "bordnetz",  "12-V-Bordnetz",        "12 V battery",        "V",   "voltage",          nullptr,            false },
   { "binary_sensor", "auto_wach", "Auto wach",            "Car awake",           nullptr, "power",          "mdi:car-electric", false },
   { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
+  { "binary_sensor", "can_aktiv", "CAN-Bus aktiv",        "CAN bus active",      nullptr, "connectivity",   "mdi:car-connected", false },
+  { "sensor",        "can_bus",   "CAN-Controller",       "CAN controller",      nullptr, nullptr,          "mdi:expansion-card", true },
   { "sensor",        "zuletzt",   "Letzte Abfrage",       "Last update",         nullptr, "timestamp",      nullptr,            false },
   { "sensor",        "ladeende",  "Ladeende",             "Charging end",        nullptr, "timestamp",      nullptr,            false },
   { "sensor",        "rssi",      "WLAN-Signal",          "Wi-Fi signal",        "dBm", "signal_strength",  nullptr,            true  },
@@ -148,6 +151,13 @@ static void publish_status() {
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
   pub(tp("auto_wach"), power_car_awake() ? "ON" : "OFF");
   pub(tp("laden"), i3_charging() ? "ON" : "OFF");
+  // CAN-Bus aktiv = Auto antwortet auf Abfragen (letzte Antwort < 2 min)
+  pub(tp("can_aktiv"), i3_responding() ? "ON" : "OFF");
+  static const char *const BUS[] = { "off", "ok", "error", "bus_off" };
+  int bc = i3_bus_code();
+  pub(tp("can_bus"), (bc >= 0 && bc <= 3) ? BUS[bc] : "unknown");
+  s_last_can = i3_responding();
+  s_last_bus = bc;
   pub(tp("rssi"), String(net_rssi()));
   pub(tp("ip"), net_ip());
   pub(tp("uptime"), String(millis() / 1000));
@@ -238,7 +248,8 @@ void mqtt_loop() {
     s_pending = 0;
     publish_values(m);
   }
-  if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || now - s_last_status >= STATUS_MS) {
+  if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || i3_responding() != s_last_can ||
+      i3_bus_code() != s_last_bus || now - s_last_status >= STATUS_MS) {
     s_last_status = now;
     publish_status();
   }
@@ -269,6 +280,8 @@ void mqtt_prepare_sleep() {
   if (!s_mqtt.connected()) return;
   pub(tp("auto_wach"), "OFF");
   pub(tp("laden"), "OFF");
+  pub(tp("can_aktiv"), "OFF");
+  pub(tp("can_bus"), "off");
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
   pub(status_topic(), "sleep");
   s_mqtt.loop();

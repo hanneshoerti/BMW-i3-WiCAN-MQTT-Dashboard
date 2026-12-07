@@ -74,6 +74,7 @@ actions:
 | `mqtt.0.bmw_i3.leistung.state` | HV-Leistung in kW (negativ = Entnahme) |
 | `mqtt.0.bmw_i3.laden.state` | `ON` / `OFF` |
 | `mqtt.0.bmw_i3.auto_wach.state` | `ON` / `OFF` |
+| `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (Auto antwortet auf dem CAN-Bus) |
 | `mqtt.0.bmw_i3.status` | `online` / `sleep` / `offline` |
 
 Alle Topics: siehe README, Abschnitt „MQTT-Topics“. Die Schlüssel sind dieselben wie im früheren

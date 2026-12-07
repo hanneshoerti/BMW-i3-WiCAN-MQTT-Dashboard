@@ -85,6 +85,8 @@ bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 | Außentemperatur | `aussentemp` | °C | Kombiinstrument |
 | 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
 | Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |
+| CAN-Bus aktiv | `can_aktiv` | ON/OFF | Auto hat in den letzten 2 min geantwortet |
+| CAN-Controller | `can_bus` | off/ok/error/bus_off | Zustand des CAN-Chips im Adapter |
 | Lädt | `laden` | ON/OFF | Ladeelektronik (sonst: Strom > 0,5 A für 60 s) |
 | AC-Spannung / -Ladestrom (Phase 1) | `ac_spannung`, `ac_strom` | V, A | Ladeelektronik |
 | AC-Ladeleistung | `ac_leistung` | kW | Spannung × Strom |
@@ -172,6 +174,8 @@ Beispiel-Karte, Automation und Details: [docs/smarthome.md](docs/smarthome.md).
 | `bmw_i3/status` | `online`, `sleep` (Auto schläft, Adapter im Schlafmodus) oder `offline` (Last Will) |
 | `bmw_i3/<schlüssel>/state` | Messwerte aus der Tabelle oben, z. B. `bmw_i3/soc/state` → `98.7` |
 | `bmw_i3/auto_wach/state` | `ON` / `OFF` |
+| `bmw_i3/can_aktiv/state` | `ON` / `OFF` |
+| `bmw_i3/can_bus/state` | `off` / `ok` / `error` / `bus_off` |
 | `bmw_i3/laden/state` | `ON` / `OFF` |
 | `bmw_i3/bordnetz/state` | 12-V-Spannung |
 | `bmw_i3/zuletzt/state` | Zeitpunkt der letzten Antwort vom Auto (ISO 8601) |
