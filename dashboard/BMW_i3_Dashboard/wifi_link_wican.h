@@ -51,6 +51,9 @@ bool wican_pin_rejected();             // letzter Abruf: HTTP 401
 int wican_wifi_status();
 // Letzte WLAN-Suche: Anzahl Netze (-1 = noch keine), Signal und Kanal des Hotspots (Kanal 0 = nicht gefunden)
 int wican_scan_count();
+int wican_fail_reason();               // letzter Abbruchgrund der Anmeldung (0 = keiner)
+bool wican_associated();               // angemeldet, wartet auf IP
+int wican_scan_auth();                 // Verschluesselung laut Suche (wifi_auth_mode_t)
 bool wican_via_home();
 const char *wican_home_ssid();         // Heim-WLAN (leer = keins bekannt)                 // ueber das Heim-WLAN statt den Hotspot verbunden
 String wican_target();                 // Adresse des WiCAN, die gerade abgefragt wird

@@ -36,6 +36,20 @@ static volatile int s_scan_count = -1;    // -1 = noch nicht gesucht
 static volatile int s_scan_rssi = 0;
 static volatile int s_scan_channel = 0;   // 0 = Hotspot nicht gefunden
 static volatile bool s_force = false;
+static volatile int s_reason = 0;          // letzter Abbruchgrund der Anmeldung (ESP-IDF wifi_err_reason_t)
+static volatile bool s_assoc = false;      // am Hotspot angemeldet (Passwort ok), wartet evtl. noch auf IP
+static volatile int s_scan_auth = -1;      // Verschluesselung des Hotspots laut Suche
+
+static void sta_event(arduino_event_id_t e, arduino_event_info_t info) {
+  if (e == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+    s_assoc = true;
+    s_reason = 0;
+  } else if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    s_assoc = false;
+    int r = info.wifi_sta_disconnected.reason;
+    if (r != WIFI_REASON_ASSOC_LEAVE) s_reason = r;   // 8 = selbst getrennt (vor neuer Suche), kein Fehler
+  }
+}
 static uint32_t s_last_attempt = 0;
 
 // Welches Netz: 0 = Hotspot des WiCAN, 1 = Heim-WLAN (WiCAN ueber seine Adresse im Heimnetz)
@@ -237,6 +251,7 @@ static void scan_and_connect() {
     s_net = 0;
     s_scan_rssi = WiFi.RSSI(best);
     s_scan_channel = WiFi.channel(best);
+    s_scan_auth = WiFi.encryptionType(best);
     WiFi.begin(s_ssid, s_pass, WiFi.channel(best), WiFi.BSSID(best));
   } else if (home >= 0) {                // sonst Heim-WLAN, WiCAN ueber das Heimnetz
     s_net = 1;
@@ -271,6 +286,9 @@ static void wifi_task(void *arg) {
 }
 
 int wican_scan_count() { return s_scan_count; }
+int wican_fail_reason() { return s_reason; }
+bool wican_associated() { return s_assoc; }
+int wican_scan_auth() { return s_scan_auth; }
 bool wican_via_home() { return s_net == 1; }
 const char *wican_home_ssid() { return s_home_ssid; }
 String wican_target() { return s_net == 1 ? (s_home_ip == IPAddress(0, 0, 0, 0) ? String(s_home_host) + ".local" : s_home_ip.toString()) : String("192.168.4.1"); }
@@ -283,6 +301,7 @@ void wican_start(const char *ssid, const char *pass) {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);            // keine Funk-Pausen: stabilere Verbindung zum Hotspot
   home_load();
+  WiFi.onEvent(sta_event);
   WiFi.setAutoReconnect(false);    // Wiederverbinden macht der WLAN-Task (mit Suche)
   USBSerial.printf("[WLAN] Verbinde mit \"%s\"...\n", s_ssid);
   WiFi.begin(s_ssid, s_pass);
@@ -302,8 +321,8 @@ void wican_loop() {
   static uint32_t last_dbg = 0;
   if (!connected && millis() - last_dbg > 10000) {   // im seriellen Monitor sichtbar, warum es nicht klappt
     last_dbg = millis();
-    USBSerial.printf("[WLAN] nicht verbunden, Status %d (1 = Hotspot nicht gefunden, 4 = abgelehnt, 6 = getrennt)\n",
-                     (int)WiFi.status());
+    USBSerial.printf("[WLAN] nicht verbunden, Status %d, Grund %d, angemeldet %d (15/202/204 = Passwort, 200/205 = Signal)\n",
+                     (int)WiFi.status(), (int)s_reason, (int)s_assoc);
   }
   if (s_has_new) {
     i3_data_t local;

@@ -1,4 +1,4 @@
 #pragma once
 
 #define FW_NAME    "BMW i3 WiCAN"
-#define FW_VERSION "1.2.5"
+#define FW_VERSION "1.2.6"

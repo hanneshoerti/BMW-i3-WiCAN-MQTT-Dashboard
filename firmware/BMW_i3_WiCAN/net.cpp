@@ -77,11 +77,46 @@ static void start_sta(int n) {
   s_sta_started = millis();
 }
 
+// Wer meldet sich am Hotspot an? (Ereignisse kommen im WLAN-Task, geloggt wird in net_loop)
+static volatile uint8_t s_ap_ev = 0;      // Bit 0 angemeldet, Bit 1 IP vergeben, Bit 2 abgemeldet
+static uint8_t s_ap_mac[6], s_ap_mac_off[6];
+static volatile uint32_t s_ap_ip = 0;
+
+static void ap_event(arduino_event_id_t e, arduino_event_info_t info) {
+  if (e == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+    memcpy(s_ap_mac, info.wifi_ap_staconnected.mac, 6);
+    s_ap_ev |= 1;
+  } else if (e == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) {
+    s_ap_ip = info.wifi_ap_staipassigned.ip.addr;
+    s_ap_ev |= 2;
+  } else if (e == ARDUINO_EVENT_WIFI_AP_STADISCONNECTED) {
+    memcpy(s_ap_mac_off, info.wifi_ap_stadisconnected.mac, 6);
+    s_ap_ev |= 4;
+  }
+}
+
+static void log_ap_events() {
+  uint8_t ev = s_ap_ev;
+  if (!ev) return;
+  s_ap_ev = 0;
+  char m[18];
+  if (ev & 1) {
+    snprintf(m, sizeof(m), "%02X:%02X:%02X:%02X:%02X:%02X", s_ap_mac[0], s_ap_mac[1], s_ap_mac[2], s_ap_mac[3], s_ap_mac[4], s_ap_mac[5]);
+    log_event(TXT("Hotspot: Gerät %s angemeldet (Passwort ok)", "Hotspot: device %s joined (password ok)"), m);
+  }
+  if (ev & 2) log_event(TXT("Hotspot: IP %s vergeben", "Hotspot: assigned IP %s"), IPAddress(s_ap_ip).toString().c_str());
+  if (ev & 4) {
+    snprintf(m, sizeof(m), "%02X:%02X:%02X:%02X:%02X:%02X", s_ap_mac_off[0], s_ap_mac_off[1], s_ap_mac_off[2], s_ap_mac_off[3], s_ap_mac_off[4], s_ap_mac_off[5]);
+    log_event(TXT("Hotspot: Gerät %s getrennt", "Hotspot: device %s left"), m);
+  }
+}
+
 void net_begin() {
   pinMode(PIN_LED_CONNECTED, OUTPUT);
   digitalWrite(PIN_LED_CONNECTED, HIGH);
 
   WiFi.persistent(false);
+  WiFi.onEvent(ap_event);
   WiFi.mode(WIFI_AP_STA);
   WiFi.setHostname(cfg.hostname);
   WiFi.setAutoReconnect(false);   // Wiederverbinden steuern wir selbst (zwei Netze, Display)
@@ -126,6 +161,7 @@ static void on_sta_connected() {
 
 void net_loop() {
   if (s_dns_on) s_dns.processNextRequest();
+  log_ap_events();
 
   bool up = WiFi.status() == WL_CONNECTED;
   uint32_t now = millis();

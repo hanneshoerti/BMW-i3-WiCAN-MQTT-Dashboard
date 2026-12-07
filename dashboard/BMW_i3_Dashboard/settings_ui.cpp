@@ -468,10 +468,24 @@ void settings_ui_refresh() {
     // Ergebnis der letzten Suche: sieht das Display den Hotspot ueberhaupt?
     int n = wican_scan_count(), ch = wican_scan_channel();
     if (n < 0) snprintf(b, sizeof(b), "Hotspot: " WICAN_AP_SSID " - %s", ui_t("suche...", "scanning..."));
-    else if (ch > 0)
-      snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " gefunden: %d dBm, Kanal %d - Anmeldung läuft (Passwort?)",
-                                  WICAN_AP_SSID " found: %d dBm, channel %d - logging in (password?)"),
-               wican_scan_rssi(), ch);
+    else if (ch > 0) {
+      // Warum klappt die Anmeldung nicht? Grund vom WLAN-Treiber
+      int r = wican_fail_reason();
+      const char *why;
+      if (wican_associated()) why = ui_t("Passwort ok, warte auf IP-Adresse", "password ok, waiting for IP address");
+      else if (r == 15 || r == 202 || r == 204 || r == 23)
+        why = ui_t("Passwort falsch? (Hotspot-Passwort im WiCAN prüfen)", "wrong password? (check hotspot password in WiCAN)");
+      else if (r == 210 || r == 211)
+        why = ui_t("Verschlüsselung passt nicht", "security mode mismatch");
+      else if (r == 200 || r == 205 || r == 2 || r == 4 || r == 203)
+        why = ui_t("keine Antwort, Signal zu schwach?", "no response, signal too weak?");
+      else if (r == 201) why = ui_t("Hotspot verschwunden (WiCAN schläft?)", "hotspot gone (WiCAN asleep?)");
+      else if (r == 0) why = ui_t("Anmeldung läuft...", "connecting...");
+      else why = ui_t("Anmeldung fehlgeschlagen", "login failed");
+      snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " gefunden: %d dBm, Kanal %d, Sicherheit %d\n%s (Code %d)",
+                                  WICAN_AP_SSID " found: %d dBm, channel %d, security %d\n%s (code %d)"),
+               wican_scan_rssi(), ch, wican_scan_auth(), why, r);
+    }
     else if (wican_home_ssid()[0])
       snprintf(b, sizeof(b), ui_t(WICAN_AP_SSID " nicht sichtbar, verbinde mit Heim-WLAN %s",
                                   WICAN_AP_SSID " not visible, connecting to home Wi-Fi %s"), wican_home_ssid());
