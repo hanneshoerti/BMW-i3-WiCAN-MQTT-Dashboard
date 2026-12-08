@@ -411,6 +411,7 @@ static void h_api() {
   j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
   j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"chgend\":" + String(i3_charge_end_s());
+  j += ",\"socest\":" + String(i3_soc_estimated() ? 1 : 0);
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"setup\":" + String(net_setup_mode() ? 1 : 0);
   j += ",\"ssid\":\"" + jesc(net_sta_ssid()) + "\"";
@@ -470,6 +471,7 @@ static void h_api_data() {
   j += ",\"lang\":" + String(cfg.lang);
   j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"chgend\":" + String(i3_charge_end_s());
+  j += ",\"socest\":" + String(i3_soc_estimated() ? 1 : 0);
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);

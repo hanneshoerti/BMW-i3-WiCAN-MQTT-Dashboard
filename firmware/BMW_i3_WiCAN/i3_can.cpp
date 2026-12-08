@@ -331,6 +331,60 @@ void i3_store_values() {
   p.end();
 }
 
+// ---------------------------------------------------------------------
+// SOC hochrechnen, waehrend das Auto beim Laden schlaeft
+// Grundlage: Anstieg zwischen den letzten zwei echten Werten (sobald es zwei Wach-Phasen
+// gab), sonst die gemessene Ladeleistung am Akku / nutzbare Energie. Jeder echte Wert
+// ersetzt die Schaetzung sofort.
+// ---------------------------------------------------------------------
+#define SOC_EST_EVERY_MS  30000
+#define SOC_GAP_MS        (10UL * 60UL * 1000UL)   // Abstand, ab dem zwei Werte aus verschiedenen Wach-Phasen stammen
+static float s_soc_real = NAN, s_soc_prev = NAN;
+static uint32_t s_soc_real_ms = 0, s_soc_prev_ms = 0, s_soc_est_last = 0;
+static float s_chg_kw = 0;          // geglaettete Ladeleistung am Akku (kW)
+static volatile bool s_soc_est = false;
+
+static float usable_kwh() {
+  int n = i3_nominal_ah();
+  float k = n == 60 ? 18.8f : n == 120 ? 37.9f : 27.2f;   // nutzbar laut BMW
+  float soh;
+  if (i3_get(V_SOH, soh) && soh >= 50 && soh <= 110) k *= soh / 100.0f;
+  return k;
+}
+
+static void soc_real_update() {
+  float v;
+  if (!i3_get(V_SOC, v)) return;
+  uint32_t now = millis();
+  if (!s_chg_session) {
+    s_soc_prev = NAN;
+  } else if (!isnan(s_soc_real) && now - s_soc_real_ms > SOC_GAP_MS && v > s_soc_real) {
+    s_soc_prev = s_soc_real;          // letzter Wert der vorigen Wach-Phase
+    s_soc_prev_ms = s_soc_real_ms;
+  }
+  s_soc_real = v;
+  s_soc_real_ms = now;
+  s_soc_est = false;
+}
+
+static void soc_estimate(uint32_t now) {
+  if (!s_charging || !s_chg_session || s_primary_fails < MAX_PRIMARY_FAILS || isnan(s_soc_real)) return;
+  if (now - s_soc_est_last < SOC_EST_EVERY_MS) return;
+  s_soc_est_last = now;
+  float rate;   // Prozentpunkte pro Stunde
+  if (!isnan(s_soc_prev) && s_soc_real > s_soc_prev && s_soc_real_ms > s_soc_prev_ms)
+    rate = (s_soc_real - s_soc_prev) / ((s_soc_real_ms - s_soc_prev_ms) / 3600000.0f);
+  else if (s_chg_kw > 0.2f)
+    rate = s_chg_kw / usable_kwh() * 100.0f;
+  else
+    return;
+  if (rate <= 0 || rate > 250) return;
+  float est = s_soc_real + rate * ((now - s_soc_real_ms) / 3600000.0f);
+  if (est > 100) est = 100;
+  sink(V_SOC, est, nullptr);
+  s_soc_est = true;
+}
+
 static void derived_values(uint32_t now) {
   float u = 0, i = 0;
   bool have = false;
@@ -348,7 +402,11 @@ static void derived_values(uint32_t now) {
   float st = s_val[V_CHG_STATE];
   portEXIT_CRITICAL(&s_mux);
 
-  if (have) sink(V_POWER, u * i / 1000.0f, nullptr);
+  if (have) {
+    float p = u * i / 1000.0f;
+    sink(V_POWER, p, nullptr);
+    if (s_charging && p > 0.2f) s_chg_kw = s_chg_kw > 0 ? 0.9f * s_chg_kw + 0.1f * p : p;
+  }
   if (ac) sink(V_AC_POWER, acu * aci / 1000.0f, nullptr);
 
   // "Laedt": bevorzugt der Ladestatus der Ladeelektronik (DF25)
@@ -417,6 +475,7 @@ static void can_task(void *arg) {
         twai_clear_receive_queue();
       } else if (now - last_probe < iv) {
         derived_values(now);
+        soc_estimate(now);
         continue;
       }
     }
@@ -438,6 +497,7 @@ static void can_task(void *arg) {
         snprintf(err, sizeof(err), TXT("abgelehnt (NRC %02X)", "rejected (NRC %02X)"), n >= 3 ? resp[2] : 0);
       } else if (n > 0) {
         ok = i3_decode(i, resp, n, sink, nullptr);
+        if (ok && r.did == 0xDDBC) soc_real_update();
         if (!ok) strlcpy(err, TXT("unerwartete Antwort", "unexpected response"), sizeof(err));
       }
 
@@ -514,6 +574,8 @@ void i3_set_display_active(bool active) { s_display = active; }
 // 60 Ah (2013-2016, 22 kWh), 94 Ah (2016-2018, 33 kWh), 120 Ah (ab 2018, 42 kWh).
 // Automatisch: gemessene Kapazitaet / SOH ergibt den Neuwert, davon das naechstliegende Modell.
 // Sekunden bis zum Ladeende (aus der Restladezeit, um deren Alter korrigiert), -1 = unbekannt
+bool i3_soc_estimated() { return s_soc_est; }
+
 long i3_charge_end_s() {
   float rest;
   uint32_t age;

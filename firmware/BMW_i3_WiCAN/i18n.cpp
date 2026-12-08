@@ -73,6 +73,7 @@ static const TrEntry TR[] = {
   { "p_out",        "Entnahme aus dem Akku",      "drawn from the battery" },
   { "p_none",       "keine Leistung",             "no power" },
   { "outside",      "Außen",                      "Outside" },
+  { "soc_est",      "SOC hochgerechnet",          "SOC estimated" },
   { "temps",        "Temperatur",                 "Temperature" },
   { "battery_s",    "Akku",                       "Battery" },
   { "range_max",    "Reichweite (max.)",          "Range (max.)" },

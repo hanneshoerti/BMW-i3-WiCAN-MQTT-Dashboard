@@ -141,6 +141,7 @@ class H(BaseHTTPRequestHandler):
                               restladezeit=226, ladestatus=1, reichweite=147, aussentemp=-7.0,
                               reichweite_comfort=134, reichweite_ecopro=145, reichweite_ecoproplus=147)
                 a["chg"] = 1
+                if "--est" in sys.argv: a["socest"] = 1
             if LANG:
                 a.update(mode="awake", mqtt="connected")
             self.send(json.dumps(a), "application/json")
@@ -178,10 +179,15 @@ def main():
         for path, name, w, full in shots:
             name += sfx
             pg = br.new_page(viewport={"width": w, "height": 900}, device_scale_factor=1 if w > 500 else 2)
+            errors = []
+            pg.on("pageerror", lambda e: errors.append(str(e)))   # JavaScript-Fehler = Seite kaputt
             pg.goto("http://127.0.0.1:8080" + path)
             pg.wait_for_timeout(2500)
             pg.screenshot(path=str(ROOT / f"docs/{name}.png"), full_page=full)
             print(f"docs/{name}.png")
+            if errors:
+                print(f"FEHLER in {path}: {errors}")
+                sys.exit(1)
         br.close()
     srv.shutdown()
 

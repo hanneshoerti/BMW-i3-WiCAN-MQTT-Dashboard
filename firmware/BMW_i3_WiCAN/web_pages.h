@@ -80,6 +80,7 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
  display:grid;grid-template-columns:1.25fr 1fr;gap:28px}
 .lbl{color:var(--mute);font-size:14px;margin-bottom:2px}
 .soc{font:600 clamp(64px,11vw,112px)/.95 var(--disp);letter-spacing:-.01em;display:flex;align-items:baseline;gap:6px}
+.soc .est{display:none;font-style:normal;font-size:.5em;color:var(--mute)}.soc.e .est{display:inline}.soc.e span{opacity:.82}
 .soc small{font-size:.32em;color:var(--mute);font-weight:500}
 .segs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;height:26px;margin:18px 0 10px}
 .segs b{border-radius:3px;background:#2a3038}
@@ -155,7 +156,7 @@ details table{margin-top:10px}
 <section class='hero' id='hero'>
  <div>
   <div class='lbl'>{{soc}}</div>
-  <div class='soc'><span id='soc'>--</span><small>%</small></div>
+  <div class='soc'><i class='est' id='socx' title='{{soc_est}}'>≈</i><span id='soc'>--</span><small>%</small></div>
   <div class='segs' id='segs'></div>
   <div class='flow' aria-hidden='true'></div>
   <div class='state' id='state'>&nbsp;</div>
@@ -258,13 +259,14 @@ function upd(d){last=Date.now();const v=d.v;
  chip('pm','MQTT '+d.mqtt,d.mq==1?'ok':d.mq==0?'':'mid');
  chip('pd',d.disp?'{{disp_conn}}':'Display',d.disp?'ok':'');
  // Ladezustand + Segmente
- const s=v.soc;num('soc',s,1);const n=s==null?0:s/5;
+ const s=v.soc;num('soc',s,1);$('soc').parentNode.classList.toggle('e',!!d.socest);const n=s==null?0:s/5;
  [...segs.children].forEach((b,i)=>{b.className='';b.style.removeProperty('--p');
   const cls=s<15?'cr':s<30?'lo':'f';if(i+1<=n)b.className=cls;else if(i<n){b.className='edge';b.style.setProperty('--p',((n-i)*100)+'%')}
   if(i==Math.floor(n))b.classList.add('next')});
  const ch=d.chg||(v.ac_spannung>0&&v.ac_strom>0);$('hero').classList.toggle('chg',!!ch);
- const r=d.chgend==null?v.restladezeit:(d.chgend>=0?Math.round(d.chgend/60):0);   // Restzeit, um das Alter der letzten Antwort korrigiertlet end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
+ const r=d.chgend==null?v.restladezeit:(d.chgend>=0?Math.round(d.chgend/60):0);let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
  $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
+ if(d.socest)$('state').innerHTML+=" <span style='color:var(--mute)'>· {{soc_est}}</span>";
  // Reichweite
  // Gross: die hoechste Reichweite (ECO PRO+), nicht der gerade im Tacho angezeigte Wert
  const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);

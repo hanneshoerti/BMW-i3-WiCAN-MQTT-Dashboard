@@ -228,6 +228,7 @@ static void poll_once() {
   strlcpy(d.fw, doc["fw"] | "", sizeof(d.fw));
   d.lang = doc["lang"] | -1;   // -1 = aeltere WiCAN-Firmware ohne Sprachfeld
   d.nom_ah = doc["nom"] | 0;
+  d.soc_est = (doc["socest"] | 0) != 0;
   // Restladezeit vom WiCAN um das Alter korrigiert (das Auto antwortet beim Laden nur alle ~30 min)
   long ce = doc["chgend"] | -2L;
   if (ce >= 0) { d.chg_remain.v = ce / 60.0f; d.chg_remain.valid = true; }

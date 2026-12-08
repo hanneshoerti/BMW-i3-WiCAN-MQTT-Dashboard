@@ -33,6 +33,7 @@ struct i3_data_t {
   bool mqtt;           // WiCAN mit MQTT verbunden
   char fw[12];         // Firmware-Version des WiCAN
   int lang;            // 0 = Deutsch, 1 = English (Einstellung im WiCAN)
+  bool soc_est;        // SOC hochgerechnet (Auto schlaeft beim Laden)
   int nom_ah;          // Akku neu in Ah (60/94/120), 0 = unbekannt
 };
 

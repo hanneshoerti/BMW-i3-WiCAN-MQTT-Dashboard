@@ -70,6 +70,7 @@ static const ExtraDef EXTRAS[] = {
   { "sensor",        "bordnetz",  "12-V-Bordnetz",        "12 V battery",        "V",   "voltage",          nullptr,            false },
   { "binary_sensor", "auto_wach", "Auto wach",            "Car awake",           nullptr, "power",          "mdi:car-electric", false },
   { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
+  { "binary_sensor", "soc_geschaetzt", "SOC geschätzt",   "SOC estimated",       nullptr, nullptr,          "mdi:approximately-equal", false },
   { "binary_sensor", "can_aktiv", "CAN-Bus aktiv",        "CAN bus active",      nullptr, "connectivity",   "mdi:car-connected", false },
   { "sensor",        "can_bus",   "CAN-Controller",       "CAN controller",      nullptr, nullptr,          "mdi:expansion-card", true },
   { "sensor",        "zuletzt",   "Letzte Abfrage",       "Last update",         nullptr, "timestamp",      nullptr,            false },
@@ -151,6 +152,7 @@ static void publish_status() {
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
   pub(tp("auto_wach"), power_car_awake() ? "ON" : "OFF");
   pub(tp("laden"), i3_charging() ? "ON" : "OFF");
+  pub(tp("soc_geschaetzt"), i3_soc_estimated() ? "ON" : "OFF");
   // CAN-Bus aktiv = Auto antwortet auf Abfragen (letzte Antwort < 2 min)
   pub(tp("can_aktiv"), i3_responding() ? "ON" : "OFF");
   static const char *const BUS[] = { "off", "ok", "error", "bus_off" };

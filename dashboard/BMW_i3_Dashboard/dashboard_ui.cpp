@@ -49,7 +49,7 @@ static lv_obj_t *status_label;
 static lv_obj_t *can_icon, *mqtt_icon, *home_icon, *wifi_icon;
 static lv_obj_t *power_val, *power_bar;
 static battery_widget_t batt;
-static lv_obj_t *soc_int, *soc_frac;
+static lv_obj_t *soc_int, *soc_frac, *soc_pct, *soc_dot;
 static lv_obj_t *volt_val, *amp_val, *sub_label, *cell_val, *diff_val;
 static lv_obj_t *range_val;
 static lv_obj_t *temp_val, *temp_bar, *temp_hi;   // temp_hi: max und min, zweizeilig
@@ -239,10 +239,12 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_set_style_bg_color(dot, lv_color_hex(COL_TEXT), 0);
   lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
   lv_obj_set_style_pad_bottom(dot, 10, 0);
+  soc_dot = dot;
   soc_frac = label(sn, "-", &font_hero_64, COL_TEXT);
   lv_obj_t *pct = label(sn, "%", &font_ui_20, COL_VALUE);
   lv_obj_set_style_pad_bottom(pct, 10, 0);
   lv_obj_set_style_pad_left(pct, 2, 0);
+  soc_pct = pct;
 
   lv_obj_t *va = row(bc, LV_FLEX_ALIGN_SPACE_BETWEEN);
   volt_val = add_value(value_row(va), NULL, &font_val_40, "V", &font_ui_24);
@@ -339,6 +341,12 @@ void dashboard_set_data(const i3_data_t *d) {
     if (fp >= 10) { fp = 0; ip++; }
     lv_label_set_text_fmt(soc_int, "%d", ip);
     lv_label_set_text_fmt(soc_frac, "%d", fp);
+    // Hochgerechnet (Auto schlaeft beim Laden): "~" vor dem Prozentzeichen, Zahl etwas gedaempft
+    uint32_t sc = d->soc_est ? 0xBDBBB3 : COL_TEXT;
+    lv_obj_set_style_text_color(soc_int, lv_color_hex(sc), 0);
+    lv_obj_set_style_text_color(soc_frac, lv_color_hex(sc), 0);
+    lv_obj_set_style_bg_color(soc_dot, lv_color_hex(sc), 0);
+    set_txt(soc_pct, d->soc_est ? "~%" : "%");
     battery_widget_set(&batt, p, battery_widget_color_for_percent(p));
     battery_widget_set_charging(&batt, d->charging, 0xB6F05A);   // Ladeanimation: naechster Balken pulsiert
   } else {
