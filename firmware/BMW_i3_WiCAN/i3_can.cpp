@@ -18,7 +18,7 @@
 #define DISPLAY_SLOW_MS      60000  // Reichweite usw. bei verbundenem Display
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
-#define PROBE_CHARGE_MS      15000  // ... waehrend eines Ladevorgangs alle 15 s (Auto wacht nur kurz auf)
+#define PROBE_CHARGE_MS      60000  // auch beim Laden nur jede Minute: alle 15 s hielt den Diagnosezugang wach
 #define PROBE_ON_TRAFFIC_MS  5000   // CAN-Verkehr erkannt: sofort nachsehen, hoechstens alle 5 s
 #define CHARGE_SESSION_MS    (12UL * 3600UL * 1000UL)   // so lange gilt ein Ladevorgang ohne Antwort hoechstens als laufend
 #define CHARGE_END_MAX_AGE   (45UL * 60UL * 1000UL)     // Restladezeit so lange als Grundlage fuer das Ladeende nutzen
