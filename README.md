@@ -159,6 +159,10 @@ setzen. Wer das Display nutzt, trägt das neue Hotspot-Passwort auch in `dashboa
 | Topic-Präfix | `bmw_i3` | |
 | Sprache / Language | Deutsch | Weboberfläche, Ereignisse, Namen in Home Assistant und Display |
 
+**Beim Laden** antwortet der i3 nur etwa alle 30 Minuten für 2–3 Minuten, dazwischen schläft der Diagnosezugang.
+Der Adapter erkennt das Aufwachen sofort am CAN-Verkehr und liest dann alles neu. Dazwischen bleiben die letzten
+Werte stehen, „Lädt“ bleibt an (solange das Bordnetz hoch ist), und das Ladeende wird weiter korrekt angezeigt.
+
 ## Home Assistant & ioBroker
 
 - **Home Assistant:** MQTT-Integration einrichten, Discovery ist an. Das Gerät **BMW i3** erscheint mit allen

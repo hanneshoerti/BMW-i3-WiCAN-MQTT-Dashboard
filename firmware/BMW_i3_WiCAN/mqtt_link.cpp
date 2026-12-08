@@ -175,10 +175,9 @@ static void publish_status() {
   if (age != UINT32_MAX && net_time_valid()) pub(tp("zuletzt"), iso(time(nullptr) - age / 1000));
 
   // Ladeende = jetzt + Restladezeit ("None" = unbekannt fuer Home Assistant)
-  float rest;
-  uint32_t rest_age;
-  if (i3_charging() && i3_get(V_CHG_REMAIN, rest, &rest_age) && rest > 0 && rest_age < 300000 && net_time_valid()) {
-    pub(tp("ladeende"), iso(time(nullptr) - rest_age / 1000 + (time_t)(rest * 60)));
+  long end_s = i3_charge_end_s();
+  if (end_s >= 0 && net_time_valid()) {
+    pub(tp("ladeende"), iso(time(nullptr) + end_s));
   } else {
     pub(tp("ladeende"), "None");
   }

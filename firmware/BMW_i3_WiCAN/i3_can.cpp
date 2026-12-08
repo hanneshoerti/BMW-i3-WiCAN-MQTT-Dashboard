@@ -5,6 +5,7 @@
 #include "hw_wican.h"
 #include "config.h"
 #include "i18n.h"
+#include "power.h"
 #include "driver/twai.h"
 #include <Preferences.h>
 #include <stdarg.h>
@@ -17,6 +18,10 @@
 #define DISPLAY_SLOW_MS      60000  // Reichweite usw. bei verbundenem Display
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
+#define PROBE_CHARGE_MS      15000  // ... waehrend eines Ladevorgangs alle 15 s (Auto wacht nur kurz auf)
+#define PROBE_ON_TRAFFIC_MS  5000   // CAN-Verkehr erkannt: sofort nachsehen, hoechstens alle 5 s
+#define CHARGE_SESSION_MS    (12UL * 3600UL * 1000UL)   // so lange gilt ein Ladevorgang ohne Antwort hoechstens als laufend
+#define CHARGE_END_MAX_AGE   (45UL * 60UL * 1000UL)     // Restladezeit so lange als Grundlage fuer das Ladeende nutzen
 #define MAX_PRIMARY_FAILS    3
 #define RETRY_FAILED_MS      60000  // fehlgeschlagene Anfrage frueher wiederholen
 #define STORE_INTERVAL_MS    900000 // letzte Werte alle 15 min im Flash sichern (nur bei Aenderung)
@@ -58,6 +63,10 @@ static volatile bool s_allowed = false;
 static volatile bool s_display = false;
 static volatile bool s_driver_on = false;
 static volatile bool s_charging = false;
+// Laufender Ladevorgang: das Auto antwortet beim Laden nur alle ~30 min fuer 2-3 min.
+// Dazwischen bleibt "laedt" gesetzt, solange das Bordnetz hoch ist (DC/DC-Wandler laeuft).
+static volatile bool s_chg_session = false;
+static uint32_t s_chg_session_ms = 0;
 static volatile uint32_t s_last_resp = 0;
 static volatile uint8_t s_bus = 0;   // 0 aus, 1 ok, 2 Fehler, 3 Bus-Off
 static int s_primary_fails = 0;
@@ -127,11 +136,9 @@ static bool driver_start() {
   g.rx_queue_len = 32;
   g.tx_queue_len = 4;
   twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
-  // Nur Antworten der Steuergeraete (0x600..0x6FF) durchlassen
-  twai_filter_config_t f;
-  f.acceptance_code = (uint32_t)0x600 << 21;
-  f.acceptance_mask = ((uint32_t)0x0FF << 21) | 0x1FFFFF;
-  f.single_filter = true;
+  // Alles empfangen: Antworten (0x6xx) werden in run_request herausgesucht, alle anderen
+  // Botschaften (z. B. 0x130) zeigen nur, dass das Auto gerade aufgewacht ist.
+  twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
   if (twai_driver_install(&g, &t, &f) != ESP_OK) {
     log_event(TXT("CAN: Treiber-Installation fehlgeschlagen", "CAN: driver install failed"));
     return false;
@@ -347,8 +354,20 @@ static void derived_values(uint32_t now) {
   // "Laedt": bevorzugt der Ladestatus der Ladeelektronik (DF25)
   if (st_fresh) {
     s_charging = st >= 0.5f;
+    s_chg_session = s_charging;
+    if (s_charging) s_chg_session_ms = now;
     s_charge_since = 0;
     return;
+  }
+
+  // Auto antwortet gerade nicht, hat aber zuletzt geladen: weiter "laedt", solange das
+  // Bordnetz hoch ist (beim Laden laeuft der DC/DC-Wandler, ~14 V)
+  if (s_chg_session && s_primary_fails >= MAX_PRIMARY_FAILS) {
+    if (now - s_chg_session_ms < CHARGE_SESSION_MS && power_vbat() >= cfg.awake_v - 0.3f) {
+      s_charging = true;
+      return;
+    }
+    s_chg_session = false;
   }
 
   // Sonst: Strom fliesst laenger als CHARGE_HOLD_MS am Stueck in den Akku.
@@ -388,9 +407,18 @@ static void can_task(void *arg) {
     uint32_t now = millis();
     bool asleep = s_primary_fails >= MAX_PRIMARY_FAILS;
 
-    if (asleep && now - last_probe < PROBE_INTERVAL_MS) {
-      vTaskDelay(pdMS_TO_TICKS(200));
-      continue;
+    if (asleep) {
+      // Wacht das Auto auf (z. B. beim Laden alle ~30 min), ist sofort Verkehr auf dem Bus
+      uint32_t iv = s_chg_session ? PROBE_CHARGE_MS : PROBE_INTERVAL_MS;
+      twai_message_t m;
+      bool traffic = twai_receive(&m, pdMS_TO_TICKS(200)) == ESP_OK;
+      now = millis();
+      if (traffic && now - last_probe >= PROBE_ON_TRAFFIC_MS) {
+        twai_clear_receive_queue();
+      } else if (now - last_probe < iv) {
+        derived_values(now);
+        continue;
+      }
     }
 
     for (int i = 0; i < I3_REQ_COUNT && s_allowed; i++) {
@@ -485,6 +513,15 @@ void i3_set_display_active(bool active) { s_display = active; }
 // Kapazitaet des Akkus im Neuzustand (Bezug fuer den Kapazitaetsbalken):
 // 60 Ah (2013-2016, 22 kWh), 94 Ah (2016-2018, 33 kWh), 120 Ah (ab 2018, 42 kWh).
 // Automatisch: gemessene Kapazitaet / SOH ergibt den Neuwert, davon das naechstliegende Modell.
+// Sekunden bis zum Ladeende (aus der Restladezeit, um deren Alter korrigiert), -1 = unbekannt
+long i3_charge_end_s() {
+  float rest;
+  uint32_t age;
+  if (!s_charging || !i3_get(V_CHG_REMAIN, rest, &age) || rest <= 0 || age > CHARGE_END_MAX_AGE) return -1;
+  long s = (long)(rest * 60.0f) - (long)(age / 1000);
+  return s > 0 ? s : 0;
+}
+
 int i3_nominal_ah() {
   if (cfg.batt_ah) return cfg.batt_ah;
   float cap, soh;

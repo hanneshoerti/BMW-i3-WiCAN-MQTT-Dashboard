@@ -263,7 +263,7 @@ function upd(d){last=Date.now();const v=d.v;
   const cls=s<15?'cr':s<30?'lo':'f';if(i+1<=n)b.className=cls;else if(i<n){b.className='edge';b.style.setProperty('--p',((n-i)*100)+'%')}
   if(i==Math.floor(n))b.classList.add('next')});
  const ch=d.chg||(v.ac_spannung>0&&v.ac_strom>0);$('hero').classList.toggle('chg',!!ch);
- const r=v.restladezeit;let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
+ const r=d.chgend==null?v.restladezeit:(d.chgend>=0?Math.round(d.chgend/60):0);   // Restzeit, um das Alter der letzten Antwort korrigiertlet end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
  $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
  // Reichweite
  // Gross: die hoechste Reichweite (ECO PRO+), nicht der gerade im Tacho angezeigte Wert

@@ -410,6 +410,7 @@ static void h_api() {
   j += ",\"lastresp\":" + (age == UINT32_MAX ? String("null") : String(age));
   j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
   j += ",\"nom\":" + String(i3_nominal_ah());
+  j += ",\"chgend\":" + String(i3_charge_end_s());
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"setup\":" + String(net_setup_mode() ? 1 : 0);
   j += ",\"ssid\":\"" + jesc(net_sta_ssid()) + "\"";
@@ -468,6 +469,7 @@ static void h_api_data() {
   j += ",\"mqtt\":" + String(mqtt_connected() ? 1 : 0);
   j += ",\"lang\":" + String(cfg.lang);
   j += ",\"nom\":" + String(i3_nominal_ah());
+  j += ",\"chgend\":" + String(i3_charge_end_s());
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);
