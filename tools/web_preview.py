@@ -25,6 +25,7 @@ def block(name):
 
 
 HEAD, FOOT = block("PAGE_HEAD"), block("PAGE_FOOT")
+FWVER = re.search(r'FW_VERSION "([^"]+)"', (ROOT / "firmware/BMW_i3_WiCAN/version.h").read_text()).group(1)
 LANG = 1 if "--en" in sys.argv else 0
 CHARGING = "--charging" in sys.argv
 
@@ -48,7 +49,8 @@ def page(title, active, body):
     nav = "".join(f"<a href='{u}'{' class=\"act\"' if u == active else ''}>{t if isinstance(t, str) else t[LANG]}</a>"
                   for u, t in NAV)
     t = title if isinstance(title, str) else title[LANG]
-    return tr(HEAD + f"<nav><span class='brand'>BMW i3 WiCAN</span>{nav}</nav><div class='w'><h1>{t}</h1>" + body + FOOT)
+    page = HEAD + f"<nav><span class='brand'>BMW i3 WiCAN<small class='ver'>{FWVER}</small></span>{nav}</nav><div class='w'><h1>{t}</h1>" + body + FOOT
+    return tr(page.replace("{{fwver}}", FWVER))
 
 
 API = {

@@ -30,6 +30,8 @@ nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;flex
  background:color-mix(in srgb,var(--base) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 nav .brand{font:600 18px var(--disp);letter-spacing:.02em;margin-right:16px;display:flex;align-items:center;gap:9px;color:var(--text)}
 nav .brand:before{content:'';width:14px;height:14px;border-radius:50%;border:3px solid var(--blue)}
+nav .brand .ver{font:500 12px var(--body);color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:1px 7px;letter-spacing:0}
+.vers{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;margin:4px 0 14px}.vers b{font:600 26px var(--disp)}.vers span{color:var(--mute);font-size:13px;margin-right:8px}
 nav a{color:var(--mute);text-decoration:none;padding:6px 12px;border-radius:8px;font-weight:500}
 nav a:hover{color:var(--text);background:var(--panel)}nav a.act{color:var(--text);background:var(--panel2)}
 .w{max-width:1040px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 28px}
@@ -59,7 +61,7 @@ footer{color:var(--faint);font-size:12.5px;text-align:center;padding:24px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>)HTML";
 
-static const char PAGE_FOOT[] PROGMEM = R"HTML(</div><footer>BMW i3 WiCAN. {{foot}}</footer></body></html>)HTML";
+static const char PAGE_FOOT[] PROGMEM = R"HTML(</div><footer>BMW i3 WiCAN {{fwver}}. {{foot}}</footer></body></html>)HTML";
 
 // ---------------------------------------------------------------------
 // Status / Dashboard
@@ -348,6 +350,8 @@ load();
 static const char PAGE_UPDATE[] PROGMEM = R"HTML(
 <div class='warn'>{{upd_warn}}</div>
 <div class='card'><h2>{{upd_title}}</h2>
+<div class='vers'><div><span>{{installed}}</span><b>{{fwver}}</b></div>
+<a href='https://github.com/hanneshoerti/BMW-i3-WiCAN-MQTT-Dashboard/releases/latest' target='_blank' rel='noopener'>{{newest_on_gh}}</a></div>
 <p>{{upd_text}}</p>
 <input type='file' id='fw' accept='.bin'><div class='btns'><button onclick='up()'>{{upload}}</button></div>
 <progress id='pr' value='0' max='100' style='display:none'></progress><div id='msg' class='sub'></div></div>
@@ -357,7 +361,7 @@ function up(){const f=document.getElementById('fw').files[0],m=document.getEleme
  if(!confirm('{{upd_confirm}}'.replace('%s',f.name)))return;
  const x=new XMLHttpRequest(),fd=new FormData();fd.append('update',f,f.name);p.style.display='block';
  x.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total*100;m.textContent=Math.round(p.value)+' %'}};
- x.onload=()=>{m.textContent=x.status==200?'{{upd_done}}':'{{error}}: '+x.responseText;if(x.status==200)setTimeout(()=>location.href='/',15000)};
+ x.onload=()=>{m.textContent=x.status==200?'{{upd_done}}':'{{error}}: '+x.responseText;if(x.status==200)setTimeout(()=>location.href='/update',15000)};
  x.onerror=()=>{m.textContent='{{upd_abort}}'};x.open('POST','/update');x.send(fd)}
 </script>)HTML";
 

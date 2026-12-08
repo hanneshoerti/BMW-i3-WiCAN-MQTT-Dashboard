@@ -59,7 +59,7 @@ static bool auth() {
 
 static String head(const char *title, const char *active) {
   String h = FPSTR(PAGE_HEAD);
-  h += "<nav><span class='brand'>BMW i3 WiCAN</span>";
+  h += "<nav><span class='brand'>BMW i3 WiCAN<small class='ver'>" FW_VERSION "</small></span>";
   const char *links[][2] = { { "/", "Status" }, { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
                              { "/dp", TXT("Diagnose", "Diagnostics") } };
   for (auto &l : links) {
@@ -79,6 +79,7 @@ static void send_page(const char *title, const char *active, const String &body)
   String p = head(title, active);
   p += body;
   p += FPSTR(PAGE_FOOT);
+  p.replace("{{fwver}}", FW_VERSION);
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "text/html; charset=utf-8", i18n_apply(p));
 }
