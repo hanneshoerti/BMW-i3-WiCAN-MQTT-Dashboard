@@ -162,6 +162,9 @@ setzen. Wer das Display nutzt, trägt das neue Hotspot-Passwort auch in `dashboa
 **Beim Laden** antwortet der i3 nur etwa alle 30 Minuten für 2–3 Minuten, dazwischen schläft der Diagnosezugang.
 Der Adapter erkennt das Aufwachen sofort am CAN-Verkehr und liest dann alles neu. Dazwischen bleiben die letzten
 Werte stehen, „Lädt“ bleibt an (solange das Bordnetz hoch ist), und das Ladeende wird weiter korrekt angezeigt.
+Dazwischen rechnet der Adapter den SOC aus der Ladeleistung hoch (gekennzeichnet, MQTT `soc_geschaetzt`).
+Wer beim Laden durchgehend echte Werte will, schaltet *Einstellungen → Beim Laden aktuell halten* ein: Dann fragt
+der Adapter alle 15 s nach und hält den Diagnosezugang wach, aber nur solange die Ladeelektronik „lädt“ meldet.
 
 ## Home Assistant & ioBroker
 

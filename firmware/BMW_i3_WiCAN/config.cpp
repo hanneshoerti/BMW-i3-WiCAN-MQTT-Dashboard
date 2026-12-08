@@ -19,6 +19,7 @@ static void set_defaults() {
   cfg.awake_v = 13.2f;
   cfg.sleep_delay_min = 3;
   cfg.batt_ah = 0;
+  cfg.chg_keep = false;
 }
 
 static void get_str(Preferences &p, const char *key, char *dst, size_t len) {
@@ -50,6 +51,7 @@ void config_load() {
   cfg.awake_v = p.getFloat("awakev", cfg.awake_v);
   cfg.sleep_delay_min = p.getUShort("sleepmin", cfg.sleep_delay_min);
   cfg.batt_ah = p.getUChar("battah", cfg.batt_ah);
+  cfg.chg_keep = p.getBool("chgkeep", cfg.chg_keep);
   if (cfg.batt_ah != 60 && cfg.batt_ah != 94 && cfg.batt_ah != 120) cfg.batt_ah = 0;
   get_str(p, "apipin", cfg.api_pin, sizeof(cfg.api_pin));
   get_str(p, "webpass", cfg.web_pass, sizeof(cfg.web_pass));
@@ -90,6 +92,7 @@ void config_save() {
   p.putFloat("awakev", cfg.awake_v);
   p.putUShort("sleepmin", cfg.sleep_delay_min);
   p.putUChar("battah", cfg.batt_ah);
+  p.putBool("chgkeep", cfg.chg_keep);
   p.putString("apipin", cfg.api_pin);
   p.putString("webpass", cfg.web_pass);
   p.end();

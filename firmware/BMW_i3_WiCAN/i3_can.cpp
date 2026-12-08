@@ -18,7 +18,7 @@
 #define DISPLAY_SLOW_MS      60000  // Reichweite usw. bei verbundenem Display
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
-#define PROBE_CHARGE_MS      60000  // auch beim Laden nur jede Minute: alle 15 s hielt den Diagnosezugang wach
+#define PROBE_CHARGE_MS      15000  // Option "beim Laden aktuell halten": alle 15 s nachfragen (haelt den Diagnosezugang wach)
 #define PROBE_ON_TRAFFIC_MS  5000   // CAN-Verkehr erkannt: sofort nachsehen, hoechstens alle 5 s
 #define CHARGE_SESSION_MS    (12UL * 3600UL * 1000UL)   // so lange gilt ein Ladevorgang ohne Antwort hoechstens als laufend
 #define CHARGE_END_MAX_AGE   (45UL * 60UL * 1000UL)     // Restladezeit so lange als Grundlage fuer das Ladeende nutzen
@@ -467,7 +467,11 @@ static void can_task(void *arg) {
 
     if (asleep) {
       // Wacht das Auto auf (z. B. beim Laden alle ~30 min), ist sofort Verkehr auf dem Bus
-      uint32_t iv = s_chg_session ? PROBE_CHARGE_MS : PROBE_INTERVAL_MS;
+      // Nur mit der Option und nur solange wirklich geladen wird (Ladestatus der Ladeelektronik,
+      // Bordnetz hoch, Ladeende nicht erreicht) oefter nachfragen; sonst jede Minute
+      long end_s = i3_charge_end_s();
+      bool keep = cfg.chg_keep && s_chg_session && s_charging && end_s != 0;
+      uint32_t iv = keep ? PROBE_CHARGE_MS : PROBE_INTERVAL_MS;
       twai_message_t m;
       bool traffic = twai_receive(&m, pdMS_TO_TICKS(200)) == ESP_OK;
       now = millis();
