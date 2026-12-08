@@ -60,6 +60,11 @@ struct ReqState {
 static ReqState s_req[32];
 
 static volatile bool s_allowed = false;
+// "Jetzt abfragen" aus der Weboberflaeche: einmal alles lesen, auch wenn das Auto schlaeft
+static volatile bool s_refresh_req = false;
+static volatile uint32_t s_force_until = 0;
+#define FORCE_WINDOW_MS 45000
+static bool can_go() { return s_allowed || (s_force_until && (int32_t)(s_force_until - millis()) > 0); }
 static volatile bool s_display = false;
 static volatile bool s_driver_on = false;
 static volatile bool s_charging = false;
@@ -450,7 +455,17 @@ static void can_task(void *arg) {
   for (;;) {
     led_service();
 
-    if (!s_allowed) {
+    if (s_refresh_req) {
+      s_refresh_req = false;
+      s_force_until = millis() + FORCE_WINDOW_MS;
+      s_primary_fails = 0;                      // nicht "schlafend": gleich alle Anfragen
+      last_probe = 0;
+      for (int i = 0; i < I3_REQ_COUNT; i++) s_req[i].last_try = 0;
+      log_event(TXT("Abfrage von Hand angestoßen", "Manual refresh requested"));
+    }
+    if (s_force_until && (int32_t)(s_force_until - millis()) <= 0) s_force_until = 0;
+
+    if (!can_go()) {
       if (s_driver_on) driver_stop();
       s_charging = false;
       vTaskDelay(pdMS_TO_TICKS(200));
@@ -484,7 +499,7 @@ static void can_task(void *arg) {
       }
     }
 
-    for (int i = 0; i < I3_REQ_COUNT && s_allowed; i++) {
+    for (int i = 0; i < I3_REQ_COUNT && can_go(); i++) {
       const ReqDef &r = I3_REQS[i];
       if (asleep && !r.primary) continue;
       ReqState &st = s_req[i];
@@ -571,6 +586,8 @@ void i3_set_allowed(bool allowed) {
 }
 
 bool i3_is_allowed() { return s_allowed; }
+void i3_refresh_now() { s_refresh_req = true; }
+bool i3_refreshing() { return s_refresh_req || s_force_until != 0; }
 
 void i3_set_display_active(bool active) { s_display = active; }
 

@@ -505,6 +505,12 @@ static void h_api_home() {
   server.send(200, "application/json", j);
 }
 
+static void h_refresh() {
+  if (!auth()) return;
+  i3_refresh_now();
+  server.send(200, "application/json", "{\"ok\":1}");
+}
+
 static void h_hist() {
   if (!auth()) return;
   server.sendHeader("Cache-Control", "no-store");
@@ -549,6 +555,7 @@ void web_begin() {
   server.on("/scan", HTTP_GET, h_scan);
   server.on("/api/hist", HTTP_GET, h_hist);
   server.on("/reboot", HTTP_POST, h_reboot);
+  server.on("/api/refresh", HTTP_POST, h_refresh);
   server.onNotFound(h_not_found);
   server.begin();
 }

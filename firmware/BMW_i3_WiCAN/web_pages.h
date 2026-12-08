@@ -75,6 +75,10 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .chip.ok{color:var(--text)}.chip.ok i{background:var(--blue-hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 30%,transparent)}
 .chip.bad i{background:var(--crit)}.chip.mid i{background:var(--warn)}
 .live{margin-left:auto;font-size:13px;color:var(--faint)}
+.rbtn{font:500 13px var(--body);color:var(--text);background:#1c2430;border:1px solid var(--line);border-radius:16px;padding:5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.rbtn:hover{border-color:var(--blue)}.rbtn:disabled{background:#1c2430;color:var(--mute);border-color:var(--line);cursor:default}
+.rbtn i{width:12px;height:12px;border-radius:50%;border:2px solid var(--blue-hi);border-right-color:transparent}.rbtn.go i{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 /* Hero: Carbon */
 .hero{position:relative;border-radius:22px;padding:26px 28px;overflow:hidden;border:1px solid var(--line);
  background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(0,0,0,.25)),
@@ -153,7 +157,7 @@ details table{margin-top:10px}
 <div class='chips'>
  <span class='chip' id='pa'><i></i><span>--</span></span><span class='chip' id='pc'><i></i><span>CAN</span></span>
  <span class='chip' id='pw'><i></i><span>{{wifi}}</span></span><span class='chip' id='pm'><i></i><span>MQTT</span></span>
- <span class='chip' id='pd'><i></i><span>Display</span></span><span class='live' id='age'>{{connecting}}</span>
+ <span class='chip' id='pd'><i></i><span>Display</span></span><span class='live' id='age'>{{connecting}}</span><button class='rbtn' id='rb' onclick='refr()'><i></i><span>{{refresh}}</span></button>
 </div>
 <section class='hero' id='hero'>
  <div>
@@ -323,6 +327,13 @@ function chart(h){const svg=$('chart'),W=1000,H=190,T=7200,P=h.p||[];
   `<path d='${seg(Ys,1)}' fill='none' stroke='var(--blue-hi)' stroke-width='2.5' vector-effect='non-scaling-stroke' stroke-linejoin='round'/>`}
 async function hist(){try{const r=await fetch('/api/hist',{cache:'no-store'});if(r.ok)chart(await r.json())}catch(e){}setTimeout(hist,30000)}
 async function poll(){try{const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,2000)}
+// Knopf "Jetzt abfragen": weckt den Diagnosezugang, liest alles neu, MQTT sendet die Werte mit
+async function refr(){const b=$('rb'),t=b.lastElementChild,t0=Date.now();b.disabled=true;b.classList.add('go');t.textContent='{{refreshing}}';
+ try{await fetch('/api/refresh',{method:'POST'})}catch(e){}
+ const chk=async()=>{try{const d=await(await fetch('/api',{cache:'no-store'})).json();upd(d);
+  if(d.lastresp!=null&&d.lastresp<Date.now()-t0+500&&d.lastresp<15000){b.classList.remove('go');t.textContent='{{refresh}}';b.disabled=false;return}}catch(e){}
+  if(Date.now()-t0>40000){b.classList.remove('go');t.textContent='{{no_answer}}';setTimeout(()=>{t.textContent='{{refresh}}';b.disabled=false},6000);return}
+  setTimeout(chk,1500)};setTimeout(chk,1500)}
 setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s')},1000);
 poll();hist();
 </script>)HTML";

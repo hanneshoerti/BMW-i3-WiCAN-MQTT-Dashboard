@@ -121,6 +121,9 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def do_POST(self):   # /api/refresh, /reboot usw.: nur bestaetigen
+        self.send('{"ok":1}', "application/json")
+
     def do_GET(self):
         p = self.path.split("?")[0]
         if p == "/":

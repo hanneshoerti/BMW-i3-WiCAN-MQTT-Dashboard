@@ -28,7 +28,9 @@ bool i3_get(int id, float &value, uint32_t *age_ms = nullptr);
 uint32_t i3_take_dirty();            // Bitmaske geaenderter Werte seit dem letzten Aufruf
 bool i3_charging();                  // aus dem Strom abgeleitet (siehe i3_can.cpp)
 bool i3_soc_estimated();              // SOC ist gerade hochgerechnet (Auto schlaeft beim Laden)
-long i3_charge_end_s();               // Sekunden bis Ladeende (-1 = unbekannt), auch zwischen den Antworten
+long i3_charge_end_s();
+void i3_refresh_now();                // einmal alles abfragen (Knopf in der Weboberflaeche), auch bei schlafendem Auto
+bool i3_refreshing();               // Sekunden bis Ladeende (-1 = unbekannt), auch zwischen den Antworten
 int i3_nominal_ah();                  // Akku neu in Ah (60/94/120), 0 = noch unbekannt
 bool i3_responding();                // Batteriesteuergeraet hat in den letzten 2 min geantwortet
 uint32_t i3_last_response_age_ms();  // UINT32_MAX = noch nie
