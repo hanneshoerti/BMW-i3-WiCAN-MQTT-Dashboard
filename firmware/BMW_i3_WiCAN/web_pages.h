@@ -104,6 +104,9 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .mbar{height:5px;border-radius:3px;background:#2a3038;overflow:hidden}.mbar i{display:block;height:100%;width:0;background:var(--mute);transition:width .8s}
 .mode.cur{color:var(--text)}.mode.cur .mbar i{background:var(--blue-hi)}
 .out{margin-top:16px;font-size:14px;color:var(--mute)}
+.temps{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 22px;align-items:baseline}.temps em{font-style:normal}.temps span{font-size:12.5px;color:var(--mute);margin-right:6px}
+.hbar .omark{position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;border-radius:5px;border:2px solid var(--text);background:transparent;transition:left .8s}
+.sub .ok{display:inline-block;width:9px;height:9px;border:2px solid var(--text);border-radius:5px;vertical-align:-1px;margin:0 4px 0 2px}
 /* Leistungsbalken wie im Kombi */
 .power{display:grid;grid-template-columns:auto 1fr;gap:6px 26px;align-items:end}
 .pval{font:600 44px/1 var(--disp)}.pval small{font-size:.4em;color:var(--mute);margin-left:4px;font-weight:500}
@@ -158,7 +161,7 @@ details table{margin-top:10px}
   <div class='state' id='state'>&nbsp;</div>
  </div>
  <div class='range'>
-  <div class='lbl'>{{range}}</div>
+  <div class='lbl'>{{range_max}}</div>
   <div class='big'><span id='rw'>--</span><small>km</small></div>
   <div class='modes'>
    <div class='mode' id='m0'><span>Comfort</span><div class='mbar'><i></i></div><span>--</span></div>
@@ -198,8 +201,9 @@ details table{margin-top:10px}
   <div class='sub' id='s_cap'>&nbsp;</div>
  </section>
  <section class='card'>
-  <div class='metric'><span class='lbl'>{{batt_temp}}</span><b id='tmp'>--<small>°C</small></b></div>
-  <div class='hbar'><span class='zone' style='left:41.7%;width:33.3%'></span><i id='b_tmp'></i></div>
+  <div class='metric'><span class='lbl'>{{temps}}</span>
+   <div class='temps'><b><span>{{battery_s}}</span><em id='tmp'>--</em><small>°C</small></b><b><span>{{outside}}</span><em id='otmp'>--</em><small>°C</small></b></div></div>
+  <div class='hbar'><span class='zone' style='left:41.7%;width:33.3%'></span><i id='b_tmp'></i><span class='omark' id='m_out' style='display:none'></span></div>
   <div class='scale'><span>-10</span><span>15</span><span>35</span><span>50 °C</span></div>
   <div class='sub' id='s_tmp'>&nbsp;</div>
  </section>
@@ -262,11 +266,13 @@ function upd(d){last=Date.now();const v=d.v;
  const r=v.restladezeit;let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
  $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
  // Reichweite
- $('rw').textContent=v.reichweite==null?'--':Math.round(v.reichweite);
- const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],mx=Math.max(1,...md.filter(x=>x!=null));
+ // Gross: die hoechste Reichweite (ECO PRO+), nicht der gerade im Tacho angezeigte Wert
+ const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);
+ const best=ok.length?Math.max(...ok,v.reichweite??0):v.reichweite;
+ $('rw').textContent=best==null?'--':Math.round(best);
  md.forEach((x,i)=>{const e=$('m'+i);e.lastElementChild.textContent=x==null?'--':Math.round(x);e.querySelector('i').style.width=(x==null?0:x/mx*100)+'%';
-  e.classList.toggle('cur',x!=null&&v.reichweite!=null&&Math.round(x)==Math.round(v.reichweite))});
- $('out').textContent=v.aussentemp==null?'':'{{outside}} '+f(v.aussentemp,1)+' °C';
+  e.classList.toggle('cur',x!=null&&best!=null&&Math.round(x)==Math.round(best))});
+ $('out').textContent=v.reichweite==null||best==null||Math.round(best)==Math.round(v.reichweite)?'':'{{in_cluster}}'.replace('%s',Math.round(v.reichweite));
  // Leistung: positiv = in den Akku
  const p=v.leistung,pf=$('pfill');
  if(p!=null){num('pv',Math.abs(p),Math.abs(p)<10?2:1);const x=Math.max(PMIN,Math.min(PMAX,-p));
@@ -284,10 +290,11 @@ function upd(d){last=Date.now();const v=d.v;
  const nom=d.nom||(v.kapazitaet>100?120:v.kapazitaet>65?94:60);num('cap',v.kapazitaet,1);
  if(v.kapazitaet!=null){const q=v.kapazitaet/nom;bar('b_cap',q,hc(q*100));
   $('s_cap').textContent='{{cap_of}}'.replace('%p',Math.round(q*100)).replace('%n',nom)+(v.kapazitaet_min!=null?' – {{cells}} '+f(v.kapazitaet_min,1)+'–'+f(v.kapazitaet_max,1)+' Ah':'')}
- num('tmp',v.temp_avg,1);
+ $('tmp').textContent=v.temp_avg==null?'--':f(v.temp_avg,1);$('otmp').textContent=v.aussentemp==null?'--':f(v.aussentemp,1);
+ {const L=t=>(Math.max(-10,Math.min(50,t))+10)/60*100,m=$('m_out');m.style.display=v.aussentemp==null?'none':'';if(v.aussentemp!=null)m.style.left=L(v.aussentemp)+'%'}
  if(v.temp_min!=null){const L=t=>(Math.max(-10,Math.min(50,t))+10)/60*100,e=$('b_tmp');e.style.left=L(v.temp_min)+'%';e.style.width=Math.max(1.2,L(v.temp_max)-L(v.temp_min))+'%';
   e.style.background=v.temp_max>45?'var(--crit)':(v.temp_max>35||v.temp_min<0)?'var(--warn)':'var(--blue)';
-  $('s_tmp').textContent='min '+f(v.temp_min,1)+' / max '+f(v.temp_max,1)+' °C'+(v.temp_min<0?' – {{cold}}':'')}
+  $('s_tmp').innerHTML='{{battery_s}} min '+f(v.temp_min,1)+' / max '+f(v.temp_max,1)+' °C'+(v.temp_min<0?' – {{cold}}':'')+(v.aussentemp!=null?' &nbsp;<i class=ok></i>{{outside}}':'')}
  num('cel',v.zelle_avg!=null?v.zelle_avg:v.zelle_min,3);
  if(v.zelle_min!=null){const mv=Math.round((v.zelle_max-v.zelle_min)*1000);bar('b_cel',mv/50,mv>30?'var(--crit)':mv>15?'var(--warn)':'var(--blue)');
   $('s_cel').textContent=f(v.zelle_min,3)+' – '+f(v.zelle_max,3)+' V, {{spread}} '+mv+' mV'}
