@@ -81,12 +81,6 @@ static const ExtraDef EXTRAS[] = {
 };
 static const int EXTRA_COUNT = sizeof(EXTRAS) / sizeof(EXTRAS[0]);
 
-// Entitaeten aelterer Firmware-Versionen, die es nicht mehr gibt: Discovery und Wert loeschen,
-// damit in Home Assistant keine verwaisten Sensoren stehen bleiben
-static const char *const OBSOLETE[] = {
-  "reichweite_comfort",   // bis 1.5.x; Comfort ist seit 1.6.0 die Hauptreichweite "reichweite"
-};
-
 static String disc_topic(const char *comp, const char *key) {
   return String("homeassistant/") + comp + "/" + mqtt_device_id() + "/" + key + "/config";
 }
@@ -117,8 +111,6 @@ static void publish_entity(const char *comp, const char *key, const char *name, 
   s_mqtt.loop();
 }
 
-static void clear_obsolete();
-
 static void publish_discovery() {
   bool en = cfg.lang == 1;
   for (int i = 0; i < V_COUNT; i++) {
@@ -137,7 +129,6 @@ static void publish_discovery() {
     bool meas = !strcmp(e.comp, "sensor") && e.unit && strcmp(e.key, "uptime");
     publish_entity(e.comp, e.key, en ? e.en : e.de, e.unit, e.dev_class, e.icon, e.diag, meas ? "measurement" : nullptr);
   }
-  clear_obsolete();
   // Verbindungsstatus des Adapters selbst
   String id = mqtt_device_id();
   // Status kann online / sleep / offline sein -> per Template auf ON/OFF abbilden
@@ -148,18 +139,9 @@ static void publish_discovery() {
   log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
-static void clear_obsolete() {
-  for (const char *k : OBSOLETE) {
-    s_mqtt.publish(disc_topic("sensor", k).c_str(), "", true);
-    s_mqtt.publish(tp(k).c_str(), "", true);   // gespeicherten (retained) Wert loeschen
-    s_mqtt.loop();
-  }
-}
-
 static void clear_discovery() {
   for (int i = 0; i < V_COUNT; i++)
     s_mqtt.publish(disc_topic(I3_VALS[i].binary ? "binary_sensor" : "sensor", I3_VALS[i].key).c_str(), "", true);
-  clear_obsolete();
   for (int i = 0; i < EXTRA_COUNT; i++) s_mqtt.publish(disc_topic(EXTRAS[i].comp, EXTRAS[i].key).c_str(), "", true);
   s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), "", true);
 }

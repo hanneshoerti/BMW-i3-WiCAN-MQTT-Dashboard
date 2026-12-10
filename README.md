@@ -80,9 +80,9 @@ bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 | Zellspannung min / max / Mittel | `zelle_min`, `zelle_max`, `zelle_avg` | V | Batteriesteuergerät |
 | Kapazität (Mittel, min/max der Zellen) | `kapazitaet`, `kapazitaet_min`, `kapazitaet_max` | Ah | Batteriesteuergerät |
 | Batteriegesundheit | `soh` | % | Batteriesteuergerät |
-| Reichweite im Fahrmodus Comfort (Hauptreichweite) | `reichweite` | km | Kombiinstrument |
+| Reichweite maximal (ECO PRO+, Hauptreichweite) | `reichweite` | km | Kombiinstrument, höchster Wert der Fahrmodi |
 | Reichweite wie im Tacho (aktueller Fahrmodus) | `reichweite_kombi` | km | Kombiinstrument |
-| Reichweite ECO PRO / ECO PRO+ | `reichweite_ecopro`, `reichweite_ecoproplus` | km | Kombiinstrument (Zuordnung vermutet) |
+| Reichweite Comfort / ECO PRO / ECO PRO+ | `reichweite_comfort`, `reichweite_ecopro`, `reichweite_ecoproplus` | km | Kombiinstrument (Zuordnung ECO PRO / ECO PRO+ vermutet) |
 | Außentemperatur | `aussentemp` | °C | Kombiinstrument |
 | 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
 | Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |
@@ -107,8 +107,8 @@ Phase 2/3, Pilotsignal, Türen, Verriegelung, Innentemperatur und Kilometerstand
 und Türen/Verriegelung sind am eigenen Auto noch nicht geprüft, siehe [Mitmachen](#mitmachen).
 In Home Assistant erscheinen Türen, Klappen, Verriegelung und Wallbox als `binary_sensor`.
 
-**Seit 1.6.0** ist `reichweite` die Comfort-Reichweite (vorher der Tachowert, der jetzt `reichweite_kombi` heißt).
-`reichweite_comfort` gibt es nicht mehr; die Firmware entfernt die alte Entität in Home Assistant selbst.
+**Seit 1.6.0** ist `reichweite` die maximale Reichweite (ECO PRO+, wie groß in der Weboberfläche und im Display).
+Bis 1.5.1 war es der Tachowert; der heißt jetzt `reichweite_kombi`.
 
 ## Hardware
 
@@ -340,12 +340,12 @@ work as well. The stock C3 firmware emulates an ELM327 and cannot do BMW's exten
 official i3 profile only works on the WiCAN Pro. This firmware drives the CAN controller directly.
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
-cell voltage min/max/avg, capacity (Ah), SOH, range (Comfort mode, plus cluster/ECO PRO/ECO PRO+), outside and
+cell voltage min/max/avg, capacity (Ah), SOH, range (maximum = ECO PRO+, plus cluster/Comfort/ECO PRO), outside and
 cabin temperature, odometer, doors and lids, central locking, 12 V battery, car awake, charging.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
 While AC charging: charging state, AC voltage/current per phase, power, charging station limit, grid frequency,
-remaining time and charging end. Since 1.6.0 `reichweite` is the Comfort range (the cluster value is now
-`reichweite_kombi`).
+remaining time and charging end. Since 1.6.0 `reichweite` is the maximum range (ECO PRO+); the cluster value
+is now `reichweite_kombi`.
 
 **Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
 the stock firmware back if this one fails to start), or flash `bin/bmw_i3_wican_full.bin` at `0x0` via USB.

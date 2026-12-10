@@ -285,12 +285,12 @@ function upd(d){last=Date.now();const v=d.v;
  const r=d.chgend==null?v.restladezeit:(d.chgend>=0?Math.round(d.chgend/60):0);let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
  $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
  if(d.socest)$('state').innerHTML+=" <span style='color:var(--mute)'>· {{soc_est}}</span>";
- // Reichweite: gross die Comfort-Reichweite (Hauptreichweite), darunter alle Fahrmodi
- const md=[v.reichweite,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);
- const rw=v.reichweite,rk=v.reichweite_kombi;
+ // Reichweite: gross die maximale Reichweite (ECO PRO+), darunter alle Fahrmodi
+ const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);
+ const rw=v.reichweite??(ok.length?Math.max(...ok):null),rk=v.reichweite_kombi;
  $('rw').textContent=rw==null?'--':Math.round(rw);
  md.forEach((x,i)=>{const e=$('m'+i);e.lastElementChild.textContent=x==null?'--':Math.round(x);e.querySelector('i').style.width=(x==null?0:x/mx*100)+'%';
-  e.classList.toggle('cur',i==0&&x!=null)});
+  e.classList.toggle('cur',x!=null&&rw!=null&&Math.round(x)==Math.round(rw))});
  $('out').textContent=rk==null||rw==null||Math.round(rk)==Math.round(rw)?'':'{{in_cluster}}'.replace('%s',Math.round(rk));
  // Leistung: positiv = in den Akku
  const p=v.leistung,pf=$('pfill');
