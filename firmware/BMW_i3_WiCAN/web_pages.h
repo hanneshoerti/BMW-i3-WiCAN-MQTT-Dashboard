@@ -358,7 +358,8 @@ function upd(d){last=Date.now();const v=d.v;if(d.nom&&d.nom!=NOM){NOM=d.nom;if(S
    const d=p!=null&&s!=null?p-s:0;e.className='tire'+(d<=-0.4?' cr':d<=-0.2?' lo':'');
    e.querySelector('em').textContent=(s!=null?'{{t_set}} '+f(s,2):'')+(t!=null?(s!=null?' · ':'')+f(t,0)+' °C':'')||'\u00a0';
    if(b!=null)bat=bat==null?b:Math.min(bat,b)});
-  $('s_ty').textContent=bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat))}
+  const anyp=W.some(w=>v['reifen_'+w]!=null);
+  $('s_ty').textContent=!anyp?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat))}
  // Akku-Alterung (aus DFA0)
  {const a=v.alterungsfaktor;$('agf').textContent=a==null?'--':f(a,3);if(a!=null)bar('b_agf',Math.min(1,a),'var(--blue)');
   const r=v.widerstand,lo=v.zell_soc_min,hi=v.zell_soc_max;let t=[];

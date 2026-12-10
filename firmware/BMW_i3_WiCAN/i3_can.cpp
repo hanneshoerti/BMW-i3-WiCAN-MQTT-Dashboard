@@ -316,7 +316,7 @@ static void load_values() {
   if (n != sizeof(sv)) return;   // anderes Format (z. B. neue Werte) -> verwerfen
   int cnt = 0;
   for (int i = 0; i < V_COUNT; i++) {
-    if (sv.mask.has(i) && persist(i) && !isnan(sv.v[i])) {
+    if (sv.mask.has(i) && persist(i) && !isnan(sv.v[i]) && i3_val_plausible(i, sv.v[i])) {
       s_val[i] = sv.v[i];
       s_ts[i] = 1;
       cnt++;

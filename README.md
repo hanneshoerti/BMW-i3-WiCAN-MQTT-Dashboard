@@ -57,7 +57,7 @@ Nebenverbraucher, Reifendruck mit Solldruck, Türen und Verriegelung, Verlauf de
 (SOH und Kapazität, ein Punkt pro Tag, dauerhaft gespeichert; braucht die Uhrzeit über das Heim-WLAN). Beim Laden wird alles grün,
 der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
 bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen. Die Seite **Mehr Werte** zeigt alle Werte nach Gruppen
-und markiert, welche schon geprüft sind und welche nur aus OBDb stammen.
+und markiert, welche schon am Auto geprüft sind.
 
 <p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 
@@ -115,9 +115,8 @@ und markiert, welche schon geprüft sind und welche nur aus OBDb stammen.
 | Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit, Motortemperatur | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, ungeprüft |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
-Phase 2/3, Pilotsignal, Türen, Verriegelung, Innentemperatur und Kilometerstand stammen aus
-[OBDb](https://github.com/OBDb/BMW-i3). Die Lader-Werte passen zu unseren eigenen Mitschnitten, dreiphasiges Laden
-und Türen/Verriegelung sind am eigenen Auto noch nicht geprüft, siehe [Mitmachen](#mitmachen).
+Die Lader-Werte passen zu unseren eigenen Mitschnitten. Dreiphasiges Laden, Türen/Verriegelung, Reifen und die
+Werte auf *Mehr Werte* sind am eigenen Auto noch nicht alle geprüft, siehe [Mitmachen](#mitmachen).
 In Home Assistant erscheinen Türen, Klappen, Verriegelung und Wallbox als `binary_sensor`.
 
 **Seit 1.6.0** ist `reichweite` die maximale Reichweite (ECO PRO+, wie groß in der Weboberfläche und im Display).
@@ -338,8 +337,8 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 - [MeatPi WiCAN](https://github.com/meatpiHQ/wican-fw): offene Hardware und Firmware. Die Pinbelegung stammt
   aus deren Quellcode, Code wurde nicht übernommen.
 - Die App **electrified** als Referenz für die Werte
-- [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für Lader Phase 2/3, Pilotsignal, Türen, Verriegelung,
-  Innentemperatur, Kilometerstand, Reifen, Verbrauch, Akku-Alterung und die Werte auf *Mehr Werte*
+- [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für einen Teil der Kennungen (Quellenangabe in
+  [docs/protocol.md](docs/protocol.md))
 - [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
   [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
 
@@ -358,7 +357,7 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 cell voltage min/max/avg, capacity (Ah), SOH, range (maximum = ECO PRO+, plus cluster/Comfort/ECO PRO), outside and
 cabin temperature, odometer, doors and lids, central locking, tire pressures, consumption and auxiliary load,
 battery aging (DFA0), 12 V battery, car awake, charging. The page *More values* lists everything by group and
-marks which values are verified and which come from OBDb only.
+marks which values are already verified on the car.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
 While AC charging: charging state, AC voltage/current per phase, power, charging station limit, grid frequency,
 remaining time and charging end. Since 1.6.0 `reichweite` is the maximum range (ECO PRO+); the cluster value
