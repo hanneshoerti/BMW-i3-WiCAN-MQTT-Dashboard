@@ -55,7 +55,7 @@ button.red{background:var(--crit)}button.sm{padding:6px 12px;font-size:13px;back
 table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--mute);font-weight:500}td:nth-child(3).mono{white-space:nowrap;word-break:normal}.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;word-break:break-all}
 progress{width:100%;height:10px;accent-color:var(--blue)}
-.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:13px}.on{background:var(--blue);color:#fff}.off{background:var(--crit);color:#fff}
+.badge{font-style:normal;display:inline-block;padding:2px 9px;border-radius:10px;font-size:13px}.on{background:var(--blue);color:#fff}.off{background:var(--crit);color:#fff}
 footer{color:var(--faint);font-size:12.5px;text-align:center;padding:24px}
 @media(max-width:640px){.row{grid-template-columns:1fr}.row .h{grid-column:1}h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -133,6 +133,13 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .kv div b small{font-size:.55em;color:var(--mute);font-weight:500;margin-left:3px}
 .kv div b.txt{font:600 19px/1.35 var(--disp);white-space:nowrap}
 .kv div span em{font-style:normal}
+/* Reifen */
+.tires{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tire{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#1c2128}
+.tire span{display:block;color:var(--mute);font-size:13px}.tire b{font:600 28px/1.2 var(--disp)}.tire b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
+.tire em{display:block;font-style:normal;color:var(--mute);font-size:12.5px;margin-top:2px}
+.tire.lo{border-color:var(--warn)}.tire.lo b{color:var(--warn)}.tire.cr{border-color:var(--crit)}.tire.cr b{color:var(--crit)}
+@media(max-width:760px){.tires{grid-template-columns:1fr 1fr}}
 /* Batterie */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid2 .card{margin:0}
@@ -208,6 +215,16 @@ details table{margin-top:10px}
   <div><span>{{odometer}}</span><b id='odo'>--<small>km</small></b></div>
  </div>
 </section>
+<section class='card'>
+ <h2>{{tires}}</h2>
+ <div class='tires'>
+  <div class='tire' id='ty0'><span>{{t_fl}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty1'><span>{{t_fr}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty2'><span>{{t_rl}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty3'><span>{{t_rr}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+ </div>
+ <div class='sub' id='s_ty' style='margin-top:10px'>&nbsp;</div>
+</section>
 <div class='grid2'>
  <section class='card'>
   <div class='metric'><span class='lbl'>{{soh_long}}</span><b id='soh'>--<small>%</small></b></div>
@@ -242,6 +259,19 @@ details table{margin-top:10px}
    <div><span>{{hv_volt}}</span><b id='t_u'>--<small>V</small></b></div>
    <div><span>{{hv_curr}}</span><b id='t_i'>--<small>A</small></b></div>
    <div><span>{{v12}}</span><b id='t_b'>--<small>V</small></b></div>
+  </div>
+ </section>
+ <section class='card'>
+  <div class='metric'><span class='lbl'>{{aging}}</span><b id='agf'>--</b></div>
+  <div class='hbar'><i id='b_agf'></i></div>
+  <div class='sub' id='s_agf'>&nbsp;</div>
+ </section>
+ <section class='card'>
+  <div class='kv'>
+   <div><span>{{aux}}</span><b id='aux'>--<small>kW</small></b></div>
+   <div><span>{{cons_trip}}</span><b id='c_t'>--<small>kWh/100 km</small></b></div>
+   <div><span>{{cons_reset}}</span><b id='c_r2'>--<small>kWh/100 km</small></b></div>
+   <div><span>{{cons_range}}</span><b id='c_b'>--<small>kWh/100 km</small></b></div>
   </div>
  </section>
 </div>
@@ -316,6 +346,22 @@ function upd(d){last=Date.now();const v=d.v;
   const kn=DN.filter(x=>v[x[0]]!=null),op=kn.filter(x=>v[x[0]]>0).map(x=>x[1]),dr=$('dr');
   dr.textContent=!kn.length?'--':op.length?'{{open_}}'.replace('%s',op.join(', ')):'{{all_closed}}';dr.style.color=op.length?'var(--warn)':'';
   num('itmp',v.innentemp,0);$('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG)}
+ // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
+ {const W=['vl','vr','hl','hr'];let bat=null;
+  W.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w];
+   e.querySelector('b').firstChild.nodeValue=p==null?'--':f(p,2);
+   const d=p!=null&&s!=null?p-s:0;e.className='tire'+(d<=-0.4?' cr':d<=-0.2?' lo':'');
+   e.querySelector('em').textContent=(s!=null?'{{t_set}} '+f(s,2):'')+(t!=null?(s!=null?' · ':'')+f(t,0)+' °C':'')||'\u00a0';
+   if(b!=null)bat=bat==null?b:Math.min(bat,b)});
+  $('s_ty').textContent=bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat))}
+ // Akku-Alterung (aus DFA0)
+ {const a=v.alterungsfaktor;$('agf').textContent=a==null?'--':f(a,3);if(a!=null)bar('b_agf',Math.min(1,a),'var(--blue)');
+  const r=v.widerstand,lo=v.zell_soc_min,hi=v.zell_soc_max;let t=[];
+  if(r!=null)t.push('{{resist}} '+f(r,3)+(v.widerstand_min!=null&&v.widerstand_max!=null?' ('+f(v.widerstand_min,3)+'–'+f(v.widerstand_max,3)+')':''));
+  if(lo!=null&&hi!=null)t.push('{{cell_soc}} '+f(lo,1)+'–'+f(hi,1)+' % ('+f(hi-lo,1)+' {{pts}})');
+  $('s_agf').textContent=t.join(' · ')||'\u00a0'}
+ // Verbrauch
+ num('aux',v.nebenverbraucher,2);num('c_t',v.verbrauch_fahrt,1);num('c_r2',v.verbrauch_reset,1);num('c_b',v.verbrauch_reichweite,1);
  // Batterie
  num('soh',v.soh,0);if(v.soh!=null)bar('b_soh',v.soh/100,hc(v.soh));
  $('s_soh').textContent=v.soh==null?'':v.soh>=80?'{{soh_good}}':v.soh>=70?'{{soh_mid}}':'{{soh_low}}';
@@ -377,6 +423,38 @@ async function load(){try{const d=await(await fetch('/api/dp',{cache:'no-store'}
  $('rq').innerHTML=d.req.map(r=>`<tr><td>${r.n}</td><td>${r.ecu}</td><td class='mono'>${r.did}</td><td class='mono'>${r.raw||'–'}<br><span style='color:#8b93a7'>${ago(r.age)} ${r.err?'· '+r.err:''}</span></td><td>${r.ok} / ${r.fail}</td></tr>`).join('');
  $('lg').innerHTML=d.log.map(l=>`<tr><td class='mono'>${l}</td></tr>`).join('');}catch(e){}setTimeout(load,3000)}
 load();
+</script>)HTML";
+
+// ---------------------------------------------------------------------
+// Mehr Werte: alle Werte nach Gruppen, mit Pruefstufe
+// ---------------------------------------------------------------------
+static const char PAGE_MORE[] PROGMEM = R"HTML(
+<style>
+.badge{font-style:normal;display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.badge.c2{color:var(--blue-hi);border-color:color-mix(in srgb,var(--blue) 50%,var(--line))}
+.badge.c1{color:#7fd1c2;border-color:#2f5d55}
+.badge.c0{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.mv td:nth-child(2){text-align:right;font-family:var(--disp);font-size:16px;white-space:nowrap}
+.mv td:nth-child(3){text-align:right;width:1%}
+.mv td.na{color:var(--faint)}
+.legend2{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:-4px 0 14px}
+</style>
+<div class='info'>{{more_info}}</div>
+<div class='legend2'><span><i class='badge c2'>{{chk2}}</i> {{chk2_l}}</span><span><i class='badge c1'>{{chk1}}</i> {{chk1_l}}</span><span><i class='badge c0'>{{chk0}}</i> {{chk0_l}}</span></div>
+<div id='groups'><div class='card'>{{connecting}}</div></div>
+<script>
+const $=i=>document.getElementById(i),DEC='{{dec}}',BADGE=['{{chk0}}','{{chk1}}','{{chk2}}'];let META=null;
+function f(v,d){return Number(v).toFixed(d).replace('.',DEC)}
+function build(m){META=m;const g=m.g.map((name,gi)=>{const rows=m.v.filter(x=>x[4]==gi).map(x=>
+  `<tr><td>${x[1]}</td><td id='v_${x[0]}' class='na'>–</td><td><i class='badge c${x[5]}'>${BADGE[x[5]]}</i></td></tr>`).join('');
+  return rows?`<section class='card'><h2>${name}</h2><table class='mv'><tbody>${rows}</tbody></table></section>`:''}).join('');
+ $('groups').innerHTML=g}
+function upd(d){if(!META)return;const v=d.v;META.v.forEach(x=>{const e=$('v_'+x[0]),y=v[x[0]];if(!e)return;
+  if(y==null){e.textContent='–';e.className='na';return}e.className='';
+  e.textContent=x[6]?(y>0?'{{yes}}':'{{no}}'):f(y,x[3])+(x[2]?' '+x[2]:'')})}
+async function poll(){try{if(!META)build(await(await fetch('/api/meta',{cache:'no-store'})).json());
+ const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,3000)}
+poll();
 </script>)HTML";
 
 // ---------------------------------------------------------------------

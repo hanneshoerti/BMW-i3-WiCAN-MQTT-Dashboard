@@ -23,7 +23,7 @@ static uint32_t s_last_try = 0;
 static uint32_t s_last_status = 0;
 static uint32_t s_last_full = 0;
 static uint32_t s_last_flush = 0;
-static uint64_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet (Bit = ValId)
+static ValMask s_pending;          // geaenderte Werte, noch nicht gesendet
 static bool s_disc_cleared = false;
 static bool s_last_awake = false, s_last_charging = false, s_last_can = false;
 static int s_last_bus = -1;
@@ -149,9 +149,9 @@ static void clear_discovery() {
 // ---------------------------------------------------------------------
 // Werte senden
 // ---------------------------------------------------------------------
-static void publish_values(uint64_t mask) {
+static void publish_values(const ValMask *mask) {   // nullptr = alle
   for (int i = 0; i < V_COUNT; i++) {
-    if (!(mask & (1ull << i))) continue;
+    if (mask && !mask->has(i)) continue;
     float v;
     if (i3_get(i, v)) pub(tp(I3_VALS[i].key), fmt(v, I3_VALS[i].decimals));
     s_mqtt.loop();
@@ -218,7 +218,7 @@ static bool try_connect() {
     clear_discovery();
     s_disc_cleared = true;
   }
-  publish_values(~0ull);
+  publish_values(nullptr);
   publish_status();
   s_last_status = s_last_full = millis();
   return true;
@@ -228,7 +228,7 @@ void mqtt_begin() {}
 
 void mqtt_loop() {
   uint32_t now = millis();
-  s_pending |= i3_take_dirty();   // auch ohne Verbindung sammeln
+  i3_take_dirty(s_pending);   // auch ohne Verbindung sammeln
 
   if (!cfg.mqtt_en || !cfg.mqtt_host[0]) {
     s_state = cfg.mqtt_en ? MQ_NO_SERVER : MQ_OFF;
@@ -246,18 +246,18 @@ void mqtt_loop() {
     }
     if (s_last_try == 0 || now - s_last_try >= RECONNECT_MS) {
       s_last_try = now;
-      if (try_connect()) s_pending = 0;
+      if (try_connect()) s_pending.clear();
     }
     return;
   }
 
   s_mqtt.loop();
 
-  if (s_pending && now - s_last_flush >= DIRTY_FLUSH_MS) {
+  if (s_pending.any() && now - s_last_flush >= DIRTY_FLUSH_MS) {
     s_last_flush = now;
-    uint64_t m = s_pending;
-    s_pending = 0;
-    publish_values(m);
+    ValMask m = s_pending;
+    s_pending.clear();
+    publish_values(&m);
   }
   if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || i3_responding() != s_last_can ||
       i3_bus_code() != s_last_bus || now - s_last_status >= STATUS_MS) {
@@ -266,7 +266,7 @@ void mqtt_loop() {
   }
   if (now - s_last_full >= FULL_REFRESH_MS) {
     s_last_full = now;
-    publish_values(~0ull);
+    publish_values(nullptr);
   }
 }
 

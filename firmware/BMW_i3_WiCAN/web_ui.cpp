@@ -60,7 +60,8 @@ static bool auth() {
 static String head(const char *title, const char *active) {
   String h = FPSTR(PAGE_HEAD);
   h += "<nav><span class='brand'>BMW i3 WiCAN<small class='ver'>" FW_VERSION "</small></span>";
-  const char *links[][2] = { { "/", "Status" }, { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
+  const char *links[][2] = { { "/", "Status" }, { "/mehr", TXT("Mehr Werte", "More values") },
+                             { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
                              { "/dp", TXT("Diagnose", "Diagnostics") } };
   for (auto &l : links) {
     h += "<a href='";
@@ -399,6 +400,11 @@ static void h_diag() {
   send_page(TXT("Diagnose", "Diagnostics"), "/dp", FPSTR(PAGE_DIAG));
 }
 
+static void h_more() {
+  if (!auth()) return;
+  send_page(TXT("Mehr Werte", "More values"), "/mehr", FPSTR(PAGE_MORE));
+}
+
 // ---------------------------------------------------------------------
 // JSON
 // ---------------------------------------------------------------------
@@ -434,6 +440,30 @@ static void h_api() {
   j += ",\"heap\":" + String(ESP.getFreeHeap());
   j += ",\"up\":" + String(millis() / 1000);
   j += "}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", j);
+}
+
+// Beschreibung aller Werte fuer die Seite "Mehr Werte":
+// g = Gruppennamen, v = [Schluessel, Name, Einheit, Nachkommastellen, Gruppe, Pruefstufe, binaer]
+static void h_api_meta() {
+  if (!auth()) return;
+  static const char *const GDE[G_COUNT] = { "Akku", "Reichweite und Verbrauch", "Laden", "Reifen", "Karosserie und Innenraum", "Antrieb" };
+  static const char *const GEN[G_COUNT] = { "Battery", "Range and consumption", "Charging", "Tires", "Body and cabin", "Drivetrain" };
+  bool en = cfg.lang == 1;
+  String j = "{\"g\":[";
+  for (int g = 0; g < G_COUNT; g++) {
+    if (g) j += ',';
+    j += "\"" + String(en ? GEN[g] : GDE[g]) + "\"";
+  }
+  j += "],\"v\":[";
+  for (int i = 0; i < V_COUNT; i++) {
+    const ValDef &d = I3_VALS[i];
+    if (i) j += ',';
+    j += "[\"" + String(d.key) + "\",\"" + jesc(en ? d.name_en : d.name_de) + "\",\"" + String(d.unit ? d.unit : "") + "\",";
+    j += String(d.decimals) + "," + String(i3_val_group(i)) + "," + String(i3_val_check(i)) + "," + String(d.binary ? 1 : 0) + "]";
+  }
+  j += "]}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);
 }
@@ -548,6 +578,8 @@ void web_begin() {
   server.on("/update", HTTP_GET, h_update_get);
   server.on("/update", HTTP_POST, h_update_done, h_update_upload);
   server.on("/dp", HTTP_GET, h_diag);
+  server.on("/mehr", HTTP_GET, h_more);
+  server.on("/api/meta", HTTP_GET, h_api_meta);
   server.on("/api", HTTP_GET, h_api);
   server.on("/api/dp", HTTP_GET, h_api_dp);
   server.on("/api/data", HTTP_GET, h_api_data);

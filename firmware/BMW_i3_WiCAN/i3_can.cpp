@@ -45,6 +45,8 @@ static bool persist(int id) {
     case V_CURR: case V_POWER: case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
     case V_AC_VOLT2: case V_AC_VOLT3: case V_AC_CURR2: case V_AC_CURR3: case V_CHG_HV_VOLT: case V_CHG_HV_CURR:
     case V_GRID_HZ: case V_CHG_DERATE: case V_PILOT_ON: case V_PILOT_A:
+    case V_AUX_KW: case V_SPEED: case V_PARKBRAKE: case V_ACC_STAT: case V_ACC_PWM: case V_HVAC_OFF:
+    case V_CHG_CONN: case V_READY: case V_CABLE_A: case V_PLUG_ST: case V_EM_T1: case V_EM_T2:
       return false;
     default:
       return true;
@@ -52,7 +54,7 @@ static bool persist(int id) {
 }
 static bool s_store_dirty = false;
 static uint32_t s_last_store = 0;
-static uint64_t s_dirty = 0;
+static ValMask s_dirty;
 
 struct ReqState {
   uint32_t last_try;
@@ -63,7 +65,7 @@ struct ReqState {
   char raw[120];
   char err[24];
 };
-static ReqState s_req[32];
+static ReqState s_req[I3_MAX_REQS];
 
 static volatile bool s_allowed = false;
 // "Jetzt abfragen" aus der Weboberflaeche: einmal alles lesen, auch wenn das Auto schlaeft
@@ -245,7 +247,7 @@ static int run_request(const ReqDef &r, uint8_t *out, char *err, size_t err_len)
     }
   }
   strlcpy(err, rx.multi ? TXT("Antwort unvollständig", "incomplete response") : TXT("keine Antwort", "no response"), err_len);
-  return -1;
+  return rx.multi ? -1 : -2;   // -2: Steuergeraet hat gar nicht geantwortet
 }
 
 // ---------------------------------------------------------------------
@@ -258,7 +260,7 @@ static void sink(int id, float v, void *ctx) {
   s_val[id] = v;
   uint32_t t = millis();
   s_ts[id] = t > 1 ? t : 2;   // 0 = nie, 1 = aus dem Flash
-  s_dirty |= (1ull << id);
+  s_dirty.set(id);
   if (persist(id)) s_store_dirty = true;
   portEXIT_CRITICAL(&s_mux);
 }
@@ -301,7 +303,7 @@ static bool fresh(int id, uint32_t now, uint32_t max_age) {
 // Letzte Werte im Flash (Preferences "i3vals")
 // ---------------------------------------------------------------------
 struct StoredVals {
-  uint64_t mask;
+  ValMask mask;
   float v[V_COUNT];
 };
 
@@ -314,13 +316,13 @@ static void load_values() {
   if (n != sizeof(sv)) return;   // anderes Format (z. B. neue Werte) -> verwerfen
   int cnt = 0;
   for (int i = 0; i < V_COUNT; i++) {
-    if ((sv.mask & (1ull << i)) && persist(i) && !isnan(sv.v[i])) {
+    if (sv.mask.has(i) && persist(i) && !isnan(sv.v[i])) {
       s_val[i] = sv.v[i];
       s_ts[i] = 1;
       cnt++;
     }
   }
-  s_dirty = ~0ull;
+  s_dirty.all();
   log_event(TXT("%d letzte Werte aus dem Flash geladen", "%d last known values loaded from flash"), cnt);
 }
 
@@ -330,7 +332,7 @@ void i3_store_values() {
   portENTER_CRITICAL(&s_mux);
   for (int i = 0; i < V_COUNT; i++) {
     if (s_ts[i] && persist(i)) {
-      sv.mask |= (1ull << i);
+      sv.mask.set(i);
       sv.v[i] = s_val[i];
     }
   }
@@ -507,6 +509,13 @@ static void can_task(void *arg) {
       }
     }
 
+    // Steuergeraete, die in diesem Durchlauf gar nicht geantwortet haben (z. B. Kombi bei
+    // ausgeschalteter Zuendung): ihre weiteren Anfragen bis zum naechsten Mal auslassen,
+    // statt fuer jede eine Sekunde auf die Zeitueberschreitung zu warten
+    uint8_t dead[8];
+    int ndead = 0;
+    auto is_dead = [&](uint8_t ecu) { for (int k = 0; k < ndead; k++) if (dead[k] == ecu) return true; return false; };
+
     for (int i = 0; i < I3_REQ_COUNT && can_go(); i++) {
       const ReqDef &r = I3_REQS[i];
       if (asleep && !r.primary) continue;
@@ -514,12 +523,19 @@ static void can_task(void *arg) {
       now = millis();
       if (!asleep && st.last_try && now - st.last_try < interval_for(r)) continue;
       if (!asleep && st.hold_until && (int32_t)(st.hold_until - now) > 0) continue;
+      if (!asleep && is_dead(r.ecu)) {
+        // wie ein Fehlversuch behandeln (frueher wieder versuchen), aber ohne Wartezeit
+        uint32_t iv0 = interval_for(r);
+        st.last_try = iv0 > RETRY_FAILED_MS ? now - iv0 + RETRY_FAILED_MS : now;
+        continue;
+      }
       st.last_try = now;
       if (asleep) last_probe = now;
       uint32_t iv = interval_for(r);
 
       char err[24] = "";
       int n = run_request(r, resp, err, sizeof(err));
+      if (n == -2 && !r.primary && ndead < (int)sizeof(dead)) dead[ndead++] = r.ecu;
       bool ok = false;
       if (n > 0 && resp[0] == 0x7F) {
         snprintf(err, sizeof(err), TXT("abgelehnt (NRC %02X)", "rejected (NRC %02X)"), n >= 3 ? resp[2] : 0);
@@ -654,12 +670,11 @@ bool i3_get(int id, float &value, uint32_t *age_ms) {
   return ts != 0;
 }
 
-uint64_t i3_take_dirty() {
+void i3_take_dirty(ValMask &out) {
   portENTER_CRITICAL(&s_mux);
-  uint64_t d = s_dirty;
-  s_dirty = 0;
+  out.merge(s_dirty);
+  s_dirty.clear();
   portEXIT_CRITICAL(&s_mux);
-  return d;
 }
 
 bool i3_charging() { return s_charging; }

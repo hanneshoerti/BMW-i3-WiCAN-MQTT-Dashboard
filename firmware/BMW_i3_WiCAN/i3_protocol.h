@@ -13,6 +13,7 @@
  */
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
 
 #define I3_TESTER_ID   0x6F1
 #define I3_TESTER_ADDR 0xF1
@@ -25,6 +26,8 @@
 #define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox (laut OBDb)
 #define ECU_KAROS  0x56   // Tueren, Klappen, Zentralverriegelung (laut OBDb)
 #define ECU_KLIMA  0x78   // Klimaautomatik (laut OBDb)
+#define ECU_DSC    0x29   // Fahrdynamik, Reifendruck (laut OBDb)
+#define ECU_BDC    0x40   // Body Domain Controller (Fahrgestellnummer; Parkbremse, Klimakompressor laut OBDb)
 
 // ---------------------------------------------------------------------
 // Messwerte
@@ -46,9 +49,31 @@ enum ValId {
   V_DOOR_FA, V_DOOR_BF, V_DOOR_FA_R, V_DOOR_BF_R, V_HOOD, V_TRUNK,
   V_UNLOCKED, V_LOCK_CODE,
   V_IN_T, V_ODO,
+  // Reifen (Druck, Solldruck, Temperatur, Restlaufzeit der Sensorbatterie; VL VR HL HR)
+  V_TP_FL, V_TP_FR, V_TP_RL, V_TP_RR,
+  V_TPS_FL, V_TPS_FR, V_TPS_RL, V_TPS_RR,
+  V_TT_FL, V_TT_FR, V_TT_RL, V_TT_RR,
+  V_TPB_FL, V_TPB_FR, V_TPB_RL, V_TPB_RR,
+  // Verbrauch (Kombi)
+  V_AUX_KW, V_CONS_RANGE, V_BC_CONS, V_BC_SPEED, V_BC_CONS_R, V_BC_SPEED_R,
+  // Akku-Alterung (aus DFA0)
+  V_RES_MIN, V_RES_MAX, V_RES_AVG, V_AGE, V_CSOC_MIN, V_CSOC_MAX, V_CSOC_AVG, V_OCV_MIN, V_OCV_MAX, V_OCV_AVG,
+  // Weitere, noch ungepruefte Werte
+  V_SPEED, V_PARKBRAKE, V_ACC_STAT, V_ACC_PWM, V_HVAC_OFF, V_CHG_CONN, V_READY, V_CABLE_A, V_PLUG_ST, V_EM_T1, V_EM_T2,
   V_COUNT
 };
-static_assert(V_COUNT <= 64, "Bitmasken sind 64 Bit breit");
+
+// Menge von Werten (geaendert / gesetzt), unabhaengig von der Anzahl der Werte
+struct ValMask {
+  static const int N = (V_COUNT + 31) / 32;
+  uint32_t w[N];
+  void clear() { memset(w, 0, sizeof(w)); }
+  void all() { memset(w, 0xFF, sizeof(w)); }
+  void set(int i) { w[i >> 5] |= 1u << (i & 31); }
+  bool has(int i) const { return (w[i >> 5] >> (i & 31)) & 1u; }
+  bool any() const { for (int k = 0; k < N; k++) if (w[k]) return true; return false; }
+  void merge(const ValMask &o) { for (int k = 0; k < N; k++) w[k] |= o.w[k]; }
+};
 
 struct ValDef {
   const char *key;      // MQTT-Topic, JSON-Schluessel, HA unique_id
@@ -63,6 +88,14 @@ struct ValDef {
 };
 
 extern const ValDef I3_VALS[V_COUNT];
+
+// Gruppe fuer die Seite "Mehr Werte" und wie gut ein Wert geprueft ist
+enum ValGroup { G_BATT = 0, G_RANGE, G_CHARGE, G_TIRES, G_BODY, G_DRIVE, G_COUNT };
+enum ValCheck { C_OPEN = 0,      // nur aus OBDb, am eigenen Auto noch nicht geprueft
+                C_PLAUSIBLE,     // Umrechnung aus OBDb, passt zu unseren Mitschnitten
+                C_CHECKED };     // mit der App electrified bzw. vom Besitzer bestaetigt
+int i3_val_group(int id);
+int i3_val_check(int id);
 
 // ---------------------------------------------------------------------
 // Anfragen
@@ -83,6 +116,7 @@ struct ReqDef {
   bool primary;   // antwortet diese nicht, schlaeft das Auto
 };
 
+#define I3_MAX_REQS 48   // Platz fuer den Zustand je Anfrage (i3_can.cpp)
 extern const ReqDef I3_REQS[];
 extern const int I3_REQ_COUNT;
 
