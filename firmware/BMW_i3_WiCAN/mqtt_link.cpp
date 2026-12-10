@@ -139,6 +139,25 @@ static void publish_discovery() {
   log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
+// Werte, die es nicht mehr gibt (ab 1.9.0): Discovery und letzten Wert (retained) loeschen,
+// damit sie in Home Assistant verschwinden
+struct GoneDef { const char *comp; const char *key; };
+static const GoneDef GONE[] = {
+  { "binary_sensor", "tuer_fahrer" }, { "binary_sensor", "tuer_beifahrer" },
+  { "binary_sensor", "tuer_fahrer_hinten" }, { "binary_sensor", "tuer_beifahrer_hinten" },
+  { "binary_sensor", "frontklappe" }, { "binary_sensor", "heckklappe" },
+  { "binary_sensor", "entriegelt" }, { "sensor", "verriegelung_code" },
+  { "sensor", "widerstand_min" }, { "sensor", "widerstand_max" },
+};
+
+static void clear_gone() {
+  for (const GoneDef &g : GONE) {
+    s_mqtt.publish(disc_topic(g.comp, g.key).c_str(), "", true);
+    s_mqtt.publish(tp(g.key).c_str(), "", true);
+    s_mqtt.loop();
+  }
+}
+
 static void clear_discovery() {
   for (int i = 0; i < V_COUNT; i++)
     s_mqtt.publish(disc_topic(I3_VALS[i].binary ? "binary_sensor" : "sensor", I3_VALS[i].key).c_str(), "", true);
@@ -212,6 +231,7 @@ static bool try_connect() {
   s_state = MQ_CONNECTED;
   log_event(TXT("MQTT: verbunden mit %s:%u", "MQTT: connected to %s:%u"), cfg.mqtt_host, cfg.mqtt_port);
   pub(status_topic(), "online");
+  clear_gone();
   if (cfg.ha_discovery) {
     publish_discovery();
   } else if (!s_disc_cleared) {

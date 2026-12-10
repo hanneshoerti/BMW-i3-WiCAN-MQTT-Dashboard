@@ -74,10 +74,14 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
 .chip.ok{color:var(--text)}.chip.ok i{background:var(--blue-hi);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 30%,transparent)}
 .chip.bad i{background:var(--crit)}.chip.mid i{background:var(--warn)}
-.live{margin-left:auto;font-size:13px;color:var(--faint)}
+.acts{margin-left:auto;display:flex;align-items:center;gap:8px}
+.live{font-size:13px;color:var(--faint)}
 .rbtn{font:500 13px var(--body);color:var(--text);background:#1c2430;border:1px solid var(--line);border-radius:16px;padding:5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .rbtn:hover{border-color:var(--blue)}.rbtn:disabled{background:#1c2430;color:var(--mute);border-color:var(--line);cursor:default}
 .rbtn i{width:12px;height:12px;border-radius:50%;border:2px solid var(--blue-hi);border-right-color:transparent}.rbtn.go i{animation:spin .8s linear infinite}
+.rbtn.lv i{width:9px;height:9px;border:none;background:var(--faint)}
+.rbtn.lv.on{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 22%,#1c2430)}.rbtn.lv.on i{background:var(--blue-hi);animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* Hero: Carbon */
 .hero{position:relative;border-radius:22px;padding:26px 28px;overflow:hidden;border:1px solid var(--line);
@@ -110,7 +114,7 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .mode span:last-child{text-align:right;color:var(--text);font-family:var(--disp);font-size:16px}
 .mbar{height:5px;border-radius:3px;background:#2a3038;overflow:hidden}.mbar i{display:block;height:100%;width:0;background:var(--mute);transition:width .8s}
 .mode.cur{color:var(--text)}.mode.cur .mbar i{background:var(--blue-hi)}
-.out{margin-top:16px;font-size:14px;color:var(--mute)}
+.out{margin-top:16px;font-size:16px;color:var(--mute)}.out b{font:600 26px var(--disp);color:var(--text);margin:0 2px 0 4px}
 .temps{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 22px;align-items:baseline}.temps em{font-style:normal}.temps span{font-size:12.5px;color:var(--mute);margin-right:6px}
 .hbar .omark{position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;border-radius:5px;border:2px solid var(--text);background:transparent;transition:left .8s}
 .sub .ok{display:inline-block;width:9px;height:9px;border:2px solid var(--text);border-radius:5px;vertical-align:-1px;margin:0 4px 0 2px}
@@ -136,7 +140,7 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 /* Reifen */
 .tires{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .tire{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#1c2128}
-.tire span{display:block;color:var(--mute);font-size:13px}.tire b{font:600 28px/1.2 var(--disp)}.tire b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
+.tire span{display:flex;justify-content:space-between;align-items:baseline;color:var(--mute);font-size:13px}.tire span i{font:600 17px var(--disp);font-style:normal;color:var(--text)}.tire b{font:600 28px/1.2 var(--disp)}.tire b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
 .tire em{display:block;font-style:normal;color:var(--mute);font-size:12.5px;margin-top:2px}
 .tire.lo{border-color:var(--warn)}.tire.lo b{color:var(--warn)}.tire.cr{border-color:var(--crit)}.tire.cr b{color:var(--crit)}
 @media(max-width:760px){.tires{grid-template-columns:1fr 1fr}}
@@ -166,7 +170,7 @@ details table{margin-top:10px}
 <div class='chips'>
  <span class='chip' id='pa'><i></i><span>--</span></span><span class='chip' id='pc'><i></i><span>CAN</span></span>
  <span class='chip' id='pw'><i></i><span>{{wifi}}</span></span><span class='chip' id='pm'><i></i><span>MQTT</span></span>
- <span class='chip' id='pd'><i></i><span>Display</span></span><span class='live' id='age'>{{connecting}}</span><button class='rbtn' id='rb' onclick='refr()'><i></i><span>{{refresh}}</span></button>
+ <span class='chip' id='pd'><i></i><span>Display</span></span><span class='acts'><span class='live' id='age'>{{connecting}}</span><button class='rbtn lv' id='lb' onclick='live()' title='{{live_tip}}'><i></i><span>{{live_btn}}</span></button><button class='rbtn' id='rb' onclick='refr()'><i></i><span>{{refresh}}</span></button></span>
 </div>
 <section class='hero' id='hero'>
  <div>
@@ -209,19 +213,18 @@ details table{margin-top:10px}
 </section>
 <section class='card'>
  <div class='kv'>
-  <div><span>{{lock}}</span><b class='txt' id='lk'>--</b></div>
-  <div><span>{{doors}}</span><b class='txt' id='dr'>--</b></div>
   <div><span>{{inside}}</span><b id='itmp'>--<small>°C</small></b></div>
+  <div><span>{{motor_t}}</span><b><em id='em1' style='font-style:normal'>--</em> / <em id='em2' style='font-style:normal'>--</em><small>°C</small></b></div>
   <div><span>{{odometer}}</span><b id='odo'>--<small>km</small></b></div>
  </div>
 </section>
 <section class='card'>
  <h2>{{tires}}</h2>
  <div class='tires'>
-  <div class='tire' id='ty0'><span>{{t_fl}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty1'><span>{{t_fr}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty2'><span>{{t_rl}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty3'><span>{{t_rr}}</span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty0'><span>{{t_fl}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty1'><span>{{t_fr}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty2'><span>{{t_rl}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
+  <div class='tire' id='ty3'><span>{{t_rr}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
  </div>
  <div class='sub' id='s_ty' style='margin-top:10px'>&nbsp;</div>
 </section>
@@ -262,7 +265,7 @@ details table{margin-top:10px}
   </div>
  </section>
  <section class='card'>
-  <div class='metric'><span class='lbl'>{{aging}}</span><b id='agf'>--</b></div>
+  <div class='metric'><span class='lbl'>{{aging}}</span><b id='agf'>--<small>%</small></b></div>
   <div class='hbar'><i id='b_agf'></i></div>
   <div class='sub' id='s_agf'>&nbsp;</div>
  </section>
@@ -305,7 +308,7 @@ function hc(p){return p<70?'var(--crit)':p<80?'var(--warn)':'var(--blue)'}
 const segs=$('segs');for(let i=0;i<20;i++)segs.appendChild(document.createElement('b'));
 const tk=$('ticks');[-50,0,25,50,75,100,125].forEach(v=>{const s=document.createElement('span');s.style.left=((v-PMIN)/(PMAX-PMIN)*100)+'%';s.textContent=Math.abs(v);tk.appendChild(s)});
 $('meter').style.setProperty('--z',Z+'%');
-function upd(d){last=Date.now();const v=d.v;if(d.nom&&d.nom!=NOM){NOM=d.nom;if(SH)schart(SH)}
+function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.now()+d.live*1000:0;lshow()}if(d.nom&&d.nom!=NOM){NOM=d.nom;if(SH)schart(SH)}
  chip('pa','{{car}} '+d.mode,d.awake?'ok':'');
  chip('pc',d.resp?'{{can_ok}}':d.busc==0?'{{can_off}}':'{{can_quiet}}',d.resp?'ok':d.busc==3?'bad':'');
  chip('pw',d.sta?'{{wifi}} '+d.rssi+' dBm':'{{wifi_disc}}',d.sta?'ok':'');
@@ -326,7 +329,7 @@ function upd(d){last=Date.now();const v=d.v;if(d.nom&&d.nom!=NOM){NOM=d.nom;if(S
  $('rw').textContent=rw==null?'--':Math.round(rw);
  md.forEach((x,i)=>{const e=$('m'+i);e.lastElementChild.textContent=x==null?'--':Math.round(x);e.querySelector('i').style.width=(x==null?0:x/mx*100)+'%';
   e.classList.toggle('cur',x!=null&&rw!=null&&Math.round(x)==Math.round(rw))});
- $('out').textContent=rk==null||rw==null||Math.round(rk)==Math.round(rw)?'':'{{in_cluster}}'.replace('%s',Math.round(rk));
+ $('out').innerHTML=rk==null||rw==null||Math.round(rk)==Math.round(rw)?'&nbsp;':'{{in_cluster}}'.replace('%s','<b>'+Math.round(rk)+'</b>');
  // Leistung: positiv = in den Akku
  const p=v.leistung,pf=$('pfill');
  if(p!=null){num('pv',Math.abs(p),Math.abs(p)<10?2:1);const x=Math.max(PMIN,Math.min(PMAX,-p));
@@ -345,25 +348,22 @@ function upd(d){last=Date.now();const v=d.v;if(d.nom&&d.nom!=NOM){NOM=d.nom;if(S
   $('c_ul').textContent=$('c_il').textContent=multi?'('+ph.map(k=>'L'+k).join('/')+')':'({{phase1}})';
   num('c_w',v.wallbox_strom>0?v.wallbox_strom:null,0);num('c_hz',v.netzfrequenz>0?v.netzfrequenz:null,2);
   $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
- // Tueren, Klappen, Zentralverriegelung, Innenraum
- {const lk=$('lk');lk.textContent=v.entriegelt==null?'--':v.entriegelt?'{{unlocked}}':'{{locked}}';lk.style.color=v.entriegelt?'var(--warn)':'';
-  const DN=[['tuer_fahrer','{{d_fa}}'],['tuer_beifahrer','{{d_bf}}'],['tuer_fahrer_hinten','{{d_fah}}'],['tuer_beifahrer_hinten','{{d_bfh}}'],['frontklappe','{{d_front}}'],['heckklappe','{{d_trunk}}']];
-  const kn=DN.filter(x=>v[x[0]]!=null),op=kn.filter(x=>v[x[0]]>0).map(x=>x[1]),dr=$('dr');
-  dr.textContent=!kn.length?'--':op.length?'{{open_}}'.replace('%s',op.join(', ')):'{{all_closed}}';dr.style.color=op.length?'var(--warn)':'';
-  num('itmp',v.innentemp,0);$('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG)}
+ // Innenraum, Motor, Kilometerstand
+ num('itmp',v.innentemp,0);$('em1').textContent=f(v.motortemp_1,0);$('em2').textContent=f(v.motortemp_2,0);
+ $('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG);
  // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
  {const W=['vl','vr','hl','hr'];let bat=null;
   W.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w];
    e.querySelector('b').firstChild.nodeValue=p==null?'--':f(p,2);
    const d=p!=null&&s!=null?p-s:0;e.className='tire'+(d<=-0.4?' cr':d<=-0.2?' lo':'');
-   e.querySelector('em').textContent=(s!=null?'{{t_set}} '+f(s,2):'')+(t!=null?(s!=null?' · ':'')+f(t,0)+' °C':'')||'\u00a0';
+   e.querySelector('span i').textContent=t!=null?f(t,0)+' °C':'';e.querySelector('em').textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';
    if(b!=null)bat=bat==null?b:Math.min(bat,b)});
   const anyp=W.some(w=>v['reifen_'+w]!=null);
   $('s_ty').textContent=!anyp?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat))}
  // Akku-Alterung (aus DFA0)
- {const a=v.alterungsfaktor;$('agf').textContent=a==null?'--':f(a,3);if(a!=null)bar('b_agf',Math.min(1,a),'var(--blue)');
+ {const a=v.alterungsfaktor;num('agf',a,1);if(a!=null)bar('b_agf',Math.min(1,a/100),'var(--blue)');
   const r=v.widerstand,lo=v.zell_soc_min,hi=v.zell_soc_max;let t=[];
-  if(r!=null)t.push('{{resist}} '+f(r,3)+(v.widerstand_min!=null&&v.widerstand_max!=null?' ('+f(v.widerstand_min,3)+'–'+f(v.widerstand_max,3)+')':''));
+  if(r!=null)t.push('{{resist}} '+f(r,3));
   if(lo!=null&&hi!=null)t.push('{{cell_soc}} '+f(lo,1)+'–'+f(hi,1)+' % ('+f(hi-lo,1)+' {{pts}})');
   $('s_agf').textContent=t.join(' · ')||'\u00a0'}
  // Verbrauch
@@ -417,7 +417,15 @@ function schart(h){SH=h;const svg=$('schart'),W=1000,H=190,P=(h.p||[]).map(p=>[p
  svg.innerHTML=g+line(2,'var(--mute)',1.5)+line(1,'var(--blue-hi)',2.5)+dots(1,'var(--blue-hi)')}
 async function shist(){try{const r=await fetch('/api/sohhist',{cache:'no-store'});if(r.ok)schart(await r.json())}catch(e){}setTimeout(shist,600000)}
 async function hist(){try{const r=await fetch('/api/hist',{cache:'no-store'});if(r.ok)chart(await r.json())}catch(e){}setTimeout(hist,30000)}
-async function poll(){try{const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,2000)}
+// Live-Modus: Knopf schaltet ihn ein (10 min), die Seite fragt dann jede Sekunde; nur solange sie sichtbar ist (?live=1),
+// fragt der Adapter das Auto oefter ab. Im Hintergrund oder geschlossen faellt er von selbst zurueck.
+let LEND=0,PT=0;const liveOn=()=>LEND>Date.now();
+function lshow(){const b=$('lb'),on=liveOn(),s=on?Math.ceil((LEND-Date.now())/1000):0;b.classList.toggle('on',on);
+ b.lastElementChild.textContent=on?'{{live_btn}} · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'{{live_btn}}'}
+async function live(){const on=!liveOn();try{const d=await(await fetch('/api/live?on='+(on?1:0),{method:'POST'})).json();LEND=d.live>0?Date.now()+d.live*1000:0}catch(e){}lshow();poll()}
+async function poll(){try{const r=await fetch('/api'+(liveOn()&&!document.hidden?'?live=1':''),{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}
+ clearTimeout(PT);PT=setTimeout(poll,liveOn()?1000:2000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&liveOn())poll()});
 // Knopf "Jetzt abfragen": weckt den Diagnosezugang, liest alles neu, MQTT sendet die Werte mit
 async function refr(){const b=$('rb'),t=b.lastElementChild,t0=Date.now();b.disabled=true;b.classList.add('go');t.textContent='{{refreshing}}';
  try{await fetch('/api/refresh',{method:'POST'})}catch(e){}
@@ -425,7 +433,7 @@ async function refr(){const b=$('rb'),t=b.lastElementChild,t0=Date.now();b.disab
   if(d.lastresp!=null&&d.lastresp<Date.now()-t0+500&&d.lastresp<15000){b.classList.remove('go');t.textContent='{{refresh}}';b.disabled=false;return}}catch(e){}
   if(Date.now()-t0>40000){b.classList.remove('go');t.textContent='{{no_answer}}';setTimeout(()=>{t.textContent='{{refresh}}';b.disabled=false},6000);return}
   setTimeout(chk,1500)};setTimeout(chk,1500)}
-setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s')},1000);
+setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s');lshow()},1000);
 poll();hist();shist();
 </script>)HTML";
 
@@ -452,8 +460,6 @@ load();
 static const char PAGE_MORE[] PROGMEM = R"HTML(
 <style>
 .badge{font-style:normal;display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
-.badge.c2{color:var(--blue-hi);border-color:color-mix(in srgb,var(--blue) 50%,var(--line))}
-.badge.c1{color:#7fd1c2;border-color:#2f5d55}
 .badge.c0{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
 .mv td:nth-child(2){text-align:right;font-family:var(--disp);font-size:16px;white-space:nowrap}
 .mv td:nth-child(3){text-align:right;width:1%}
@@ -461,20 +467,20 @@ static const char PAGE_MORE[] PROGMEM = R"HTML(
 .legend2{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:-4px 0 14px}
 </style>
 <div class='info'>{{more_info}}</div>
-<div class='legend2'><span><i class='badge c2'>{{chk2}}</i> {{chk2_l}}</span><span><i class='badge c1'>{{chk1}}</i> {{chk1_l}}</span><span><i class='badge c0'>{{chk0}}</i> {{chk0_l}}</span></div>
+<div class='legend2' id='lgd' style='display:none'><span><i class='badge c0'>{{chk0}}</i> {{chk0_l}}</span></div>
 <div id='groups'><div class='card'>{{connecting}}</div></div>
 <script>
-const $=i=>document.getElementById(i),DEC='{{dec}}',BADGE=['{{chk0}}','{{chk1}}','{{chk2}}'];let META=null;
+const $=i=>document.getElementById(i),DEC='{{dec}}';let META=null,LIVE=0;
 function f(v,d){return Number(v).toFixed(d).replace('.',DEC)}
 function build(m){META=m;const g=m.g.map((name,gi)=>{const rows=m.v.filter(x=>x[4]==gi).map(x=>
-  `<tr><td>${x[1]}</td><td id='v_${x[0]}' class='na'>–</td><td><i class='badge c${x[5]}'>${BADGE[x[5]]}</i></td></tr>`).join('');
+  `<tr><td>${x[1]}</td><td id='v_${x[0]}' class='na'>–</td><td>${x[5]==0?"<i class='badge c0'>{{chk0}}</i>":''}</td></tr>`).join('');
   return rows?`<section class='card'><h2>${name}</h2><table class='mv'><tbody>${rows}</tbody></table></section>`:''}).join('');
- $('groups').innerHTML=g}
-function upd(d){if(!META)return;const v=d.v;META.v.forEach(x=>{const e=$('v_'+x[0]),y=v[x[0]];if(!e)return;
+ $('groups').innerHTML=g;$('lgd').style.display=m.v.some(x=>x[5]==0)?'':'none'}
+function upd(d){LIVE=d.live>0;if(!META)return;const v=d.v;META.v.forEach(x=>{const e=$('v_'+x[0]),y=v[x[0]];if(!e)return;
   if(y==null){e.textContent='–';e.className='na';return}e.className='';
   e.textContent=x[6]?(y>0?'{{yes}}':'{{no}}'):f(y,x[3])+(x[2]?' '+x[2]:'')})}
 async function poll(){try{if(!META)build(await(await fetch('/api/meta',{cache:'no-store'})).json());
- const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,3000)}
+ const r=await fetch('/api'+(LIVE&&!document.hidden?'?live=1':''),{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,LIVE?1000:3000)}
 poll();
 </script>)HTML";
 

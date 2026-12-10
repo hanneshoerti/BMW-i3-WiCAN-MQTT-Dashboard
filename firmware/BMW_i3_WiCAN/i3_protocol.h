@@ -24,7 +24,6 @@
 #define ECU_LADER  0x15   // Ladeelektronik (AC)
 #define ECU_LIM    0x1A   // liefert die Restladezeit (vermutlich Antriebselektronik EME)
 #define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox
-#define ECU_KAROS  0x56   // Tueren, Klappen, Zentralverriegelung
 #define ECU_KLIMA  0x78   // Klimaautomatik
 #define ECU_DSC    0x29   // Fahrdynamik, Reifendruck
 #define ECU_BDC    0x40   // Body Domain Controller (Fahrgestellnummer; Parkbremse, Klimakompressor)
@@ -45,9 +44,7 @@ enum ValId {
   V_AC_VOLT2, V_AC_VOLT3, V_AC_CURR2, V_AC_CURR3,
   V_CHG_HV_VOLT, V_CHG_HV_CURR, V_GRID_HZ, V_CHG_DERATE,
   V_PILOT_ON, V_PILOT_A,
-  // Karosserie und Innenraum
-  V_DOOR_FA, V_DOOR_BF, V_DOOR_FA_R, V_DOOR_BF_R, V_HOOD, V_TRUNK,
-  V_UNLOCKED, V_LOCK_CODE,
+  // Innenraum, Kilometerstand
   V_IN_T, V_ODO,
   // Reifen (Druck, Solldruck, Temperatur, Restlaufzeit der Sensorbatterie; VL VR HL HR)
   V_TP_FL, V_TP_FR, V_TP_RL, V_TP_RR,
@@ -57,7 +54,7 @@ enum ValId {
   // Verbrauch (Kombi)
   V_AUX_KW, V_CONS_RANGE, V_BC_CONS, V_BC_SPEED, V_BC_CONS_R, V_BC_SPEED_R,
   // Akku-Alterung (aus DFA0)
-  V_RES_MIN, V_RES_MAX, V_RES_AVG, V_AGE, V_CSOC_MIN, V_CSOC_MAX, V_CSOC_AVG, V_OCV_MIN, V_OCV_MAX, V_OCV_AVG,
+  V_RES_AVG, V_AGE, V_CSOC_MIN, V_CSOC_MAX, V_CSOC_AVG, V_OCV_MIN, V_OCV_MAX, V_OCV_AVG,
   // Weitere, noch ungepruefte Werte
   V_SPEED, V_PARKBRAKE, V_ACC_STAT, V_ACC_PWM, V_HVAC_OFF, V_CHG_CONN, V_READY, V_CABLE_A, V_PLUG_ST, V_EM_T1, V_EM_T2,
   V_COUNT
@@ -91,9 +88,9 @@ extern const ValDef I3_VALS[V_COUNT];
 
 // Gruppe fuer die Seite "Mehr Werte" und wie gut ein Wert geprueft ist
 enum ValGroup { G_BATT = 0, G_RANGE, G_CHARGE, G_TIRES, G_BODY, G_DRIVE, G_COUNT };
-enum ValCheck { C_OPEN = 0,      // am eigenen Auto noch nicht geprueft
+enum ValCheck { C_OPEN = 0,      // am eigenen Auto noch nicht geprueft (nur diese bekommen in der Weboberflaeche ein Etikett)
                 C_PLAUSIBLE,     // Umrechnung vermutet, passt zu unseren Mitschnitten
-                C_CHECKED };     // mit der App electrified bzw. vom Besitzer bestaetigt
+                C_CHECKED };     // mit der App electrified bzw. am Auto des Besitzers bestaetigt
 int i3_val_group(int id);
 int i3_val_check(int id);
 // Wert realistisch? (z. B. Reifendruck 0,5-4,5 bar). Steuergeraete melden ohne Messwert Platzhalter.

@@ -20,6 +20,22 @@ static bool s_restart_pending = false;
 static uint32_t s_restart_at = 0;
 static bool s_update_ok = false;
 
+// Live-Modus (Knopf auf der Statusseite): das Auto wird deutlich oefter abgefragt. Endet nach
+// WEB_LIVE_MAX_MS von selbst und sofort, sobald keine sichtbare Seite mehr nachfragt (?live=1).
+#define WEB_LIVE_MAX_MS  600000
+#define WEB_LIVE_SEEN_MS 6000
+static uint32_t s_live_until = 0;   // 0 = aus
+static uint32_t s_live_seen = 0;
+
+static uint32_t live_left_ms() {
+  if (!s_live_until) return 0;
+  int32_t d = (int32_t)(s_live_until - millis());
+  if (d <= 0) { s_live_until = 0; return 0; }
+  return (uint32_t)d;
+}
+
+static bool live_active() { return live_left_ms() && millis() - s_live_seen < WEB_LIVE_SEEN_MS; }
+
 // ---------------------------------------------------------------------
 // Hilfsfunktionen
 // ---------------------------------------------------------------------
@@ -410,7 +426,9 @@ static void h_more() {
 // ---------------------------------------------------------------------
 static void h_api() {
   if (!auth()) return;
+  if (server.arg("live") == "1") s_live_seen = millis();   // Seite ist sichtbar
   String j = "{\"v\":" + values_json();
+  j += ",\"live\":" + String((live_left_ms() + 999) / 1000);
   j += ",\"mode\":\"" + String(power_mode_text()) + "\"";
   j += ",\"awake\":" + String(power_car_awake() ? 1 : 0);
   j += ",\"vbat\":" + String(power_vbat(), 2);
@@ -448,8 +466,8 @@ static void h_api() {
 // g = Gruppennamen, v = [Schluessel, Name, Einheit, Nachkommastellen, Gruppe, Pruefstufe, binaer]
 static void h_api_meta() {
   if (!auth()) return;
-  static const char *const GDE[G_COUNT] = { "Akku", "Reichweite und Verbrauch", "Laden", "Reifen", "Karosserie und Innenraum", "Antrieb" };
-  static const char *const GEN[G_COUNT] = { "Battery", "Range and consumption", "Charging", "Tires", "Body and cabin", "Drivetrain" };
+  static const char *const GDE[G_COUNT] = { "Akku", "Reichweite und Verbrauch", "Laden", "Reifen", "Innenraum und Klima", "Antrieb" };
+  static const char *const GEN[G_COUNT] = { "Battery", "Range and consumption", "Charging", "Tires", "Cabin and climate", "Drivetrain" };
   bool en = cfg.lang == 1;
   String j = "{\"g\":[";
   for (int g = 0; g < G_COUNT; g++) {
@@ -541,6 +559,18 @@ static void h_refresh() {
   server.send(200, "application/json", "{\"ok\":1}");
 }
 
+static void h_live() {
+  if (!auth()) return;
+  if (server.arg("on") == "1") {
+    s_live_until = (millis() + WEB_LIVE_MAX_MS) | 1;
+    s_live_seen = millis();
+  } else {
+    s_live_until = 0;
+  }
+  i3_set_web_live(live_active());
+  server.send(200, "application/json", "{\"live\":" + String((live_left_ms() + 999) / 1000) + "}");
+}
+
 static void h_sohhist() {
   if (!auth()) return;
   server.sendHeader("Cache-Control", "no-store");
@@ -595,12 +625,14 @@ void web_begin() {
   server.on("/api/sohhist", HTTP_GET, h_sohhist);
   server.on("/reboot", HTTP_POST, h_reboot);
   server.on("/api/refresh", HTTP_POST, h_refresh);
+  server.on("/api/live", HTTP_POST, h_live);
   server.onNotFound(h_not_found);
   server.begin();
 }
 
 void web_loop() {
   server.handleClient();
+  i3_set_web_live(live_active());
   if (s_restart_pending && (int32_t)(millis() - s_restart_at) >= 0) {
     delay(100);
     ESP.restart();

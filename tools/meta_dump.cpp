@@ -10,8 +10,8 @@
 
 int main(int argc, char **argv) {
   bool en = argc > 1 && !strcmp(argv[1], "en");
-  static const char *const GDE[G_COUNT] = { "Akku", "Reichweite und Verbrauch", "Laden", "Reifen", "Karosserie und Innenraum", "Antrieb" };
-  static const char *const GEN[G_COUNT] = { "Battery", "Range and consumption", "Charging", "Tires", "Body and cabin", "Drivetrain" };
+  static const char *const GDE[G_COUNT] = { "Akku", "Reichweite und Verbrauch", "Laden", "Reifen", "Innenraum und Klima", "Antrieb" };
+  static const char *const GEN[G_COUNT] = { "Battery", "Range and consumption", "Charging", "Tires", "Cabin and climate", "Drivetrain" };
   printf("{\"g\":[");
   for (int g = 0; g < G_COUNT; g++) printf("%s\"%s\"", g ? "," : "", en ? GEN[g] : GDE[g]);
   printf("],\"v\":[");
