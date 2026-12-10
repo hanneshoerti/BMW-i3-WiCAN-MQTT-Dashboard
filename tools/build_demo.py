@@ -89,10 +89,10 @@ function api(){const a=JSON.parse(JSON.stringify(SC[sc])),v=a.v,s=(Date.now()-t0
  else{const k=sc=='chg3'?10.4:1.26;v.leistung=k+R(-0.04,0.04);v.strom=v.leistung*1000/v.spannung;v.soc=Math.min(100,v.soc+s/(sc=='chg3'?20:160))}
  a.live=left();return a}
 function hist(){const P=[],ch=sc=='chg'||sc=='chg3';
- for(let i=0;i<240;i++){const ago=(239-i)*30;if(ago>2400&&ago<3300)continue;const t=i/239;
+ for(let i=0;i<240;i++){const ago=(239-i)*30;if(ago>2400&&ago<3300){P.push([ago,null,null,0]);continue}const t=i/239;
   const soc=ch?62+32*t:81-18*t;
   const kw=ch?(sc=='chg3'?10.4:1.3)+0.1*Math.sin(i/5):(-12-10*Math.sin(i/7)-(i%17<4?6:0)+(i%23<3?14:0));
-  P.push([ago,Math.round(soc*10)/10,Math.round(kw*100)/100])}
+  P.push([ago,Math.round(soc*10)/10,Math.round(kw*100)/100,1])}
  return{step:30,p:P}}
 function scan(){return[{s:'Garage',r:-52,e:1},{s:'Zuhause',r:-71,e:1},{s:'Nachbar-5G',r:-84,e:1},{s:'Gast',r:-66,e:0}]}
 const J=o=>new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}});

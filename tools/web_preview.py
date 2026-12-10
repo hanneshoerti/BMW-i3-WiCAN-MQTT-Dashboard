@@ -196,12 +196,13 @@ class H(BaseHTTPRequestHandler):
             pts = []
             for i in range(240):
                 ago = (239 - i) * 30
-                if 2400 < ago < 3300:      # Luecke: Auto hat geschlafen
+                if 2400 < ago < 3300:      # Auto hat geschlafen: kein SOC, CAN still
+                    pts.append([ago, None, None, 0])
                     continue
                 t = i / 239
                 soc = 62 + 32 * t if CHARGING else 81 - 18 * t
                 kw = (1.3 + 0.1 * math.sin(i / 5)) if CHARGING else (-12 - 10 * math.sin(i / 7) - (6 if i % 17 < 4 else 0) + (14 if i % 23 < 3 else 0))
-                pts.append([ago, round(soc, 1), round(kw, 2)])
+                pts.append([ago, round(soc, 1), round(kw, 2), 1])
             self.send(json.dumps({"step": 30, "p": pts}), "application/json")
         elif p == "/api/dp":
             self.send(json.dumps(DP), "application/json")
