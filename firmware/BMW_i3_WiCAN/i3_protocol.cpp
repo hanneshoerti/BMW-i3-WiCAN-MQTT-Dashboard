@@ -5,10 +5,7 @@
  * deren Anzeige geprueft (BMW i3 94 Ah, Baujahr 2017). Beispielwerte stehen
  * jeweils im Kommentar.
  *
- * Ergaenzt um Kennungen aus OBDb (https://github.com/OBDb/BMW-i3, CC-BY-SA-4.0):
- * Lader Phase 2/3 und HV-Seite, Netzfrequenz, Pilotsignal, Tueren/Verriegelung,
- * Innentemperatur, Kilometerstand. Die Lader-Werte passen zu unseren eigenen
- * Mitschnitten; Tueren/Verriegelung sind am eigenen Auto noch nicht geprueft.
+ * Quellen und Pruefstand der einzelnen Kennungen: docs/protocol.md.
  */
 #include "i3_protocol.h"
 #include <string.h>
@@ -205,7 +202,7 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       out(V_CAP_MAX, u16(p, 5) / 100.0f);
       out(V_CAP, u16(p, 7) / 100.0f);
       out(V_C_AVG, u16(p, 13) / 10000.0f);
-      // Laut OBDb: ab Byte 21 Innenwiderstand (Faktor) min/max/Mittel, Zell-SOC min/max/Mittel (/100 %),
+      // Ab Byte 21 Innenwiderstand (Faktor) min/max/Mittel, Zell-SOC min/max/Mittel (/100 %),
       // Ruhespannung min/max/Mittel (/10000 V), ab Byte 39 Alterungsfaktor. FF FF = nicht verfuegbar.
       // Eigener Mitschnitt: Widerstand FF FF / FF FF / 23 44 (0,903), Zell-SOC 81,2 / 83,0 / 81,9 % (SOC HV 81,2),
       // Ruhespannung FF FF, Alterungsfaktor 23 44 (0,903)
@@ -223,7 +220,7 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       return true;
     case 0x420C: {  // 62 42 0C 00 91 00 85 00 91 00 91 -> Kombi 145, Comfort 133, ECO PRO 145, ECO PRO+ 145
       // Wert 1 = Anzeige im Kombi (aktueller Fahrmodus, vom Besitzer bestaetigt),
-      // Wert 2 = Comfort (so auch in OBDb), Werte 3-4 = ECO PRO / ECO PRO+ (vermutet).
+      // Wert 2 = Comfort, Werte 3-4 = ECO PRO / ECO PRO+ (vermutet).
       // Hauptreichweite "reichweite" = hoechster Wert der Fahrmodi (= ECO PRO+), stimmt auch,
       // falls die Zuordnung von ECO PRO / ECO PRO+ anders sein sollte
       if (!need(11)) return false;
@@ -248,7 +245,7 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       static const int ids[] = { V_DOOR_FA, V_DOOR_BF, V_DOOR_FA_R, V_DOOR_BF_R, V_HOOD, V_TRUNK };
       for (int k = 0; k < 6; k++)
         if (p[3 + k] <= 1) out(ids[k], (float)p[3 + k]);   // andere Werte = ungueltig
-      // Code laut OBDb-Beispielen 1 oder 2; 1 kam mit offener Heckklappe -> 1 = entriegelt,
+      // Code 1 oder 2; 1 kam mit offener Heckklappe -> 1 = entriegelt,
       // 2 = verriegelt (vorlaeufig, am eigenen Auto noch zu pruefen)
       out(V_LOCK_CODE, (float)p[10]);
       if (p[10] == 1) out(V_UNLOCKED, 1.0f);
@@ -273,14 +270,19 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       return true;
     case 0xDC98: case 0xDC99: case 0xDC9A: case 0xDC9B: {
       // 32 Bytes, z. B. 62 DC 98 78 05 4F 36 00 4D 08 0A D0 07 ... 05 00 -> 2,125 bar, 10 °C, Soll 2,0 bar, Batterie 5 Monate
-      // Druck und Solldruck sind Little Endian (Byte 8-9, 11-12, /1000 bar), Temperatur Byte 10, Batterie Byte 18-19
+      // Druck und Solldruck sind Little Endian (Byte 8-9, 11-12, /1000 bar), Temperatur Byte 10, Batterie Byte 18-19.
+      // Die Sensoren senden nur beim Fahren. Ohne aktuellen Messwert kommen Platzhalter (am eigenen Auto
+      // im Stand: 6,30 bar und 127 °C an allen Raedern) -> dann nur den Solldruck ausgeben.
       if (!need(20)) return false;
       int w = r.did - 0xDC98;   // 0 VL, 1 VR, 2 HL, 3 HR
-      int16_t tp = (int16_t)u16le(p, 8), ts = (int16_t)u16le(p, 11);
-      if (tp > 0 && tp < 10000) out(V_TP_FL + w, tp / 1000.0f);
-      if (ts > 0 && ts < 10000) out(V_TPS_FL + w, ts / 1000.0f);
-      if (tp > 0) out(V_TT_FL + w, (float)(int8_t)p[10]);
-      if (u16le(p, 18) != 0xFFFF) out(V_TPB_FL + w, (float)u16le(p, 18));
+      float tp = (int16_t)u16le(p, 8) / 1000.0f, ts = (int16_t)u16le(p, 11) / 1000.0f;
+      float tt = (float)(int8_t)p[10];
+      if (i3_val_plausible(V_TPS_FL + w, ts)) out(V_TPS_FL + w, ts);
+      if (i3_val_plausible(V_TP_FL + w, tp)) {
+        out(V_TP_FL + w, tp);
+        if (p[10] != 0x7F && i3_val_plausible(V_TT_FL + w, tt)) out(V_TT_FL + w, tt);
+        if (u16le(p, 18) != 0xFFFF) out(V_TPB_FL + w, (float)u16le(p, 18));
+      }
       return true;
     }
     case 0xD130:  // Parkbremse
@@ -296,7 +298,7 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(4)) return false;
       out(V_HVAC_OFF, p[3] ? 1.0f : 0.0f);
       return true;
-    case 0xDEA6:  // Motortemperatur 1 / 2: s16 x 39 / 2500 °C (laut OBDb)
+    case 0xDEA6:  // Motortemperatur 1 / 2: s16 x 39 / 2500 °C
       if (!need(7)) return false;
       out(V_EM_T1, s16(p, 3) * 39.0f / 2500.0f);
       out(V_EM_T2, s16(p, 5) * 39.0f / 2500.0f);
@@ -387,6 +389,12 @@ int i3_val_group(int id) {
   return G_CHARGE;
 }
 
+bool i3_val_plausible(int id, float v) {
+  if (id >= V_TP_FL && id <= V_TPS_RR) return v >= 0.5f && v <= 4.5f;   // Druck und Solldruck in bar
+  if (id >= V_TT_FL && id <= V_TT_RR) return v >= -40.0f && v <= 120.0f && v != 127.0f;
+  return true;
+}
+
 int i3_val_check(int id) {
   switch (id) {
     // mit electrified abgeglichen bzw. vom Besitzer bestaetigt
@@ -395,7 +403,7 @@ int i3_val_check(int id) {
     case V_CAP: case V_CAP_MIN: case V_CAP_MAX: case V_SOH: case V_OUT_T: case V_RANGE_KOMBI:
     case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
       return C_CHECKED;
-    // Umrechnung aus OBDb bzw. vermutet, passt zu unseren Mitschnitten
+    // Umrechnung vermutet, passt zu unseren Mitschnitten
     case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
     case V_CHG_HV_VOLT: case V_CHG_HV_CURR: case V_GRID_HZ: case V_CHG_DERATE:
     case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:

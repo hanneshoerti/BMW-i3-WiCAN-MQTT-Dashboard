@@ -4,9 +4,9 @@ Ermittelt aus einem Bluetooth-Mitschnitt der Android-App **electrified** (BMW i3
 und Wert für Wert mit deren Anzeige abgeglichen. Danach auf einem WiCAN-OBD mit rohen CAN-Frames nachgeprüft.
 Der Test `tools/test_protocol.cpp` spielt die echten Antworten durch die Firmware-Dekodierung.
 
-Ergänzt um Kennungen aus [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0): Lader Phase 2/3 und
-Hochvoltseite, Netzfrequenz, Pilotsignal, Türen/Verriegelung, Innentemperatur, Kilometerstand. Wo es eigene
-Mitschnitte gibt, sind sie dagegen geprüft (steht jeweils dabei).
+Einige Kennungen stammen aus [OBDb](https://github.com/OBDb/BMW-i3); die daraus übernommenen Angaben stehen unter
+[CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). Was am eigenen Auto geprüft ist, steht jeweils dabei,
+alles andere ist als *ungeprüft* markiert.
 
 *English: diagnostic identifiers (UDS ReadDataByIdentifier, service 0x22) of the BMW i3 high-voltage battery,
 instrument cluster, charger, doors and climate control, verified against the electrified app where noted.*
@@ -55,10 +55,10 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
-| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort (auch laut OBDb), `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet). Firmware: `reichweite` = höchster der drei Werte (= ECO PRO+) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
+| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort, `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet). Firmware: `reichweite` = höchster der drei Werte (= ECO PRO+) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
-| `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert) | OBDb: `00 01 E8 14` → 124 948 km |
-| `D107` | Geschwindigkeit (laut OBDb) | `u16[3] / 10` km/h, noch nicht ausgewertet | `00 00` im Stand |
+| `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert), ungeprüft | `00 01 E8 14` → 124 948 km |
+| `D107` | Geschwindigkeit (ungeprüft) | `u16[3] / 10` km/h, noch nicht ausgewertet | `00 00` im Stand |
 
 ## Ladeelektronik, Adresse `15`, Antwort `0x615`
 
@@ -78,7 +78,7 @@ Abgeglichen mit einem Mitschnitt beim AC-Laden (einphasig, 06.12.2026 17:34, App
 | `DE84` | Netzfrequenz ¹ | `u8[3] / 4` Hz | `C7` → 49,75 Hz | `00` |
 | | Leistungsgrenze des Laders ¹ | `u8[7]` % | `64` → 100 % | `64` |
 
-¹ Umrechnung aus OBDb, an diesen Mitschnitten geprüft (plausible Werte: HV-Spannung wie am Akku, 390 V × 3,3 A ≈
+¹ An diesen Mitschnitten geprüft (plausible Werte: HV-Spannung wie am Akku, 390 V × 3,3 A ≈
 1,3 kW bei 1,36 kW AC). Phase 2/3 ist noch nicht an einer dreiphasigen Wallbox geprüft.
 
 AC-Leistung = Spannung × Strom aller Phasen (230 V × 5,9 A = 1,36 kW, App: 1,4 kW).
@@ -96,9 +96,9 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
 ```
 
-## Kombiinstrument: weitere Kennungen (aus OBDb)
+## Kombiinstrument: weitere Kennungen (ungeprüft)
 
-| DID | Wert | Umrechnung | Beispiel (OBDb) |
+| DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
 | `D111` | Verbrauch (Basis der Reichweite), Nebenverbraucher | `u16[11] / 1000` kWh/100 km, `u16[13] / 100` kW (`u16[3..9]`: Reichweiten, nicht genutzt) | `3C 6F 00 2B` → 15,471 kWh/100 km, 0,43 kW |
 | `D129` | Bordcomputer Ø-Verbrauch, Ø-Geschwindigkeit (Fahrt) | `u16[3] / 10` kWh/100 km, `u16[5] / 100` km/h | `00 96 0E 4C` → 15,0 / 36,6 |
@@ -107,7 +107,7 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
 
 ## Akku: weitere Werte aus `DFA0`
 
-Laut OBDb, an unserem Mitschnitt geprüft (`FF FF` = nicht verfügbar, wird ignoriert):
+An unserem Mitschnitt geprüft (`FF FF` = nicht verfügbar, wird ignoriert):
 
 | Byte | Wert | Umrechnung | Eigener Mitschnitt |
 |---|---|---|---|
@@ -118,12 +118,12 @@ Laut OBDb, an unserem Mitschnitt geprüft (`FF FF` = nicht verfügbar, wird igno
 
 Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 
-## Reifen, Adresse `29`, Antwort `0x629` (aus OBDb)
+## Reifen, Adresse `29`, Antwort `0x629` (ungeprüft)
 
 `DC98` / `DC99` / `DC9A` / `DC9B` = vorne links / vorne rechts / hinten links / hinten rechts, je 32 Bytes.
 **Achtung: Druck und Solldruck sind Little Endian.**
 
-| Byte | Wert | Umrechnung | Beispiel (OBDb) |
+| Byte | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
 | `u8[7]` | Position des Sensors | | `00` |
 | `[8-9]` (LE) | Reifendruck | `/ 1000` bar | `4D 08` → 2,125 bar |
@@ -132,7 +132,7 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 | `u8[15]` | Empfang | % | `49` → 73 % |
 | `[18-19]` (LE) | Restlaufzeit der Sensorbatterie | Monate | `05 00` → 5 |
 
-## Weitere Kennungen (aus OBDb, ungeprüft, Seite „Mehr Werte“)
+## Weitere Kennungen (ungeprüft, Seite „Mehr Werte“)
 
 | Adresse | DID | Wert | Umrechnung |
 |---|---|---|---|
@@ -143,15 +143,15 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 | `1A` | `DEA6` | Motortemperatur 1 / 2 | `s16[3]`, `s16[5]` × 39 / 2500 °C |
 | `14` | `DEF5` | Ladestecker-Status, Kabel belastbar bis | `u8[3]`, `u8[4]` A (`FF` = kein Kabel) |
 
-## Ladebuchse, Adresse `14`, Antwort `0x614` (aus OBDb)
+## Ladebuchse, Adresse `14`, Antwort `0x614` (ungeprüft)
 
-| DID | Wert | Umrechnung | Beispiel (OBDb) |
+| DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
 | `DEF6` | Pilotsignal aktiv, Tastverhältnis, von der Wallbox erlaubter Strom | `u8[3]` 0/1, `u8[4]` %, `u8[5]` A | `01 43 28` → an, 67 %, 40 A |
 
-## Karosserie, Adresse `56`, Antwort `0x656` (aus OBDb, am eigenen Auto noch nicht geprüft)
+## Karosserie, Adresse `56`, Antwort `0x656` (ungeprüft)
 
-| DID | Wert | Umrechnung | Beispiel (OBDb) |
+| DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
 | `DCDD` | Tür Fahrer, Beifahrer, hinten Fahrer, hinten Beifahrer, Frontklappe, Heckklappe | `u8[3]` … `u8[8]`, 0 = zu, 1 = offen | `00 00 00 00 00 01` → Heckklappe offen |
 | | Heckscheibe | `u8[9]`, beim i3 immer `02`, nicht ausgewertet | |
@@ -160,15 +160,15 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 Die Zuordnung 1 = entriegelt, 2 = verriegelt ist abgeleitet und noch zu bestätigen. Die Firmware gibt den Rohwert
 zusätzlich als `verriegelung_code` aus.
 
-## Klimaautomatik, Adresse `78`, Antwort `0x678` (aus OBDb)
+## Klimaautomatik, Adresse `78`, Antwort `0x678` (ungeprüft)
 
-| DID | Wert | Umrechnung | Beispiel (OBDb) |
+| DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
 | `D85C` | Innentemperatur | `s8[3]` °C | `0C` → 12 °C |
 
 ## Ladeschnittstelle, Adresse `1A`, Antwort `0x61A`
 
-Laut OBDb ist Adresse `1A` die Antriebselektronik (EME); sie liefert u. a. die Restladezeit.
+Adresse `1A` ist vermutlich die Antriebselektronik (EME); sie liefert u. a. die Restladezeit.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|

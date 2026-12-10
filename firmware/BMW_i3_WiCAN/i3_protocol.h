@@ -22,12 +22,12 @@
 #define ECU_SME    0x07   // Batteriesteuergeraet (Hochvoltspeicher)
 #define ECU_KOMBI  0x60   // Kombiinstrument
 #define ECU_LADER  0x15   // Ladeelektronik (AC)
-#define ECU_LIM    0x1A   // liefert die Restladezeit (laut OBDb die Antriebselektronik EME)
-#define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox (laut OBDb)
-#define ECU_KAROS  0x56   // Tueren, Klappen, Zentralverriegelung (laut OBDb)
-#define ECU_KLIMA  0x78   // Klimaautomatik (laut OBDb)
-#define ECU_DSC    0x29   // Fahrdynamik, Reifendruck (laut OBDb)
-#define ECU_BDC    0x40   // Body Domain Controller (Fahrgestellnummer; Parkbremse, Klimakompressor laut OBDb)
+#define ECU_LIM    0x1A   // liefert die Restladezeit (vermutlich Antriebselektronik EME)
+#define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox
+#define ECU_KAROS  0x56   // Tueren, Klappen, Zentralverriegelung
+#define ECU_KLIMA  0x78   // Klimaautomatik
+#define ECU_DSC    0x29   // Fahrdynamik, Reifendruck
+#define ECU_BDC    0x40   // Body Domain Controller (Fahrgestellnummer; Parkbremse, Klimakompressor)
 
 // ---------------------------------------------------------------------
 // Messwerte
@@ -91,11 +91,13 @@ extern const ValDef I3_VALS[V_COUNT];
 
 // Gruppe fuer die Seite "Mehr Werte" und wie gut ein Wert geprueft ist
 enum ValGroup { G_BATT = 0, G_RANGE, G_CHARGE, G_TIRES, G_BODY, G_DRIVE, G_COUNT };
-enum ValCheck { C_OPEN = 0,      // nur aus OBDb, am eigenen Auto noch nicht geprueft
-                C_PLAUSIBLE,     // Umrechnung aus OBDb, passt zu unseren Mitschnitten
+enum ValCheck { C_OPEN = 0,      // am eigenen Auto noch nicht geprueft
+                C_PLAUSIBLE,     // Umrechnung vermutet, passt zu unseren Mitschnitten
                 C_CHECKED };     // mit der App electrified bzw. vom Besitzer bestaetigt
 int i3_val_group(int id);
 int i3_val_check(int id);
+// Wert realistisch? (z. B. Reifendruck 0,5-4,5 bar). Steuergeraete melden ohne Messwert Platzhalter.
+bool i3_val_plausible(int id, float v);
 
 // ---------------------------------------------------------------------
 // Anfragen

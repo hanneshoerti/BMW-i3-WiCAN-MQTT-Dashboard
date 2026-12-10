@@ -5,8 +5,7 @@
  * (06.12.2026, ca. 15:05:50 - 15:06:02). Die erwarteten Werte zeigte die App
  * zur selben Zeit an.
  *
- * Dazu einige Antworten aus OBDb (https://github.com/OBDb/BMW-i3, CC-BY-SA-4.0,
- * Testfaelle anderer i3) fuer Tueren, Pilotsignal, Innentemperatur, Kilometerstand.
+ * Dazu Beispielantworten anderer i3 aus OBDb (https://github.com/OBDb/BMW-i3, CC-BY-SA-4.0).
  *
  *   g++ -std=c++17 -I../firmware/BMW_i3_WiCAN test_protocol.cpp ../firmware/BMW_i3_WiCAN/i3_protocol.cpp -o t && ./t
  */
@@ -67,7 +66,7 @@ int main() {
     // DE84 beim selben Ladevorgang (Antwort aus docs/protocol.md, in ISO-TP-Frames zerlegt)
     { "Netz",         { "F1 10 13 62 DE 84 C7 00", "F1 21 01 5E 64 00 00 00", "F1 22 00 02 00 00 00 00",
                         "F1 23 00 00 FF FF FF FF" } },
-    // OBDb-Testfaelle (andere i3): Heckklappe offen + Code 1, Pilotsignal 40 A, 12 °C innen, 124948 km
+    // Beispielantworten anderer i3: Heckklappe offen + Code 1, Pilotsignal 40 A, 12 °C innen, 124948 km
     { "Tueren",       { "F1 10 0F 62 DC DD 00 00", "F1 21 00 00 00 01 02 01", "F1 22 00 00 00 00 FF FF" } },
     { "Pilotsignal",  { "F1 10 0A 62 DE F6 01 43", "F1 21 28 00 03 E8 57 FF" } },
     { "Innentemp",    { "F1 04 62 D8 5C 0C FF FF" } },
@@ -118,7 +117,7 @@ int main() {
     { V_CHG_HV_VOLT, 390.6f, 0.05f }, { V_CHG_HV_CURR, 3.3f, 0.05f },
     { V_AC_VOLT2, 0.0f, 0.01f }, { V_AC_VOLT3, 0.0f, 0.01f }, { V_AC_CURR2, 0.0f, 0.01f }, { V_AC_CURR3, 0.0f, 0.01f },
     { V_GRID_HZ, 49.75f, 0.01f }, { V_CHG_DERATE, 100.0f, 0.01f },
-    // OBDb
+    // Beispielantworten anderer i3
     { V_DOOR_FA, 0.0f, 0.01f }, { V_DOOR_BF, 0.0f, 0.01f }, { V_DOOR_FA_R, 0.0f, 0.01f }, { V_DOOR_BF_R, 0.0f, 0.01f },
     { V_HOOD, 0.0f, 0.01f }, { V_TRUNK, 1.0f, 0.01f }, { V_LOCK_CODE, 1.0f, 0.01f }, { V_UNLOCKED, 1.0f, 0.01f },
     { V_PILOT_ON, 1.0f, 0.01f }, { V_PILOT_A, 40.0f, 0.01f },
@@ -144,7 +143,22 @@ int main() {
   printf("%-16s %10.3f %s  (App: 1.4)\n", "ac_leistung", acp, std::fabs(acp - 1.4f) < 0.05f ? "OK " : "FALSCH");
   if (std::fabs(acp - 1.4f) >= 0.05f) errors++;
 
-  // Zweiter OBDb-Fall: alles zu, Code 2 -> verriegelt
+  // Reifen ohne aktuellen Messwert (wie am eigenen Auto im Stand: 6,30 bar, 127 °C): nur der Solldruck zaehlt
+  {
+    IsoTpRx rx;
+    isotp_reset(rx);
+    for (const char *f : { "F1 10 20 62 DC 99 78 05", "F1 21 4F 36 00 9C 18 7F", "F1 22 A6 09 00 8C 49 00",
+                           "F1 23 00 01 00 00 00 01", "F1 24 FF FF 19 03 00 FF", "F1 25 FF 00 00 FF FF FF" }) {
+      auto d = hex(f);
+      isotp_feed(rx, d.data(), (int)d.size());
+    }
+    i3_decode(find_req("Reifen VR"), rx.buf, rx.len, sink, nullptr);
+    bool ok = !g_have[V_TP_FR] && !g_have[V_TT_FR] && !g_have[V_TPB_FR] && g_have[V_TPS_FR] && std::fabs(g_val[V_TPS_FR] - 2.47f) < 0.001f;
+    printf("%-16s %s  (Platzhalter verworfen, Soll 2,47 bar)\n", "reifen_vr", ok ? "OK " : "FALSCH");
+    if (!ok) errors++;
+  }
+
+  // Zweiter Fall: alles zu, Code 2 -> verriegelt
   {
     IsoTpRx rx;
     isotp_reset(rx);
@@ -155,7 +169,7 @@ int main() {
     g_have[V_UNLOCKED] = false;
     i3_decode(find_req("Tueren"), rx.buf, rx.len, sink, nullptr);
     bool ok = g_have[V_UNLOCKED] && g_val[V_UNLOCKED] == 0.0f && g_val[V_TRUNK] == 0.0f;
-    printf("%-16s %10.3f %s  (OBDb: verriegelt)\n", "entriegelt", g_val[V_UNLOCKED], ok ? "OK " : "FALSCH");
+    printf("%-16s %10.3f %s  (erwartet: verriegelt)\n", "entriegelt", g_val[V_UNLOCKED], ok ? "OK " : "FALSCH");
     if (!ok) errors++;
   }
 
