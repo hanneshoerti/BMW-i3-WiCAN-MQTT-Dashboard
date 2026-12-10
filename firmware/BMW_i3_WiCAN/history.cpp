@@ -3,6 +3,10 @@
  */
 #include "history.h"
 #include "i3_can.h"
+#include "net.h"
+#include "i18n.h"
+#include <Preferences.h>
+#include <time.h>
 
 #define HIST_STEP_MS  30000
 #define HIST_LEN      240      // 240 x 30 s = 2 h
@@ -17,7 +21,10 @@ static Sample s_buf[HIST_LEN];
 static int s_head = 0, s_count = 0;
 static uint32_t s_last = 0;
 
+static void soh_loop();
+
 void history_loop() {
+  soh_loop();
   uint32_t now = millis();
   if (s_last && now - s_last < HIST_STEP_MS) return;
   s_last = now;
@@ -43,6 +50,101 @@ String history_json() {
     char b[40];
     if (s.kw100 == 32767) snprintf(b, sizeof(b), "%s[%lu,%.1f,null]", i ? "," : "", (unsigned long)(now - s.t), s.soc10 / 10.0f);
     else snprintf(b, sizeof(b), "%s[%lu,%.1f,%.2f]", i ? "," : "", (unsigned long)(now - s.t), s.soc10 / 10.0f, s.kw100 / 100.0f);
+    j += b;
+  }
+  j += "]}";
+  return j;
+}
+
+// ---------------------------------------------------------------------
+// Langzeit-Verlauf SOH / Kapazitaet
+// ---------------------------------------------------------------------
+#define SOH_MAX        400                  // Punkte (je 5 Bytes im Flash)
+#define SOH_DAY0       19358                // 01.01.2023 in Tagen seit 1970 (Tage passen so in 16 Bit)
+#define SOH_CHECK_MS   60000
+#define SOH_SAVE_MS    3600000UL            // Aenderungen am selben Tag hoechstens stuendlich sichern
+#define SOH_MAX_AGE    600000UL             // nur frisch gelesene Werte (nicht aus dem Flash)
+
+struct __attribute__((packed)) SohPt {
+  uint16_t day;     // Tage seit SOH_DAY0
+  uint8_t soh;      // %
+  uint16_t cap;     // Kapazitaet x 100 (Ah)
+};
+
+static SohPt s_soh[SOH_MAX];
+static int s_soh_n = -1;   // -1 = noch nicht geladen
+static bool s_soh_dirty = false;
+static uint32_t s_soh_saved = 0, s_soh_check = 0;
+
+static void soh_load() {
+  s_soh_n = 0;
+  Preferences p;
+  if (!p.begin("i3soh", true)) return;
+  size_t n = p.getBytesLength("d");
+  if (n && n % sizeof(SohPt) == 0 && n <= sizeof(s_soh)) {
+    p.getBytes("d", s_soh, n);
+    s_soh_n = n / sizeof(SohPt);
+  }
+  p.end();
+}
+
+void soh_history_store() {
+  if (s_soh_n <= 0 || !s_soh_dirty) return;
+  Preferences p;
+  if (!p.begin("i3soh", false)) return;
+  p.putBytes("d", s_soh, s_soh_n * sizeof(SohPt));
+  p.end();
+  s_soh_dirty = false;
+  s_soh_saved = millis();
+}
+
+// Speicher voll: neuere Haelfte bleibt taeglich, von der aelteren nur jeder zweite Punkt
+static void soh_thin() {
+  int half = SOH_MAX / 2, w = 0;
+  for (int i = 0; i < half; i += 2) s_soh[w++] = s_soh[i];
+  for (int i = half; i < s_soh_n; i++) s_soh[w++] = s_soh[i];
+  s_soh_n = w;
+}
+
+static void soh_loop() {
+  uint32_t now = millis();
+  if (s_soh_check && now - s_soh_check < SOH_CHECK_MS) return;
+  s_soh_check = now;
+  if (s_soh_n < 0) soh_load();
+  if (s_soh_dirty && now - s_soh_saved >= SOH_SAVE_MS) soh_history_store();
+  if (!net_time_valid()) return;
+  float soh, cap;
+  uint32_t a1, a2;
+  if (!i3_get(V_SOH, soh, &a1) || a1 > SOH_MAX_AGE || !i3_get(V_CAP, cap, &a2) || a2 > SOH_MAX_AGE) return;
+  if (soh < 30 || soh > 120 || cap < 10 || cap > 300) return;   // unplausibel
+  long d = (long)(time(nullptr) / 86400) - SOH_DAY0;
+  if (d < 0 || d > 65000) return;
+  SohPt pt = { (uint16_t)d, (uint8_t)lroundf(soh), (uint16_t)lroundf(cap * 100.0f) };
+  if (s_soh_n > 0 && s_soh[s_soh_n - 1].day == pt.day) {
+    SohPt &last = s_soh[s_soh_n - 1];
+    if (last.soh != pt.soh || last.cap != pt.cap) {
+      last = pt;
+      s_soh_dirty = true;
+    }
+    return;
+  }
+  if (s_soh_n >= SOH_MAX) soh_thin();
+  s_soh[s_soh_n++] = pt;
+  s_soh_dirty = true;
+  soh_history_store();   // neuer Tag: gleich sichern
+  log_event(TXT("Akku-Verlauf: Punkt für heute gespeichert (SOH %d %%, %.2f Ah)", "Battery history: point saved for today (SOH %d %%, %.2f Ah)"),
+            pt.soh, pt.cap / 100.0f);
+}
+
+String soh_history_json() {
+  if (s_soh_n < 0) soh_load();
+  String j;
+  j.reserve(s_soh_n * 20 + 16);
+  j = "{\"p\":[";
+  for (int i = 0; i < s_soh_n; i++) {
+    char b[40];
+    snprintf(b, sizeof(b), "%s[%u,%u,%.2f]", i ? "," : "", (unsigned)(s_soh[i].day + SOH_DAY0), (unsigned)s_soh[i].soh,
+             s_soh[i].cap / 100.0f);
     j += b;
   }
   j += "]}";

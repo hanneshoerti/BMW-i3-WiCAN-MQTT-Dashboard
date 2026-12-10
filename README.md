@@ -6,10 +6,14 @@ Batteriegesundheit (SOH), Temperaturen und Zellspannungen landen per MQTT in **H
 Discovery) oder **ioBroker**. Dazu gibt es eine Weboberfläche mit Live-Dashboard und optional ein AMOLED-Display
 als Zusatzinstrument im Auto. **Deutsch und Englisch**, umschaltbar in den Einstellungen.
 
+**[Live-Demo der Weboberfläche](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** mit Beispieldaten:
+Standheizung, Fahrt, Laden ein- und dreiphasig, ohne Adapter und ohne Auto.
+
 *English: Custom firmware for the MeatPi WiCAN-OBD (ESP32-C3, not Pro) that reads the BMW i3 (I01) high-voltage
 battery and publishes SOC, range, power, SOH, temperatures and cell voltages via MQTT with Home Assistant
 auto-discovery (works with ioBroker too). Includes a live web dashboard and an optional AMOLED display.
 **German and English**, switchable in the settings.
+[Live demo of the web interface](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/) with sample data.
 [English summary below](#english).*
 
 <p align="center"><img src="docs/overview.svg" alt="Übersicht" width="860"></p>
@@ -49,7 +53,8 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
 (Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Akku-Alterung, Verbrauch und
-Nebenverbraucher, Reifendruck mit Solldruck, Türen und Verriegelung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
+Nebenverbraucher, Reifendruck mit Solldruck, Türen und Verriegelung, Verlauf der letzten 2 Stunden und Akku-Verlauf
+(SOH und Kapazität, ein Punkt pro Tag, dauerhaft gespeichert; braucht die Uhrzeit über das Heim-WLAN). Beim Laden wird alles grün,
 der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
 bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen. Die Seite **Mehr Werte** zeigt alle Werte nach Gruppen
 und markiert, welche schon geprüft sind und welche nur aus OBDb stammen.
@@ -294,6 +299,8 @@ Tests und Werkzeuge in [`tools/`](tools):
 |---|---|
 | `test_protocol.cpp` | prüft ISO-TP und Umrechnungen gegen den echten Mitschnitt |
 | `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots) |
+| `build_demo.py` | baut die Online-Demo (statische Seiten, GitHub Pages über `.github/workflows/pages.yml`) |
+| `meta_dump.cpp` | Beschreibung aller Werte wie `/api/meta` (für Vorschau und Demo) |
 | `render_dashboard.sh` | rendert die Display-Ansichten mit LVGL am PC |
 | `fetch_display_libs.sh` | holt die Display-Bibliotheken (Waveshare-Paket, ArduinoJson) |
 | `make_bins.sh` | erzeugt die Dateien in `bin/` aus den Builds |

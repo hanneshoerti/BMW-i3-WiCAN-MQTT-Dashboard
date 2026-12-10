@@ -541,6 +541,12 @@ static void h_refresh() {
   server.send(200, "application/json", "{\"ok\":1}");
 }
 
+static void h_sohhist() {
+  if (!auth()) return;
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", soh_history_json());
+}
+
 static void h_hist() {
   if (!auth()) return;
   server.sendHeader("Cache-Control", "no-store");
@@ -586,6 +592,7 @@ void web_begin() {
   server.on("/api/home", HTTP_GET, h_api_home);
   server.on("/scan", HTTP_GET, h_scan);
   server.on("/api/hist", HTTP_GET, h_hist);
+  server.on("/api/sohhist", HTTP_GET, h_sohhist);
   server.on("/reboot", HTTP_POST, h_reboot);
   server.on("/api/refresh", HTTP_POST, h_refresh);
   server.onNotFound(h_not_found);
