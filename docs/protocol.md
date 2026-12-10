@@ -57,7 +57,7 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 |---|---|---|---|
 | `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort, `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet). Firmware: `reichweite` = höchster der drei Werte (= ECO PRO+) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
-| `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert), ungeprüft | `00 01 E8 14` → 124 948 km |
+| `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert), am Auto geprüft | `00 01 E8 14` → 124 948 km |
 | `D107` | Geschwindigkeit (ungeprüft) | `u16[3] / 10` km/h, noch nicht ausgewertet | `00 00` im Stand |
 
 ## Ladeelektronik, Adresse `15`, Antwort `0x615`
@@ -96,7 +96,9 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
 ```
 
-## Kombiinstrument: weitere Kennungen (ungeprüft)
+## Kombiinstrument: weitere Kennungen
+
+Verbrauch, Nebenverbraucher und Bordcomputer am Auto des Besitzers geprüft (Dez. 2026), Geschwindigkeit noch nicht.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
@@ -136,14 +138,14 @@ Im Stand ohne aktuellen Messwert kommen Platzhalter (6,30 bar, 127 °C), die ver
 | `u8[15]` | Empfang | % | `49` → 73 % |
 | `[18-19]` (LE) | Restlaufzeit der Sensorbatterie | Monate | `05 00` → 5 |
 
-## Weitere Kennungen (Seite „Mehr Werte“, ungeprüft außer Motortemperatur)
+## Weitere Kennungen (Seite „Mehr Werte“, ungeprüft außer Motortemperatur und fahrbereit)
 
 | Adresse | DID | Wert | Umrechnung |
 |---|---|---|---|
 | `40` | `D130` | Parkbremse | `u8[3]` 0/1 |
 | `40` | `D906` | Klimakompressor Status / Leistung | `u8[4]`, `u8[5]` % |
 | `78` | `D92C` | Klima aus | `u8[3]` 0/1 |
-| `1A` | `DE00` | Lader verbunden, fahrbereit (auch SOC, Min-SOC) | `u8[6]`, `u8[8]` |
+| `1A` | `DE00` | Lader verbunden, fahrbereit (fahrbereit geprüft; auch SOC, Min-SOC) | `u8[6]`, `u8[8]` |
 | `1A` | `DEA6` | Motortemperatur 1 / 2 (geprüft, plausibel nach der Fahrt) | `s16[3]`, `s16[5]` × 39 / 2500 °C |
 | `14` | `DEF5` | Ladestecker-Status, Kabel belastbar bis | `u8[3]`, `u8[4]` A (`FF` = kein Kabel) |
 
