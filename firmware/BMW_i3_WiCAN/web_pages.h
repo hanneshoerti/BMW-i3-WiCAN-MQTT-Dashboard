@@ -131,6 +131,8 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
 .kv div span{display:block;color:var(--mute);font-size:13px}.kv div b{font:600 26px/1.2 var(--disp)}
 .kv div b small{font-size:.55em;color:var(--mute);font-weight:500;margin-left:3px}
+.kv div b.txt{font:600 19px/1.35 var(--disp);white-space:nowrap}
+.kv div span em{font-style:normal}
 /* Batterie */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid2 .card{margin:0}
@@ -191,9 +193,19 @@ details table{margin-top:10px}
  <h2>{{ac_charging}}</h2>
  <div class='kv'>
   <div><span>{{power}}</span><b id='c_p'>--<small>kW</small></b></div>
-  <div><span>{{ac_volt}} ({{phase1}})</span><b id='c_u'>--<small>V</small></b></div>
-  <div><span>{{ac_curr}} ({{phase1}})</span><b id='c_i'>--<small>A</small></b></div>
+  <div><span>{{ac_volt}} <em id='c_ul'>({{phase1}})</em></span><b id='c_u'>--<small>V</small></b></div>
+  <div><span>{{ac_curr}} <em id='c_il'>({{phase1}})</em></span><b id='c_i'>--<small>A</small></b></div>
   <div><span>{{chg_end}}</span><b id='c_e'>--</b><span id='c_r'></span></div>
+  <div><span>{{wallbox}}</span><b id='c_w'>--<small>A</small></b></div>
+  <div><span>{{grid}}</span><b id='c_hz'>--<small>Hz</small></b></div>
+ </div>
+</section>
+<section class='card'>
+ <div class='kv'>
+  <div><span>{{lock}}</span><b class='txt' id='lk'>--</b></div>
+  <div><span>{{doors}}</span><b class='txt' id='dr'>--</b></div>
+  <div><span>{{inside}}</span><b id='itmp'>--<small>°C</small></b></div>
+  <div><span>{{odometer}}</span><b id='odo'>--<small>km</small></b></div>
  </div>
 </section>
 <div class='grid2'>
@@ -273,14 +285,13 @@ function upd(d){last=Date.now();const v=d.v;
  const r=d.chgend==null?v.restladezeit:(d.chgend>=0?Math.round(d.chgend/60):0);let end='';if(ch&&r>0)end=new Date(Date.now()+r*60000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'});
  $('state').innerHTML=ch?'{{charging_with}}'.replace('%s','<b>'+f(v.ac_leistung>0?v.ac_leistung:v.leistung,1)+' kW</b>')+(end?' – '+'{{done_at}}'.replace('%s','<b>'+end+'</b>'):''):(d.awake?'&nbsp;':'{{car_sleeps}}');
  if(d.socest)$('state').innerHTML+=" <span style='color:var(--mute)'>· {{soc_est}}</span>";
- // Reichweite
- // Gross: die hoechste Reichweite (ECO PRO+), nicht der gerade im Tacho angezeigte Wert
- const md=[v.reichweite_comfort,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);
- const best=ok.length?Math.max(...ok,v.reichweite??0):v.reichweite;
- $('rw').textContent=best==null?'--':Math.round(best);
+ // Reichweite: gross die Comfort-Reichweite (Hauptreichweite), darunter alle Fahrmodi
+ const md=[v.reichweite,v.reichweite_ecopro,v.reichweite_ecoproplus],ok=md.filter(x=>x!=null),mx=Math.max(1,...ok);
+ const rw=v.reichweite,rk=v.reichweite_kombi;
+ $('rw').textContent=rw==null?'--':Math.round(rw);
  md.forEach((x,i)=>{const e=$('m'+i);e.lastElementChild.textContent=x==null?'--':Math.round(x);e.querySelector('i').style.width=(x==null?0:x/mx*100)+'%';
-  e.classList.toggle('cur',x!=null&&best!=null&&Math.round(x)==Math.round(best))});
- $('out').textContent=v.reichweite==null||best==null||Math.round(best)==Math.round(v.reichweite)?'':'{{in_cluster}}'.replace('%s',Math.round(v.reichweite));
+  e.classList.toggle('cur',i==0&&x!=null)});
+ $('out').textContent=rk==null||rw==null||Math.round(rk)==Math.round(rw)?'':'{{in_cluster}}'.replace('%s',Math.round(rk));
  // Leistung: positiv = in den Akku
  const p=v.leistung,pf=$('pfill');
  if(p!=null){num('pv',Math.abs(p),Math.abs(p)<10?2:1);const x=Math.max(PMIN,Math.min(PMAX,-p));
@@ -290,8 +301,21 @@ function upd(d){last=Date.now();const v=d.v;
  else{$('pv').firstChild.nodeValue='--';pf.style.width=0;$('pdir').innerHTML='&nbsp;'}
  // Laden
  $('chg').classList.toggle('on',!!ch);
- if(ch){num('c_p',v.ac_leistung,2);num('c_u',v.ac_spannung,0);num('c_i',v.ac_strom,1);
+ if(ch){num('c_p',v.ac_leistung,2);
+  // Mehrphasig: Werte aller Phasen mit Spannung nebeneinander
+  const ph=[1,2,3].filter(k=>k==1||(v['ac_spannung_'+k]||0)>50),multi=ph.length>1,
+   pv=(b,k,d)=>{const x=v[k==1?b:b+'_'+k];return x==null?'--':f(x,d)};
+  $('c_u').firstChild.nodeValue=ph.map(k=>pv('ac_spannung',k,0)).join(' / ');$('c_i').firstChild.nodeValue=ph.map(k=>pv('ac_strom',k,1)).join(' / ');
+  ['c_u','c_i'].forEach(id=>{$(id).classList.toggle('txt',multi);$(id).parentNode.style.gridColumn=multi?'span 2':''});
+  $('c_ul').textContent=$('c_il').textContent=multi?'('+ph.map(k=>'L'+k).join('/')+')':'({{phase1}})';
+  num('c_w',v.wallbox_strom>0?v.wallbox_strom:null,0);num('c_hz',v.netzfrequenz>0?v.netzfrequenz:null,2);
   $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
+ // Tueren, Klappen, Zentralverriegelung, Innenraum
+ {const lk=$('lk');lk.textContent=v.entriegelt==null?'--':v.entriegelt?'{{unlocked}}':'{{locked}}';lk.style.color=v.entriegelt?'var(--warn)':'';
+  const DN=[['tuer_fahrer','{{d_fa}}'],['tuer_beifahrer','{{d_bf}}'],['tuer_fahrer_hinten','{{d_fah}}'],['tuer_beifahrer_hinten','{{d_bfh}}'],['frontklappe','{{d_front}}'],['heckklappe','{{d_trunk}}']];
+  const kn=DN.filter(x=>v[x[0]]!=null),op=kn.filter(x=>v[x[0]]>0).map(x=>x[1]),dr=$('dr');
+  dr.textContent=!kn.length?'--':op.length?'{{open_}}'.replace('%s',op.join(', ')):'{{all_closed}}';dr.style.color=op.length?'var(--warn)':'';
+  num('itmp',v.innentemp,0);$('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG)}
  // Batterie
  num('soh',v.soh,0);if(v.soh!=null)bar('b_soh',v.soh/100,hc(v.soh));
  $('s_soh').textContent=v.soh==null?'':v.soh>=80?'{{soh_good}}':v.soh>=70?'{{soh_mid}}':'{{soh_low}}';

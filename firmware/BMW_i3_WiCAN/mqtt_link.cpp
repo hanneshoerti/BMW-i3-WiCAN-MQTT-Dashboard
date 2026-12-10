@@ -23,7 +23,7 @@ static uint32_t s_last_try = 0;
 static uint32_t s_last_status = 0;
 static uint32_t s_last_full = 0;
 static uint32_t s_last_flush = 0;
-static uint32_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet
+static uint64_t s_pending = 0;     // geaenderte Werte, noch nicht gesendet (Bit = ValId)
 static bool s_disc_cleared = false;
 static bool s_last_awake = false, s_last_charging = false, s_last_can = false;
 static int s_last_bus = -1;
@@ -81,6 +81,12 @@ static const ExtraDef EXTRAS[] = {
 };
 static const int EXTRA_COUNT = sizeof(EXTRAS) / sizeof(EXTRAS[0]);
 
+// Entitaeten aelterer Firmware-Versionen, die es nicht mehr gibt: Discovery und Wert loeschen,
+// damit in Home Assistant keine verwaisten Sensoren stehen bleiben
+static const char *const OBSOLETE[] = {
+  "reichweite_comfort",   // bis 1.5.x; Comfort ist seit 1.6.0 die Hauptreichweite "reichweite"
+};
+
 static String disc_topic(const char *comp, const char *key) {
   return String("homeassistant/") + comp + "/" + mqtt_device_id() + "/" + key + "/config";
 }
@@ -95,31 +101,43 @@ static String device_json() {
 }
 
 static void publish_entity(const char *comp, const char *key, const char *name, const char *unit,
-                           const char *dev_class, const char *icon, bool diag, bool measurement) {
+                           const char *dev_class, const char *icon, bool diag, const char *stat_cla,
+                           bool bin01 = false) {
   String id = mqtt_device_id();
   String p = "{\"name\":\"" + String(name) + "\",\"uniq_id\":\"" + id + "_" + key + "\","
              "\"stat_t\":\"" + tp(key) + "\",";
+  if (bin01) p += "\"pl_on\":\"1\",\"pl_off\":\"0\",";   // Messwerte als 0/1
   if (unit) p += "\"unit_of_meas\":\"" + String(unit) + "\",";
   if (dev_class) p += "\"dev_cla\":\"" + String(dev_class) + "\",";
   if (icon) p += "\"ic\":\"" + String(icon) + "\",";
-  if (measurement) p += "\"stat_cla\":\"measurement\",";
+  if (stat_cla) p += "\"stat_cla\":\"" + String(stat_cla) + "\",";
   if (diag) p += "\"ent_cat\":\"diagnostic\",";
   p += device_json() + "}";
   s_mqtt.publish(disc_topic(comp, key).c_str(), p.c_str(), true);
   s_mqtt.loop();
 }
 
+static void clear_obsolete();
+
 static void publish_discovery() {
   bool en = cfg.lang == 1;
   for (int i = 0; i < V_COUNT; i++) {
     const ValDef &d = I3_VALS[i];
-    publish_entity("sensor", d.key, en ? d.name_en : d.name_de, d.unit, d.dev_class, d.icon, d.diag, true);
+    const char *name = en ? d.name_en : d.name_de;
+    if (d.binary) {
+      publish_entity("binary_sensor", d.key, name, nullptr, d.dev_class, d.icon, d.diag, nullptr, true);
+    } else {
+      // Kilometerstand steigt nur: fuer die HA-Statistik "total_increasing"
+      const char *sc = i == V_ODO ? "total_increasing" : "measurement";
+      publish_entity("sensor", d.key, name, d.unit, d.dev_class, d.icon, d.diag, sc);
+    }
   }
   for (int i = 0; i < EXTRA_COUNT; i++) {
     const ExtraDef &e = EXTRAS[i];
     bool meas = !strcmp(e.comp, "sensor") && e.unit && strcmp(e.key, "uptime");
-    publish_entity(e.comp, e.key, en ? e.en : e.de, e.unit, e.dev_class, e.icon, e.diag, meas);
+    publish_entity(e.comp, e.key, en ? e.en : e.de, e.unit, e.dev_class, e.icon, e.diag, meas ? "measurement" : nullptr);
   }
+  clear_obsolete();
   // Verbindungsstatus des Adapters selbst
   String id = mqtt_device_id();
   // Status kann online / sleep / offline sein -> per Template auf ON/OFF abbilden
@@ -130,8 +148,18 @@ static void publish_discovery() {
   log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
+static void clear_obsolete() {
+  for (const char *k : OBSOLETE) {
+    s_mqtt.publish(disc_topic("sensor", k).c_str(), "", true);
+    s_mqtt.publish(tp(k).c_str(), "", true);   // gespeicherten (retained) Wert loeschen
+    s_mqtt.loop();
+  }
+}
+
 static void clear_discovery() {
-  for (int i = 0; i < V_COUNT; i++) s_mqtt.publish(disc_topic("sensor", I3_VALS[i].key).c_str(), "", true);
+  for (int i = 0; i < V_COUNT; i++)
+    s_mqtt.publish(disc_topic(I3_VALS[i].binary ? "binary_sensor" : "sensor", I3_VALS[i].key).c_str(), "", true);
+  clear_obsolete();
   for (int i = 0; i < EXTRA_COUNT; i++) s_mqtt.publish(disc_topic(EXTRAS[i].comp, EXTRAS[i].key).c_str(), "", true);
   s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), "", true);
 }
@@ -139,9 +167,9 @@ static void clear_discovery() {
 // ---------------------------------------------------------------------
 // Werte senden
 // ---------------------------------------------------------------------
-static void publish_values(uint32_t mask) {
+static void publish_values(uint64_t mask) {
   for (int i = 0; i < V_COUNT; i++) {
-    if (!(mask & (1u << i))) continue;
+    if (!(mask & (1ull << i))) continue;
     float v;
     if (i3_get(i, v)) pub(tp(I3_VALS[i].key), fmt(v, I3_VALS[i].decimals));
     s_mqtt.loop();
@@ -208,7 +236,7 @@ static bool try_connect() {
     clear_discovery();
     s_disc_cleared = true;
   }
-  publish_values(0xFFFFFFFF);
+  publish_values(~0ull);
   publish_status();
   s_last_status = s_last_full = millis();
   return true;
@@ -245,7 +273,7 @@ void mqtt_loop() {
 
   if (s_pending && now - s_last_flush >= DIRTY_FLUSH_MS) {
     s_last_flush = now;
-    uint32_t m = s_pending;
+    uint64_t m = s_pending;
     s_pending = 0;
     publish_values(m);
   }
@@ -256,7 +284,7 @@ void mqtt_loop() {
   }
   if (now - s_last_full >= FULL_REFRESH_MS) {
     s_last_full = now;
-    publish_values(0xFFFFFFFF);
+    publish_values(~0ull);
   }
 }
 

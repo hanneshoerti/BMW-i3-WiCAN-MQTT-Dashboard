@@ -4,8 +4,12 @@ Ermittelt aus einem Bluetooth-Mitschnitt der Android-App **electrified** (BMW i3
 und Wert für Wert mit deren Anzeige abgeglichen. Danach auf einem WiCAN-OBD mit rohen CAN-Frames nachgeprüft.
 Der Test `tools/test_protocol.cpp` spielt die echten Antworten durch die Firmware-Dekodierung.
 
+Ergänzt um Kennungen aus [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0): Lader Phase 2/3 und
+Hochvoltseite, Netzfrequenz, Pilotsignal, Türen/Verriegelung, Innentemperatur, Kilometerstand. Wo es eigene
+Mitschnitte gibt, sind sie dagegen geprüft (steht jeweils dabei).
+
 *English: diagnostic identifiers (UDS ReadDataByIdentifier, service 0x22) of the BMW i3 high-voltage battery,
-instrument cluster and charger, verified against the electrified app.*
+instrument cluster, charger, doors and climate control, verified against the electrified app where noted.*
 
 ## Grundlagen
 
@@ -51,9 +55,10 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
-| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort, `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der drei vermutet) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
+| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` **Comfort** (auch laut OBDb; Firmware: `reichweite`), `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
-| `D107` | vermutlich Geschwindigkeit | offen (`00 00` im Stand) | |
+| `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert) | OBDb: `00 01 E8 14` → 124 948 km |
+| `D107` | Geschwindigkeit (laut OBDb) | `u16[3] / 10` km/h, noch nicht ausgewertet | `00 00` im Stand |
 
 ## Ladeelektronik, Adresse `15`, Antwort `0x615`
 
@@ -64,13 +69,22 @@ Abgeglichen mit einem Mitschnitt beim AC-Laden (einphasig, 06.12.2026 17:34, App
 |---|---|---|---|---|
 | `DF25` | Ladestatus | `u8[3]`: 1 = CHARGING, 0 = NOCHARGING | `01` | `00` |
 | `DE86` | AC-Spannung Phase 1 | `u16[3]` V | `00 E6` → 230 V | `00 00` |
+| | HV-Spannung am Lader ¹ | `u16[7] / 10` V | `0F 42` → 390,6 V | `0F 43` → 390,7 V |
+| | 12 V am Lader ¹ (nicht ausgegeben) | `u8[9] / 10` V | `8B` → 13,9 V | `8D` → 14,1 V |
+| | AC-Spannung Phase 2 / 3 ¹ | `u16[11]`, `u16[13]` V | `00 00` (einphasig) | `00 00` |
 | `DE87` | AC-Strom Phase 1 | `u16[3]/10` A | `00 3B` → 5,9 A | `00 00` |
+| | HV-Strom am Lader ¹ | `u16[7] / 10 − 204,7` A | `08 20` → 3,3 A | `07 FF` → 0,0 A |
+| | AC-Strom Phase 2 / 3 ¹ | `u16[13]/10`, `u16[15]/10` A | `00 00` (einphasig) | `00 00` |
+| `DE84` | Netzfrequenz ¹ | `u8[3] / 4` Hz | `C7` → 49,75 Hz | `00` |
+| | Leistungsgrenze des Laders ¹ | `u8[7]` % | `64` → 100 % | `64` |
 
-AC-Leistung = Spannung × Strom (230 V × 5,9 A = 1,36 kW, App: 1,4 kW).
+¹ Umrechnung aus OBDb, an diesen Mitschnitten geprüft (plausible Werte: HV-Spannung wie am Akku, 390 V × 3,3 A ≈
+1,3 kW bei 1,36 kW AC). Phase 2/3 ist noch nicht an einer dreiphasigen Wallbox geprüft.
 
-Noch offen: in `DE87` folgt `u16[5]` = `00 3C` (6,0 A, vermutlich Sollstrom) und `00 A0` (16,0 A, vermutlich
-Maximalstrom). `DE84` und `DFBB` ändern sich beim Laden nur in einzelnen Bytes. Werte für Phase 2/3 brauchen einen
-Mitschnitt an einer dreiphasigen Wallbox.
+AC-Leistung = Spannung × Strom aller Phasen (230 V × 5,9 A = 1,36 kW, App: 1,4 kW).
+
+Noch offen: in `DE87` sind `u16[5]` = `00 3C` (6,0 A, vermutlich Sollstrom) und `u16[9]` = `00 A0` (16,0 A,
+vermutlich Maximalstrom). `DFBB` ändert sich beim Laden nur in einzelnen Bytes.
 
 ```
 Laden        DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
@@ -82,7 +96,32 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
 ```
 
+## Ladebuchse, Adresse `14`, Antwort `0x614` (aus OBDb)
+
+| DID | Wert | Umrechnung | Beispiel (OBDb) |
+|---|---|---|---|
+| `DEF6` | Pilotsignal aktiv, Tastverhältnis, von der Wallbox erlaubter Strom | `u8[3]` 0/1, `u8[4]` %, `u8[5]` A | `01 43 28` → an, 67 %, 40 A |
+
+## Karosserie, Adresse `56`, Antwort `0x656` (aus OBDb, am eigenen Auto noch nicht geprüft)
+
+| DID | Wert | Umrechnung | Beispiel (OBDb) |
+|---|---|---|---|
+| `DCDD` | Tür Fahrer, Beifahrer, hinten Fahrer, hinten Beifahrer, Frontklappe, Heckklappe | `u8[3]` … `u8[8]`, 0 = zu, 1 = offen | `00 00 00 00 00 01` → Heckklappe offen |
+| | Heckscheibe | `u8[9]`, beim i3 immer `02`, nicht ausgewertet | |
+| | Zentralverriegelung | `u8[10]`: `01` / `02` | `01` mit offener Heckklappe, `02` mit allem zu |
+
+Die Zuordnung 1 = entriegelt, 2 = verriegelt ist abgeleitet und noch zu bestätigen. Die Firmware gibt den Rohwert
+zusätzlich als `verriegelung_code` aus.
+
+## Klimaautomatik, Adresse `78`, Antwort `0x678` (aus OBDb)
+
+| DID | Wert | Umrechnung | Beispiel (OBDb) |
+|---|---|---|---|
+| `D85C` | Innentemperatur | `s8[3]` °C | `0C` → 12 °C |
+
 ## Ladeschnittstelle, Adresse `1A`, Antwort `0x61A`
+
+Laut OBDb ist Adresse `1A` die Antriebselektronik (EME); sie liefert u. a. die Restladezeit.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|

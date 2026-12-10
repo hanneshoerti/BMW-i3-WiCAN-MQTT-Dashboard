@@ -12,7 +12,7 @@
  *   [ Akku-Symbol ]                                 [ 98.7 % ]
  *   [ 390.0 V ]                                      [ -3.8 A ]
  *   SOC HV 81.2 %      Zelle 4.061 V      Diff 4 mV
- *   [ Reichweite 102 km  ECO PRO+ ]   [ Akku -4 °C  ^-3 v-5 + Balken ]
+ *   [ Reichweite 102 km  Comfort  ]   [ Akku -4 °C  ^-3 v-5 + Balken ]
  *   Außen -6.0 °C                         [12-V-Batteriesymbol] 14.1 V
  * ------------------------------------------------------------------------
  */
@@ -268,8 +268,8 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_set_width(rc, 0);
   ui_tr_label(rc, "Reichweite", "Range", &font_ui_20, COL_MUTED);
   range_val = add_value(value_row(rc), NULL, &font_val_40, "km", &font_ui_20);
-  // Hoechste Reichweite = ECO PRO+ (wie im Tacho, wenn ECO PRO+ aktiv ist)
-  lv_obj_t *mode = label(rc, "ECO PRO+", &font_ui_14, COL_TEAL);
+  // Comfort-Reichweite (Hauptreichweite, wie im Tacho im Fahrmodus Comfort)
+  lv_obj_t *mode = label(rc, "Comfort", &font_ui_14, COL_TEAL);
   lv_obj_set_style_pad_top(mode, 2, 0);
 
   lv_obj_t *tc = card(cards);
@@ -284,7 +284,7 @@ void dashboard_ui_create(lv_obj_t *parent) {
   lv_obj_set_style_text_align(temp_hi, LV_TEXT_ALIGN_LEFT, 0);   // Pfeile untereinander, Zahlen dahinter
   lv_obj_set_style_text_line_space(temp_hi, -1, 0);
   lv_obj_set_style_pad_bottom(temp_hi, 5, 0);
-  lv_obj_t *tsp = lv_obj_create(tc);   // Abstand, damit der Balken unten mit "ECO PRO+" abschliesst
+  lv_obj_t *tsp = lv_obj_create(tc);   // Abstand, damit der Balken unten mit "Comfort" abschliesst
   lv_obj_remove_style_all(tsp);
   lv_obj_set_size(tsp, 10, 8);
   temp_bar = lv_bar_create(tc);
