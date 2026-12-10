@@ -381,6 +381,8 @@ int i3_val_check(int id) {
     case V_RES_AVG: case V_AGE: case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:   // Akku-Alterung (Dez. 2026)
     case V_OCV_MIN: case V_OCV_MAX: case V_OCV_AVG:
     case V_IN_T: case V_EM_T1: case V_EM_T2:                                          // Innenraum, Motor (Dez. 2026)
+    case V_ODO: case V_AUX_KW: case V_CONS_RANGE: case V_BC_CONS: case V_BC_SPEED:   // Kombi (Dez. 2026)
+    case V_BC_CONS_R: case V_BC_SPEED_R: case V_READY:
       return C_CHECKED;
     // Umrechnung vermutet, passt zu unseren Mitschnitten
     case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:

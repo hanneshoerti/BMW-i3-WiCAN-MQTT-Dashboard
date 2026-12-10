@@ -113,7 +113,7 @@ und markiert die wenigen, die am Auto noch nicht geprüft sind.
 | Verbrauch: Basis der Reichweite, Ø Fahrt, Ø seit Reset | `verbrauch_reichweite`, `verbrauch_fahrt`, `verbrauch_reset` | kWh/100 km | Kombiinstrument |
 | Akku-Alterung: Alterungsfaktor, Innenwiderstand (Faktor), Zell-SOC, Ruhespannung | `alterungsfaktor` (%), `widerstand`, `zell_soc_min` …, `ruhespannung` … | | Batteriesteuergerät (`DFA0`) |
 | Motortemperatur 1 / 2 | `motortemp_1`, `motortemp_2` | °C | Antriebselektronik |
-| Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, ungeprüft |
+| Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, großteils ungeprüft (fahrbereit geprüft) |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
 Die Lader-Werte passen zu unseren eigenen Mitschnitten. Dreiphasiges Laden und einige Werte auf *Mehr Werte* sind
