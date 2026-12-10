@@ -53,11 +53,13 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
 (Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Akku-Alterung, Verbrauch und
-Nebenverbraucher, Reifendruck mit Solldruck, Türen und Verriegelung, Verlauf der letzten 2 Stunden und Akku-Verlauf
+Nebenverbraucher, Reifendruck mit Solldruck und Temperatur, Innenraum- und Motortemperatur, Verlauf der letzten 2 Stunden und Akku-Verlauf
 (SOH und Kapazität, ein Punkt pro Tag, dauerhaft gespeichert; braucht die Uhrzeit über das Heim-WLAN). Beim Laden wird alles grün,
-der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
+der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden; der Knopf **Live** fragt das Auto 10 Minuten lang deutlich öfter ab
+(z. B. beim Fahren: Leistung jede halbe Sekunde, Reichweite, Reifen und Motortemperatur alle 10 s) und endet von selbst,
+auch sobald die Seite nicht mehr angezeigt wird. Die letzten
 bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen. Die Seite **Mehr Werte** zeigt alle Werte nach Gruppen
-und markiert, welche schon am Auto geprüft sind.
+und markiert die wenigen, die am Auto noch nicht geprüft sind.
 
 <p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 
@@ -103,21 +105,24 @@ und markiert, welche schon am Auto geprüft sind.
 | Lader: HV-Spannung / -Strom, Netzfrequenz, Leistungsgrenze | `lader_hv_spannung`, `lader_hv_strom`, `netzfrequenz`, `lader_leistungsgrenze` | V, A, Hz, % | Ladeelektronik (Diagnose) |
 | Restladezeit | `restladezeit` | min | Ladeschnittstelle |
 | Ladeende | `ladeende` | Zeitpunkt | jetzt + Restladezeit |
-| Türen und Klappen offen | `tuer_fahrer`, `tuer_beifahrer`, `tuer_fahrer_hinten`, `tuer_beifahrer_hinten`, `frontklappe`, `heckklappe` | 1 = offen | Karosserie |
-| Zentralverriegelung | `entriegelt` (1 = entriegelt), `verriegelung_code` (Rohwert) | | Karosserie (Zuordnung vorläufig) |
 | Innentemperatur | `innentemp` | °C | Klimaautomatik |
 | Kilometerstand | `kilometerstand` | km | Kombiinstrument |
 | Reifendruck / Solldruck je Rad | `reifen_vl`, `_vr`, `_hl`, `_hr`, `reifen_soll_vl` … | bar | Fahrdynamik (SG 29) |
 | Reifentemperatur, Restlaufzeit der Sensorbatterie je Rad | `reifentemp_vl` …, `reifensensor_vl` … | °C, Monate | Fahrdynamik (SG 29) |
 | Nebenverbraucher (Heizung, Klima, 12 V) | `nebenverbraucher` | kW | Kombiinstrument |
 | Verbrauch: Basis der Reichweite, Ø Fahrt, Ø seit Reset | `verbrauch_reichweite`, `verbrauch_fahrt`, `verbrauch_reset` | kWh/100 km | Kombiinstrument |
-| Akku-Alterung: Alterungsfaktor, Innenwiderstand (Faktor), Zell-SOC, Ruhespannung | `alterungsfaktor`, `widerstand`, `zell_soc_min` …, `ruhespannung` … | | Batteriesteuergerät (`DFA0`) |
-| Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit, Motortemperatur | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, ungeprüft |
+| Akku-Alterung: Alterungsfaktor, Innenwiderstand (Faktor), Zell-SOC, Ruhespannung | `alterungsfaktor` (%), `widerstand`, `zell_soc_min` …, `ruhespannung` … | | Batteriesteuergerät (`DFA0`) |
+| Motortemperatur 1 / 2 | `motortemp_1`, `motortemp_2` | °C | Antriebselektronik |
+| Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, ungeprüft |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
-Die Lader-Werte passen zu unseren eigenen Mitschnitten. Dreiphasiges Laden, Türen/Verriegelung, Reifen und die
-Werte auf *Mehr Werte* sind am eigenen Auto noch nicht alle geprüft, siehe [Mitmachen](#mitmachen).
-In Home Assistant erscheinen Türen, Klappen, Verriegelung und Wallbox als `binary_sensor`.
+Die Lader-Werte passen zu unseren eigenen Mitschnitten. Dreiphasiges Laden und einige Werte auf *Mehr Werte* sind
+am eigenen Auto noch nicht geprüft, siehe [Mitmachen](#mitmachen).
+In Home Assistant erscheinen Wallbox, Ladekabel, Parkbremse und ähnliche Ja/Nein-Werte als `binary_sensor`.
+
+**Seit 1.9.0** gibt es keine Werte für Türen, Klappen und Zentralverriegelung mehr (das Karosserie-Steuergerät
+antwortet am i3 nicht). Die Entitäten werden in Home Assistant automatisch entfernt. `alterungsfaktor` ist jetzt in %
+(90,3 statt 0,903), `widerstand_min`/`widerstand_max` sind entfallen (kamen nie).
 
 **Seit 1.6.0** ist `reichweite` die maximale Reichweite (ECO PRO+, wie groß in der Weboberfläche und im Display).
 Bis 1.5.1 war es der Tachowert; der heißt jetzt `reichweite_kombi`.
@@ -327,8 +332,6 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 
 - **Dreiphasig laden:** Stimmen Spannung und Strom an Phase 2/3 an einer 11-kW-Wallbox? Die Seite *Diagnose*
   zeigt die Rohantworten von `DE86`/`DE87`, bitte mit Screenshot der App-Anzeige.
-- **Zentralverriegelung:** Code in `verriegelung_code` einmal bei verriegeltem und einmal bei offenem Auto notieren.
-  Erwartet: 2 = verriegelt, 1 = entriegelt.
 - **Andere Baujahre / i3s / REx:** Rückmeldung, ob alle Werte stimmen. Die Seite *Diagnose* zeigt die Rohantworten.
 - Fehler und Wünsche als [Issue](../../issues).
 
@@ -355,9 +358,10 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
 cell voltage min/max/avg, capacity (Ah), SOH, range (maximum = ECO PRO+, plus cluster/Comfort/ECO PRO), outside and
-cabin temperature, odometer, doors and lids, central locking, tire pressures, consumption and auxiliary load,
+cabin and motor temperature, odometer, tire pressures and temperatures, consumption and auxiliary load,
 battery aging (DFA0), 12 V battery, car awake, charging. The page *More values* lists everything by group and
-marks which values are already verified on the car.
+marks the few that are not yet verified on the car. The **Live** button polls the car much more often for
+10 minutes (e.g. while driving) and ends by itself, also when the page is no longer shown.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
 While AC charging: charging state, AC voltage/current per phase, power, charging station limit, grid frequency,
 remaining time and charging end. Since 1.6.0 `reichweite` is the maximum range (ECO PRO+); the cluster value

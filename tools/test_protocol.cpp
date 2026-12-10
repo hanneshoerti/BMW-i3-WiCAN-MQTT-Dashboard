@@ -67,7 +67,6 @@ int main() {
     { "Netz",         { "F1 10 13 62 DE 84 C7 00", "F1 21 01 5E 64 00 00 00", "F1 22 00 02 00 00 00 00",
                         "F1 23 00 00 FF FF FF FF" } },
     // Beispielantworten anderer i3: Heckklappe offen + Code 1, Pilotsignal 40 A, 12 °C innen, 124948 km
-    { "Tueren",       { "F1 10 0F 62 DC DD 00 00", "F1 21 00 00 00 01 02 01", "F1 22 00 00 00 00 FF FF" } },
     { "Pilotsignal",  { "F1 10 0A 62 DE F6 01 43", "F1 21 28 00 03 E8 57 FF" } },
     { "Innentemp",    { "F1 04 62 D8 5C 0C FF FF" } },
     { "Kilometerstand", { "F1 10 0B 62 D1 0D 00 01", "F1 21 E8 14 00 01 E8 14" } },
@@ -118,17 +117,15 @@ int main() {
     { V_AC_VOLT2, 0.0f, 0.01f }, { V_AC_VOLT3, 0.0f, 0.01f }, { V_AC_CURR2, 0.0f, 0.01f }, { V_AC_CURR3, 0.0f, 0.01f },
     { V_GRID_HZ, 49.75f, 0.01f }, { V_CHG_DERATE, 100.0f, 0.01f },
     // Beispielantworten anderer i3
-    { V_DOOR_FA, 0.0f, 0.01f }, { V_DOOR_BF, 0.0f, 0.01f }, { V_DOOR_FA_R, 0.0f, 0.01f }, { V_DOOR_BF_R, 0.0f, 0.01f },
-    { V_HOOD, 0.0f, 0.01f }, { V_TRUNK, 1.0f, 0.01f }, { V_LOCK_CODE, 1.0f, 0.01f }, { V_UNLOCKED, 1.0f, 0.01f },
     { V_PILOT_ON, 1.0f, 0.01f }, { V_PILOT_A, 40.0f, 0.01f },
     { V_IN_T, 12.0f, 0.01f }, { V_ODO, 124948.0f, 0.5f },
     { V_CONS_RANGE, 15.471f, 0.001f }, { V_AUX_KW, 0.43f, 0.001f },
     { V_BC_CONS, 15.0f, 0.01f }, { V_BC_SPEED, 36.6f, 0.01f }, { V_BC_CONS_R, 15.9f, 0.01f }, { V_BC_SPEED_R, 34.5f, 0.01f },
     { V_TP_FL, 2.125f, 0.001f }, { V_TPS_FL, 2.0f, 0.001f }, { V_TT_FL, 10.0f, 0.01f }, { V_TPB_FL, 5.0f, 0.01f },
     { V_CHG_CONN, 0.0f, 0.01f }, { V_READY, 1.0f, 0.01f }, { V_PLUG_ST, 0.0f, 0.01f }, { V_CABLE_A, 0.0f, 0.01f },
-    // Eigener Mitschnitt DFA0: Zell-SOC passt zum SOC HV (81,2 %), Widerstand/Alterungsfaktor 0,903
+    // Eigener Mitschnitt DFA0: Zell-SOC passt zum SOC HV (81,2 %), Widerstand 0,903, Alterungsfaktor 90,3 %
     { V_CSOC_MIN, 81.23f, 0.005f }, { V_CSOC_MAX, 83.02f, 0.005f }, { V_CSOC_AVG, 81.92f, 0.005f },
-    { V_RES_AVG, 0.9028f, 0.0001f }, { V_AGE, 0.9028f, 0.0001f },
+    { V_RES_AVG, 0.9028f, 0.0001f }, { V_AGE, 90.28f, 0.01f },
   };
   for (const Exp &e : exp) {
     bool ok = g_have[e.id] && std::fabs(g_val[e.id] - e.v) <= e.tol;
@@ -158,23 +155,8 @@ int main() {
     if (!ok) errors++;
   }
 
-  // Zweiter Fall: alles zu, Code 2 -> verriegelt
-  {
-    IsoTpRx rx;
-    isotp_reset(rx);
-    for (const char *f : { "F1 10 0F 62 DC DD 00 00", "F1 21 00 00 00 00 02 02", "F1 22 00 00 00 00 FF FF" }) {
-      auto d = hex(f);
-      isotp_feed(rx, d.data(), (int)d.size());
-    }
-    g_have[V_UNLOCKED] = false;
-    i3_decode(find_req("Tueren"), rx.buf, rx.len, sink, nullptr);
-    bool ok = g_have[V_UNLOCKED] && g_val[V_UNLOCKED] == 0.0f && g_val[V_TRUNK] == 0.0f;
-    printf("%-16s %10.3f %s  (erwartet: verriegelt)\n", "entriegelt", g_val[V_UNLOCKED], ok ? "OK " : "FALSCH");
-    if (!ok) errors++;
-  }
-
-  // FF FF = nicht verfuegbar: darf keinen Wert erzeugen (Widerstand min/max, Ruhespannung im eigenen Mitschnitt)
-  for (int id : { (int)V_RES_MIN, (int)V_RES_MAX, (int)V_OCV_MIN, (int)V_OCV_MAX, (int)V_OCV_AVG })
+  // FF FF = nicht verfuegbar: darf keinen Wert erzeugen (Ruhespannung im eigenen Mitschnitt)
+  for (int id : { (int)V_OCV_MIN, (int)V_OCV_MAX, (int)V_OCV_AVG })
     if (g_have[id]) { printf("%s: FF FF haette ignoriert werden muessen\n", I3_VALS[id].key); errors++; }
 
   // Jeder Wert hat eine Gruppe, die Pruefstufe ist gueltig

@@ -9,6 +9,7 @@ Seiten mit Beispieldaten aus und macht auf Wunsch Screenshots (Playwright).
     python3 tools/web_preview.py --shots      # docs/web_*.png
 """
 import json
+import time
 import re
 import sys
 import threading
@@ -63,6 +64,8 @@ def page(title, active, body):
     return tr(page.replace("{{fwver}}", FWVER))
 
 
+LIVE_END = 600 + time.time() if "--live" in sys.argv else 0
+
 API = {
     "v": {"soc": 98.7, "soc_hv": 81.2, "soc_max": 84.7, "soc_min": 11.0, "spannung": 389.9, "strom": -3.77,
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
@@ -70,8 +73,6 @@ API = {
           "kapazitaet_max": 87.76, "soh": 86, "reichweite": 161, "aussentemp": -6.0,
           "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0,
           "reichweite_kombi": 108, "reichweite_comfort": 102, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161,
-          "tuer_fahrer": 0, "tuer_beifahrer": 0, "tuer_fahrer_hinten": 0, "tuer_beifahrer_hinten": 0,
-          "frontklappe": 0, "heckklappe": 0, "entriegelt": 0, "verriegelung_code": 2,
           "innentemp": 19, "kilometerstand": 61842,
           "reifen_vl": 2.38, "reifen_vr": 2.41, "reifen_hl": 2.62, "reifen_hr": 2.79,
           "reifen_soll_vl": 2.4, "reifen_soll_vr": 2.4, "reifen_soll_hl": 2.8, "reifen_soll_hr": 2.8,
@@ -79,9 +80,9 @@ API = {
           "reifensensor_vl": 41, "reifensensor_vr": 43, "reifensensor_hl": 40, "reifensensor_hr": 44,
           "nebenverbraucher": 2.85, "verbrauch_reichweite": 15.5, "verbrauch_fahrt": 14.2, "tempo_fahrt": 36.6,
           "verbrauch_reset": 15.9, "tempo_reset": 34.5,
-          "widerstand": 0.903, "alterungsfaktor": 0.903, "zell_soc_min": 81.23, "zell_soc_max": 83.02, "zell_soc": 81.92,
+          "widerstand": 0.903, "alterungsfaktor": 90.3, "zell_soc_min": 81.23, "zell_soc_max": 83.02, "zell_soc": 81.92,
           "geschwindigkeit": 0, "parkbremse": 1, "klimakompressor": 0, "klimakompressor_leistung": 0, "klima_aus": 0,
-          "ladekabel": 0, "fahrbereit": 0, "ladestecker": 0, "motortemp_1": 2, "motortemp_2": 3},
+          "ladekabel": 0, "fahrbereit": 0, "ladestecker": 0, "motortemp_1": 2, "motortemp_2": 3, "ruhespannung_min": 3.889},
     "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
@@ -144,6 +145,11 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_POST(self):   # /api/refresh, /reboot usw.: nur bestaetigen
+        global LIVE_END
+        if self.path.startswith("/api/live"):
+            LIVE_END = time.time() + 600 if "on=1" in self.path else 0
+            self.send(json.dumps({"live": max(0, int(LIVE_END - time.time() + 0.999))}), "application/json")
+            return
         self.send('{"ok":1}', "application/json")
 
     def do_GET(self):
@@ -183,6 +189,7 @@ class H(BaseHTTPRequestHandler):
                 if "--est" in sys.argv: a["socest"] = 1
             if LANG:
                 a.update(mode="awake", mqtt="connected")
+            a["live"] = max(0, int(LIVE_END - time.time() + 0.999))
             self.send(json.dumps(a), "application/json")
         elif p == "/api/hist":
             import math

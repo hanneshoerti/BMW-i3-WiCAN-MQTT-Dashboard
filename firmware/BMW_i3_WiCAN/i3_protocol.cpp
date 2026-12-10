@@ -51,15 +51,7 @@ const ValDef I3_VALS[V_COUNT] = {
   { "lader_leistungsgrenze", "Lader Leistungsgrenze",     "Charger power limit",        "%",   nullptr,       "mdi:speedometer-medium",     0, true,  false },
   { "wallbox",        "Wallbox verbunden",                "Charging station connected", nullptr, "plug",      nullptr,                      0, false, true },
   { "wallbox_strom",  "Wallbox erlaubt",                  "Charging station allows",    "A",   "current",     nullptr,                      0, false, false },
-  // Karosserie und Innenraum (1 = offen; "entriegelt" 1 = entriegelt, wie in Home Assistant)
-  { "tuer_fahrer",    "Tür Fahrer",                       "Driver door",                nullptr, "door",      nullptr,                      0, false, true },
-  { "tuer_beifahrer", "Tür Beifahrer",                    "Passenger door",             nullptr, "door",      nullptr,                      0, false, true },
-  { "tuer_fahrer_hinten",    "Tür hinten Fahrerseite",    "Rear door driver side",      nullptr, "door",      nullptr,                      0, false, true },
-  { "tuer_beifahrer_hinten", "Tür hinten Beifahrerseite", "Rear door passenger side",   nullptr, "door",      nullptr,                      0, false, true },
-  { "frontklappe",    "Frontklappe",                      "Front lid",                  nullptr, "opening",   "mdi:car-select",             0, false, true },
-  { "heckklappe",     "Heckklappe",                       "Tailgate",                   nullptr, "opening",   "mdi:car-back",               0, false, true },
-  { "entriegelt",     "Zentralverriegelung",              "Central locking",            nullptr, "lock",      nullptr,                      0, false, true },
-  { "verriegelung_code", "Zentralverriegelung (Code)",    "Central locking (code)",     nullptr, nullptr,     "mdi:lock-question",          0, true,  false },
+  // Innenraum, Kilometerstand
   { "innentemp",      "Innentemperatur",                  "Cabin temperature",          "°C",  "temperature", nullptr,                      0, false, false },
   { "kilometerstand", "Kilometerstand",                   "Odometer",                   "km",  "distance",    "mdi:counter",                0, false, false },
   // Reifen (Steuergeraet 29; VL VR HL HR)
@@ -87,17 +79,15 @@ const ValDef I3_VALS[V_COUNT] = {
   { "verbrauch_reset",         "Ø-Verbrauch (seit Reset)",        "Avg. consumption (since reset)",  "kWh/100km", "energy_distance", nullptr,                     1, false, false },
   { "tempo_reset",             "Ø-Geschwindigkeit (seit Reset)",  "Avg. speed (since reset)",        "km/h",      "speed",           nullptr,                     1, true,  false },
   // Akku-Alterung (aus DFA0)
-  { "widerstand_min",          "Zell-Innenwiderstand min (Faktor)", "Cell resistance min (factor)",    nullptr,     nullptr,           "mdi:omega",                 3, true,  false },
-  { "widerstand_max",          "Zell-Innenwiderstand max (Faktor)", "Cell resistance max (factor)",    nullptr,     nullptr,           "mdi:omega",                 3, true,  false },
   { "widerstand",              "Zell-Innenwiderstand (Faktor)",   "Cell resistance (factor)",        nullptr,     nullptr,           "mdi:omega",                 3, false, false },
-  { "alterungsfaktor",         "Alterungsfaktor",                 "Aging factor",                    nullptr,     nullptr,           "mdi:battery-clock-outline", 3, false, false },
+  { "alterungsfaktor",         "Alterungsfaktor",                 "Aging factor",                    "%",         nullptr,           "mdi:battery-clock-outline", 1, false, false },
   { "zell_soc_min",            "Zell-SOC min",                    "Cell SOC min",                    "%",         nullptr,           "mdi:battery-low",           1, true,  false },
   { "zell_soc_max",            "Zell-SOC max",                    "Cell SOC max",                    "%",         nullptr,           "mdi:battery-high",          1, true,  false },
   { "zell_soc",                "Zell-SOC Mittel",                 "Cell SOC avg",                    "%",         nullptr,           "mdi:battery-medium",        1, true,  false },
   { "ruhespannung_min",        "Ruhespannung min (Zelle)",        "Open-circuit voltage min (cell)", "V",         "voltage",         nullptr,                     3, true,  false },
   { "ruhespannung_max",        "Ruhespannung max (Zelle)",        "Open-circuit voltage max (cell)", "V",         "voltage",         nullptr,                     3, true,  false },
   { "ruhespannung",            "Ruhespannung (Zelle)",            "Open-circuit voltage (cell)",     "V",         "voltage",         nullptr,                     3, true,  false },
-  // Weitere, noch ungepruefte Werte (Seite "Mehr Werte")
+  // Weitere Werte (Seite "Mehr Werte")
   { "geschwindigkeit",         "Geschwindigkeit",                 "Speed",                           "km/h",      "speed",           nullptr,                     1, true,  false },
   { "parkbremse",              "Parkbremse",                      "Parking brake",                   nullptr,     nullptr,           "mdi:car-brake-parking",     0, true,  true },
   { "klimakompressor",         "Klimakompressor (Status)",        "A/C compressor (state)",          nullptr,     nullptr,           "mdi:air-conditioner",       0, true,  false },
@@ -107,8 +97,8 @@ const ValDef I3_VALS[V_COUNT] = {
   { "fahrbereit",              "Fahrbereit",                      "Ready to drive",                  nullptr,     "running",         nullptr,                     0, true,  true },
   { "ladekabel_strom",         "Ladekabel belastbar bis",         "Charging cable rating",           "A",         "current",         nullptr,                     0, true,  false },
   { "ladestecker",             "Ladestecker (Status)",            "Charging plug (state)",           nullptr,     nullptr,           "mdi:ev-plug-type2",         0, true,  false },
-  { "motortemp_1",             "Motortemperatur 1",               "Motor temperature 1",             "°C",        "temperature",     nullptr,                     0, true,  false },
-  { "motortemp_2",             "Motortemperatur 2",               "Motor temperature 2",             "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "motortemp_1",             "Motortemperatur 1",               "Motor temperature 1",             "°C",        "temperature",     nullptr,                     0, false, false },
+  { "motortemp_2",             "Motortemperatur 2",               "Motor temperature 2",             "°C",        "temperature",     nullptr,                     0, false, false },
 };
 
 const ReqDef I3_REQS[] = {
@@ -124,7 +114,6 @@ const ReqDef I3_REQS[] = {
   { "Reichweite",      ECU_KOMBI, 0x420C, K_SLOW, false },
   { "Aussentemp",      ECU_KOMBI, 0xD112, K_SLOW, false },
   { "Kilometerstand",  ECU_KOMBI, 0xD10D, K_SLOW, false },
-  { "Tueren",          ECU_KAROS, 0xDCDD, K_FAST, false },
   { "Innentemp",       ECU_KLIMA, 0xD85C, K_SLOW, false },
   { "Ladestatus",      ECU_LADER, 0xDF25, K_CHG,  false },
   { "AC-Spannung",     ECU_LADER, 0xDE86, K_CHG,  false },
@@ -203,15 +192,16 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       out(V_CAP, u16(p, 7) / 100.0f);
       out(V_C_AVG, u16(p, 13) / 10000.0f);
       // Ab Byte 21 Innenwiderstand (Faktor) min/max/Mittel, Zell-SOC min/max/Mittel (/100 %),
-      // Ruhespannung min/max/Mittel (/10000 V), ab Byte 39 Alterungsfaktor. FF FF = nicht verfuegbar.
+      // Ruhespannung min/max/Mittel (/10000 V), ab Byte 39 Alterungsfaktor (/100 -> %). FF FF = nicht verfuegbar.
       // Eigener Mitschnitt: Widerstand FF FF / FF FF / 23 44 (0,903), Zell-SOC 81,2 / 83,0 / 81,9 % (SOC HV 81,2),
-      // Ruhespannung FF FF, Alterungsfaktor 23 44 (0,903)
+      // Ruhespannung FF FF, Alterungsfaktor 23 44 (90,3 %). Widerstand min/max kommen beim i3 nie (FF FF),
+      // werden daher nicht ausgegeben.
       if (!need(41)) return true;
       auto opt = [&](int id, int i, float div) { if (u16(p, i) != 0xFFFF) out(id, u16(p, i) / div); };
-      opt(V_RES_MIN, 21, 10000.0f);  opt(V_RES_MAX, 23, 10000.0f);  opt(V_RES_AVG, 25, 10000.0f);
+      opt(V_RES_AVG, 25, 10000.0f);
       opt(V_CSOC_MIN, 27, 100.0f);   opt(V_CSOC_MAX, 29, 100.0f);   opt(V_CSOC_AVG, 31, 100.0f);
       opt(V_OCV_MIN, 33, 10000.0f);  opt(V_OCV_MAX, 35, 10000.0f);  opt(V_OCV_AVG, 37, 10000.0f);
-      opt(V_AGE, 39, 10000.0f);
+      opt(V_AGE, 39, 100.0f);
       return true;
     }
     case 0x6335:  // 62 63 35 00 00 00 56 -> 86 %
@@ -238,20 +228,6 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(7)) return false;
       out(V_ODO, (float)(uint32_t)s32(p, 3));
       return true;
-    case 0xDCDD: {  // 62 DC DD 00 00 00 00 00 00 02 02 ... (alles zu, verriegelt?)
-      // u8[3..8]: Tuer Fahrer, Beifahrer, hinten Fahrer, hinten Beifahrer, Frontklappe, Heckklappe (0 zu, 1 offen)
-      // u8[9]: Heckscheibe (beim i3 immer 2, nicht ausgewertet), u8[10]: Zentralverriegelung
-      if (!need(11)) return false;
-      static const int ids[] = { V_DOOR_FA, V_DOOR_BF, V_DOOR_FA_R, V_DOOR_BF_R, V_HOOD, V_TRUNK };
-      for (int k = 0; k < 6; k++)
-        if (p[3 + k] <= 1) out(ids[k], (float)p[3 + k]);   // andere Werte = ungueltig
-      // Code 1 oder 2; 1 kam mit offener Heckklappe -> 1 = entriegelt,
-      // 2 = verriegelt (vorlaeufig, am eigenen Auto noch zu pruefen)
-      out(V_LOCK_CODE, (float)p[10]);
-      if (p[10] == 1) out(V_UNLOCKED, 1.0f);
-      else if (p[10] == 2) out(V_UNLOCKED, 0.0f);
-      return true;
-    }
     case 0xD111:  // 62 D1 11 00 00 06 A4 04 88 FF FF 3C 6F 00 2B -> Verbrauch 15,471 kWh/100 km, Nebenverbraucher 0,43 kW
       // u16[3..9]: Reichweiten (el. aktuell/max, Kraftstoff; nicht ausgewertet, Reichweite kommt aus 420C)
       if (!need(15)) return false;
@@ -370,15 +346,14 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
 }
 
 int i3_val_group(int id) {
-  if (id <= V_SOH || (id >= V_RES_MIN && id <= V_OCV_AVG)) return G_BATT;
+  if (id <= V_SOH || (id >= V_RES_AVG && id <= V_OCV_AVG)) return G_BATT;
   switch (id) {
     case V_RANGE: case V_RANGE_KOMBI: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
     case V_OUT_T: case V_ODO:
       return G_RANGE;
     case V_AUX_KW: case V_CONS_RANGE: case V_BC_CONS: case V_BC_SPEED: case V_BC_CONS_R: case V_BC_SPEED_R:
       return G_RANGE;
-    case V_DOOR_FA: case V_DOOR_BF: case V_DOOR_FA_R: case V_DOOR_BF_R: case V_HOOD: case V_TRUNK:
-    case V_UNLOCKED: case V_LOCK_CODE: case V_IN_T: case V_ACC_STAT: case V_ACC_PWM: case V_HVAC_OFF:
+    case V_IN_T: case V_ACC_STAT: case V_ACC_PWM: case V_HVAC_OFF:
       return G_BODY;
     case V_SPEED: case V_PARKBRAKE: case V_READY: case V_EM_T1: case V_EM_T2:
       return G_DRIVE;
@@ -396,17 +371,20 @@ bool i3_val_plausible(int id, float v) {
 }
 
 int i3_val_check(int id) {
+  if (id >= V_TP_FL && id <= V_TPB_RR) return C_CHECKED;   // Reifen: nach einer Fahrt mit der iDrive-Anzeige verglichen (Dez. 2026)
   switch (id) {
-    // mit electrified abgeglichen bzw. vom Besitzer bestaetigt
+    // mit electrified abgeglichen bzw. am Auto des Besitzers bestaetigt
     case V_SOC: case V_SOC_HV: case V_SOC_MAX: case V_SOC_MIN: case V_VOLT: case V_CURR: case V_POWER:
     case V_T_MIN: case V_T_MAX: case V_T_AVG: case V_C_MIN: case V_C_MAX: case V_C_AVG:
     case V_CAP: case V_CAP_MIN: case V_CAP_MAX: case V_SOH: case V_OUT_T: case V_RANGE_KOMBI:
     case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+    case V_RES_AVG: case V_AGE: case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:   // Akku-Alterung (Dez. 2026)
+    case V_OCV_MIN: case V_OCV_MAX: case V_OCV_AVG:
+    case V_IN_T: case V_EM_T1: case V_EM_T2:                                          // Innenraum, Motor (Dez. 2026)
       return C_CHECKED;
     // Umrechnung vermutet, passt zu unseren Mitschnitten
     case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
     case V_CHG_HV_VOLT: case V_CHG_HV_CURR: case V_GRID_HZ: case V_CHG_DERATE:
-    case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:
       return C_PLAUSIBLE;
     default:
       return C_OPEN;

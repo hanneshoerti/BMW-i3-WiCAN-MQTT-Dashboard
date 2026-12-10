@@ -16,6 +16,8 @@ bool i3_is_allowed();
 
 // Display holt Daten -> Spannung/Strom jede Sekunde, uebrige Werte schneller
 void i3_set_display_active(bool active);
+// Weboberflaeche im Live-Modus (Knopf auf der Statusseite) -> alles deutlich oefter abfragen
+void i3_set_web_live(bool active);
 
 // letzte Werte sofort im Flash sichern (vor dem Schlafmodus)
 void i3_store_values();

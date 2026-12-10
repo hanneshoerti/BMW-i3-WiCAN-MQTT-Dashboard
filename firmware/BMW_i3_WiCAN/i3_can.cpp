@@ -16,6 +16,10 @@
 #define LIVE_INTERVAL_MS     250    // Spannung/Strom (= Leistungsbalken) bei verbundenem Display
 #define DISPLAY_FAST_MS      10000  // uebrige Batteriewerte bei verbundenem Display
 #define DISPLAY_SLOW_MS      60000  // Reichweite usw. bei verbundenem Display
+#define WEB_LIVE_MS          500    // Live-Modus der Weboberflaeche: Spannung/Strom
+#define WEB_FAST_MS          2000   // ... Batteriewerte
+#define WEB_CHG_MS           5000   // ... Laden
+#define WEB_SLOW_MS          10000  // ... Reichweite, Geschwindigkeit, Reifen, Motortemperatur usw.
 #define RAW_INTERVAL_MS      600000 // Rohdaten (noch nicht entschluesselt)
 #define PROBE_INTERVAL_MS    60000  // Batteriesteuergeraet still (Auto aber wach): jede Minute nachsehen
 #define PROBE_CHARGE_MS      15000  // Option "beim Laden aktuell halten": alle 15 s nachfragen (haelt den Diagnosezugang wach)
@@ -74,6 +78,7 @@ static volatile uint32_t s_force_until = 0;
 #define FORCE_WINDOW_MS 45000
 static bool can_go() { return s_allowed || (s_force_until && (int32_t)(s_force_until - millis()) > 0); }
 static volatile bool s_display = false;
+static volatile bool s_web_live = false;
 static volatile bool s_driver_on = false;
 static volatile bool s_charging = false;
 // Laufender Ladevorgang: das Auto antwortet beim Laden nur alle ~30 min fuer 2-3 min.
@@ -286,6 +291,15 @@ static uint32_t interval_for(const ReqDef &r) {
   bool disp = s_display;
   uint32_t fast = (uint32_t)cfg.poll_fast_s * 1000;
   uint32_t slow = (uint32_t)cfg.poll_slow_s * 1000;
+  if (s_web_live) {   // Weboberflaeche im Live-Modus (Knopf, laeuft von selbst ab)
+    switch (r.kind) {
+      case K_LIVE: return disp ? LIVE_INTERVAL_MS : WEB_LIVE_MS;
+      case K_FAST: return min(fast, (uint32_t)WEB_FAST_MS);
+      case K_SLOW: return min(slow, (uint32_t)WEB_SLOW_MS);
+      case K_CHG:  return min(fast, (uint32_t)WEB_CHG_MS);
+      default:     return RAW_INTERVAL_MS;
+    }
+  }
   switch (r.kind) {
     case K_LIVE: return disp ? LIVE_INTERVAL_MS : fast;
     case K_FAST: return disp ? min(fast, (uint32_t)DISPLAY_FAST_MS) : fast;
@@ -527,6 +541,7 @@ static void can_task(void *arg) {
         // wie ein Fehlversuch behandeln (frueher wieder versuchen), aber ohne Wartezeit
         uint32_t iv0 = interval_for(r);
         st.last_try = iv0 > RETRY_FAILED_MS ? now - iv0 + RETRY_FAILED_MS : now;
+        if (iv0 < RETRY_FAILED_MS && r.ecu != ECU_SME) st.hold_until = (now + RETRY_FAILED_MS) | 1;   // Live-Modus: nicht alle paar Sekunden
         continue;
       }
       st.last_try = now;
@@ -558,7 +573,9 @@ static void can_task(void *arg) {
         strlcpy(st.err, err, sizeof(st.err));
         // seltene Werte nicht erst nach 5 min wieder versuchen
         if (iv > RETRY_FAILED_MS) st.last_try = millis() - iv + RETRY_FAILED_MS;
-        // Schnell abgefragte Werte anderer Steuergeraete (z. B. Tueren, Lader) nach mehreren Fehlversuchen
+        // ... und kurze Abstaende (Display, Live-Modus) nicht mit Zeitueberschreitungen fuellen
+        else if (r.ecu != ECU_SME && r.kind != K_LIVE) st.hold_until = (millis() + RETRY_FAILED_MS) | 1;
+        // Schnell abgefragte Werte anderer Steuergeraete (z. B. Lader) nach mehreren Fehlversuchen
         // eine Weile auslassen; Kombi-Werte (nur bei Zuendung) laufen ohnehin langsam
         if (st.streak < 255) st.streak++;
         if (r.ecu != ECU_SME && (r.kind == K_FAST || r.kind == K_CHG) && st.streak >= HOLD_AFTER_FAILS)
@@ -625,6 +642,11 @@ void i3_refresh_now() { s_refresh_req = true; }
 bool i3_refreshing() { return s_refresh_req || s_force_until != 0; }
 
 void i3_set_display_active(bool active) { s_display = active; }
+
+void i3_set_web_live(bool active) {
+  if (active != s_web_live) log_event(active ? TXT("Live-Modus der Weboberfläche an", "Web live mode on") : TXT("Live-Modus aus", "Live mode off"));
+  s_web_live = active;
+}
 
 // Kapazitaet des Akkus im Neuzustand (Bezug fuer den Kapazitaetsbalken):
 // 60 Ah (2013-2016, 22 kWh), 94 Ah (2016-2018, 33 kWh), 120 Ah (ab 2018, 42 kWh).

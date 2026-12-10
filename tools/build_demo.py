@@ -87,7 +87,7 @@ function api(){const a=JSON.parse(JSON.stringify(SC[sc])),v=a.v,s=(Date.now()-t0
   v.leistung=-p;v.strom=v.leistung*1000/v.spannung;v.geschwindigkeit=Math.max(0,62+walk*40);v.soc-=s/600}
  else if(sc=='park'){v.leistung=-2.95+R(-0.15,0.15);v.strom=v.leistung*1000/v.spannung;v.nebenverbraucher=-v.leistung-0.1}
  else{const k=sc=='chg3'?10.4:1.26;v.leistung=k+R(-0.04,0.04);v.strom=v.leistung*1000/v.spannung;v.soc=Math.min(100,v.soc+s/(sc=='chg3'?20:160))}
- return a}
+ a.live=left();return a}
 function hist(){const P=[],ch=sc=='chg'||sc=='chg3';
  for(let i=0;i<240;i++){const ago=(239-i)*30;if(ago>2400&&ago<3300)continue;const t=i/239;
   const soc=ch?62+32*t:81-18*t;
@@ -96,7 +96,10 @@ function hist(){const P=[],ch=sc=='chg'||sc=='chg3';
  return{step:30,p:P}}
 function scan(){return[{s:'Garage',r:-52,e:1},{s:'Zuhause',r:-71,e:1},{s:'Nachbar-5G',r:-84,e:1},{s:'Gast',r:-66,e:0}]}
 const J=o=>new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}});
-window.fetch=async function(u,o){u=(typeof u=='string'?u:u.url).replace(location.origin,'').split('?')[0];
+let LE=0;try{LE=+sessionStorage.getItem('i3live')||0}catch(e){}
+const left=()=>Math.ceil(Math.max(0,LE-Date.now())/1000);
+window.fetch=async function(u,o){const full=(typeof u=='string'?u:u.url).replace(location.origin,'');u=full.split('?')[0];
+ if(u=='/api/live'){LE=/on=1/.test(full)?Date.now()+600000:0;try{sessionStorage.setItem('i3live',LE)}catch(e){}return J({live:left()})}
  if(o&&o.method&&o.method.toUpperCase()=='POST')return J({ok:1});
  switch(u){case'/api':return J(api());case'/api/hist':return J(hist());case'/api/sohhist':return J(SOH);
   case'/api/meta':return J(META);case'/api/dp':return J(DP);case'/scan':return J(scan());}

@@ -9,7 +9,7 @@ Einige Kennungen stammen aus [OBDb](https://github.com/OBDb/BMW-i3); die daraus 
 alles andere ist als *ungeprüft* markiert.
 
 *English: diagnostic identifiers (UDS ReadDataByIdentifier, service 0x22) of the BMW i3 high-voltage battery,
-instrument cluster, charger, doors and climate control, verified against the electrified app where noted.*
+instrument cluster, charger, tires and climate control, verified against the electrified app where noted.*
 
 ## Grundlagen
 
@@ -107,18 +107,22 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
 
 ## Akku: weitere Werte aus `DFA0`
 
-An unserem Mitschnitt geprüft (`FF FF` = nicht verfügbar, wird ignoriert):
+An unserem Mitschnitt und am Auto des Besitzers geprüft (Dez. 2026; `FF FF` = nicht verfügbar, wird ignoriert):
 
 | Byte | Wert | Umrechnung | Eigener Mitschnitt |
 |---|---|---|---|
-| `u16[21]`, `[23]`, `[25]` | Innenwiderstand (Faktor) min / max / Mittel | `/ 10000` | `FF FF`, `FF FF`, `23 44` → 0,903 |
+| `u16[21]`, `[23]`, `[25]` | Innenwiderstand (Faktor) min / max / Mittel | `/ 10000` (min/max kommen beim i3 nie, nur Mittel ausgegeben) | `FF FF`, `FF FF`, `23 44` → 0,903 |
 | `u16[27]`, `[29]`, `[31]` | Zell-SOC min / max / Mittel | `/ 100` % | 81,23 / 83,02 / 81,92 % (SOC HV 81,2 %) |
-| `u16[33]`, `[35]`, `[37]` | Ruhespannung min / max / Mittel | `/ 10000` V | `FF FF` |
-| `u16[39]` | Alterungsfaktor | `/ 10000` | `23 44` → 0,903 |
+| `u16[33]`, `[35]`, `[37]` | Ruhespannung min / max / Mittel | `/ 10000` V | `FF FF` (später auch 3,889 V) |
+| `u16[39]` | Alterungsfaktor | `/ 100` % (ab 1.9.0, vorher Faktor `/ 10000`) | `23 44` → 90,3 % |
 
-Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
+Innenwiderstand und Alterungsfaktor zeigen bisher immer denselben Wert (0,903 bzw. 0,910). Ihre genaue Bedeutung ist
+nicht belegt, die Werte sind aber stabil und plausibel.
 
-## Reifen, Adresse `29`, Antwort `0x629` (ungeprüft)
+## Reifen, Adresse `29`, Antwort `0x629`
+
+Am Auto des Besitzers nach einer Fahrt mit der iDrive-Anzeige verglichen: Druck, Solldruck und Temperatur stimmen.
+Im Stand ohne aktuellen Messwert kommen Platzhalter (6,30 bar, 127 °C), die verworfen werden.
 
 `DC98` / `DC99` / `DC9A` / `DC9B` = vorne links / vorne rechts / hinten links / hinten rechts, je 32 Bytes.
 **Achtung: Druck und Solldruck sind Little Endian.**
@@ -132,7 +136,7 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 | `u8[15]` | Empfang | % | `49` → 73 % |
 | `[18-19]` (LE) | Restlaufzeit der Sensorbatterie | Monate | `05 00` → 5 |
 
-## Weitere Kennungen (ungeprüft, Seite „Mehr Werte“)
+## Weitere Kennungen (Seite „Mehr Werte“, ungeprüft außer Motortemperatur)
 
 | Adresse | DID | Wert | Umrechnung |
 |---|---|---|---|
@@ -140,7 +144,7 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 | `40` | `D906` | Klimakompressor Status / Leistung | `u8[4]`, `u8[5]` % |
 | `78` | `D92C` | Klima aus | `u8[3]` 0/1 |
 | `1A` | `DE00` | Lader verbunden, fahrbereit (auch SOC, Min-SOC) | `u8[6]`, `u8[8]` |
-| `1A` | `DEA6` | Motortemperatur 1 / 2 | `s16[3]`, `s16[5]` × 39 / 2500 °C |
+| `1A` | `DEA6` | Motortemperatur 1 / 2 (geprüft, plausibel nach der Fahrt) | `s16[3]`, `s16[5]` × 39 / 2500 °C |
 | `14` | `DEF5` | Ladestecker-Status, Kabel belastbar bis | `u8[3]`, `u8[4]` A (`FF` = kein Kabel) |
 
 ## Ladebuchse, Adresse `14`, Antwort `0x614` (ungeprüft)
@@ -149,22 +153,16 @@ Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
 |---|---|---|---|
 | `DEF6` | Pilotsignal aktiv, Tastverhältnis, von der Wallbox erlaubter Strom | `u8[3]` 0/1, `u8[4]` %, `u8[5]` A | `01 43 28` → an, 67 %, 40 A |
 
-## Karosserie, Adresse `56`, Antwort `0x656` (ungeprüft)
+## Karosserie, Adresse `56` (entfernt)
+
+`DCDD` (Türen, Klappen, Zentralverriegelung, Format aus einem anderen i3) liefert am i3 des Besitzers nie einen Wert.
+Seit 1.9.0 wird die Kennung nicht mehr abgefragt.
+
+## Klimaautomatik, Adresse `78`, Antwort `0x678`
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
-| `DCDD` | Tür Fahrer, Beifahrer, hinten Fahrer, hinten Beifahrer, Frontklappe, Heckklappe | `u8[3]` … `u8[8]`, 0 = zu, 1 = offen | `00 00 00 00 00 01` → Heckklappe offen |
-| | Heckscheibe | `u8[9]`, beim i3 immer `02`, nicht ausgewertet | |
-| | Zentralverriegelung | `u8[10]`: `01` / `02` | `01` mit offener Heckklappe, `02` mit allem zu |
-
-Die Zuordnung 1 = entriegelt, 2 = verriegelt ist abgeleitet und noch zu bestätigen. Die Firmware gibt den Rohwert
-zusätzlich als `verriegelung_code` aus.
-
-## Klimaautomatik, Adresse `78`, Antwort `0x678` (ungeprüft)
-
-| DID | Wert | Umrechnung | Beispiel |
-|---|---|---|---|
-| `D85C` | Innentemperatur | `s8[3]` °C | `0C` → 12 °C |
+| `D85C` | Innentemperatur (geprüft) | `s8[3]` °C | `0C` → 12 °C |
 
 ## Ladeschnittstelle, Adresse `1A`, Antwort `0x61A`
 
