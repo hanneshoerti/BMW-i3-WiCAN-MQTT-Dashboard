@@ -80,8 +80,9 @@ bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 | Zellspannung min / max / Mittel | `zelle_min`, `zelle_max`, `zelle_avg` | V | Batteriesteuergerät |
 | Kapazität (Mittel, min/max der Zellen) | `kapazitaet`, `kapazitaet_min`, `kapazitaet_max` | Ah | Batteriesteuergerät |
 | Batteriegesundheit | `soh` | % | Batteriesteuergerät |
-| Reichweite (wie im Tacho, aktueller Fahrmodus) | `reichweite` | km | Kombiinstrument |
-| Reichweite Comfort / ECO PRO / ECO PRO+ | `reichweite_comfort`, `reichweite_ecopro`, `reichweite_ecoproplus` | km | Kombiinstrument (Zuordnung vermutet) |
+| Reichweite im Fahrmodus Comfort (Hauptreichweite) | `reichweite` | km | Kombiinstrument |
+| Reichweite wie im Tacho (aktueller Fahrmodus) | `reichweite_kombi` | km | Kombiinstrument |
+| Reichweite ECO PRO / ECO PRO+ | `reichweite_ecopro`, `reichweite_ecoproplus` | km | Kombiinstrument (Zuordnung vermutet) |
 | Außentemperatur | `aussentemp` | °C | Kombiinstrument |
 | 12-V-Bordnetz | `bordnetz` | V | Messung im WiCAN |
 | Auto wach | `auto_wach` | ON/OFF | Bordnetzspannung |
@@ -89,13 +90,25 @@ bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 | CAN-Controller | `can_bus` | off/ok/error/bus_off | Zustand des CAN-Chips im Adapter |
 | Lädt | `laden` | ON/OFF | Ladeelektronik (sonst: Strom > 0,5 A für 60 s) |
 | AC-Spannung / -Ladestrom (Phase 1) | `ac_spannung`, `ac_strom` | V, A | Ladeelektronik |
-| AC-Ladeleistung | `ac_leistung` | kW | Spannung × Strom |
+| AC-Spannung / -Ladestrom (Phase 2, 3) | `ac_spannung_2`, `ac_spannung_3`, `ac_strom_2`, `ac_strom_3` | V, A | Ladeelektronik |
+| AC-Ladeleistung | `ac_leistung` | kW | Spannung × Strom, alle Phasen |
+| Wallbox verbunden / erlaubter Ladestrom | `wallbox`, `wallbox_strom` | 1/0, A | Ladebuchse (Pilotsignal) |
+| Lader: HV-Spannung / -Strom, Netzfrequenz, Leistungsgrenze | `lader_hv_spannung`, `lader_hv_strom`, `netzfrequenz`, `lader_leistungsgrenze` | V, A, Hz, % | Ladeelektronik (Diagnose) |
 | Restladezeit | `restladezeit` | min | Ladeschnittstelle |
 | Ladeende | `ladeende` | Zeitpunkt | jetzt + Restladezeit |
+| Türen und Klappen offen | `tuer_fahrer`, `tuer_beifahrer`, `tuer_fahrer_hinten`, `tuer_beifahrer_hinten`, `frontklappe`, `heckklappe` | 1 = offen | Karosserie |
+| Zentralverriegelung | `entriegelt` (1 = entriegelt), `verriegelung_code` (Rohwert) | | Karosserie (Zuordnung vorläufig) |
+| Innentemperatur | `innentemp` | °C | Klimaautomatik |
+| Kilometerstand | `kilometerstand` | km | Kombiinstrument |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
-Beim AC-Laden ist bisher nur einphasiges Laden geprüft. Phase 2/3 an einer dreiphasigen Wallbox fehlen noch,
-siehe [Mitmachen](#mitmachen).
+Phase 2/3, Pilotsignal, Türen, Verriegelung, Innentemperatur und Kilometerstand stammen aus
+[OBDb](https://github.com/OBDb/BMW-i3). Die Lader-Werte passen zu unseren eigenen Mitschnitten, dreiphasiges Laden
+und Türen/Verriegelung sind am eigenen Auto noch nicht geprüft, siehe [Mitmachen](#mitmachen).
+In Home Assistant erscheinen Türen, Klappen, Verriegelung und Wallbox als `binary_sensor`.
+
+**Seit 1.6.0** ist `reichweite` die Comfort-Reichweite (vorher der Tachowert, der jetzt `reichweite_kombi` heißt).
+`reichweite_comfort` gibt es nicht mehr; die Firmware entfernt die alte Entität in Home Assistant selbst.
 
 ## Hardware
 
@@ -298,8 +311,10 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 
 ## Mitmachen
 
-- **Dreiphasig laden:** Mitschnitt mit *electrified* beim Laden an einer 11-kW-Wallbox, Anleitung in
-  [docs/protocol.md](docs/protocol.md#mitschnitt-selbst-machen-android). Bitte mit Screenshot der App-Anzeige.
+- **Dreiphasig laden:** Stimmen Spannung und Strom an Phase 2/3 an einer 11-kW-Wallbox? Die Seite *Diagnose*
+  zeigt die Rohantworten von `DE86`/`DE87`, bitte mit Screenshot der App-Anzeige.
+- **Zentralverriegelung:** Code in `verriegelung_code` einmal bei verriegeltem und einmal bei offenem Auto notieren.
+  Erwartet: 2 = verriegelt, 1 = entriegelt.
 - **Andere Baujahre / i3s / REx:** Rückmeldung, ob alle Werte stimmen. Die Seite *Diagnose* zeigt die Rohantworten.
 - Fehler und Wünsche als [Issue](../../issues).
 
@@ -308,6 +323,8 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 - [MeatPi WiCAN](https://github.com/meatpiHQ/wican-fw): offene Hardware und Firmware. Die Pinbelegung stammt
   aus deren Quellcode, Code wurde nicht übernommen.
 - Die App **electrified** als Referenz für die Werte
+- [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für Lader Phase 2/3, Pilotsignal, Türen, Verriegelung,
+  Innentemperatur und Kilometerstand
 - [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
   [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
 
@@ -323,9 +340,12 @@ work as well. The stock C3 firmware emulates an ELM327 and cannot do BMW's exten
 official i3 profile only works on the WiCAN Pro. This firmware drives the CAN controller directly.
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
-cell voltage min/max/avg, capacity (Ah), SOH, range, outside temperature, 12 V battery, car awake, charging.
+cell voltage min/max/avg, capacity (Ah), SOH, range (Comfort mode, plus cluster/ECO PRO/ECO PRO+), outside and
+cabin temperature, odometer, doors and lids, central locking, 12 V battery, car awake, charging.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
-While AC charging: charging state, AC voltage/current/power (phase 1), remaining time and charging end.
+While AC charging: charging state, AC voltage/current per phase, power, charging station limit, grid frequency,
+remaining time and charging end. Since 1.6.0 `reichweite` is the Comfort range (the cluster value is now
+`reichweite_kombi`).
 
 **Install:** upload `bin/bmw_i3_wican_ota.bin` through the stock WiCAN web interface (a bootloader rollback brings
 the stock firmware back if this one fails to start), or flash `bin/bmw_i3_wican_full.bin` at `0x0` via USB.

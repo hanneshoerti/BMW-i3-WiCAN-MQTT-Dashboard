@@ -18,10 +18,13 @@
 #define I3_TESTER_ADDR 0xF1
 
 // Steuergeraete
-#define ECU_SME   0x07   // Batteriesteuergeraet (Hochvoltspeicher)
-#define ECU_KOMBI 0x60   // Kombiinstrument
-#define ECU_LADER 0x15   // Ladeelektronik (AC)
-#define ECU_LIM   0x1A   // Ladeschnittstelle (Restladezeit)
+#define ECU_SME    0x07   // Batteriesteuergeraet (Hochvoltspeicher)
+#define ECU_KOMBI  0x60   // Kombiinstrument
+#define ECU_LADER  0x15   // Ladeelektronik (AC)
+#define ECU_LIM    0x1A   // liefert die Restladezeit (laut OBDb die Antriebselektronik EME)
+#define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox (laut OBDb)
+#define ECU_KAROS  0x56   // Tueren, Klappen, Zentralverriegelung (laut OBDb)
+#define ECU_KLIMA  0x78   // Klimaautomatik (laut OBDb)
 
 // ---------------------------------------------------------------------
 // Messwerte
@@ -34,9 +37,18 @@ enum ValId {
   V_CAP, V_CAP_MIN, V_CAP_MAX,
   V_SOH, V_RANGE, V_OUT_T,
   V_AC_VOLT, V_AC_CURR, V_AC_POWER, V_CHG_REMAIN, V_CHG_STATE,
-  V_RANGE_COMFORT, V_RANGE_ECOPRO, V_RANGE_ECOPROPLUS,
+  V_RANGE_KOMBI, V_RANGE_ECOPRO, V_RANGE_ECOPROPLUS,
+  // Laden (Phase 2/3, Hochvoltseite, Netz, Wallbox)
+  V_AC_VOLT2, V_AC_VOLT3, V_AC_CURR2, V_AC_CURR3,
+  V_CHG_HV_VOLT, V_CHG_HV_CURR, V_GRID_HZ, V_CHG_DERATE,
+  V_PILOT_ON, V_PILOT_A,
+  // Karosserie und Innenraum
+  V_DOOR_FA, V_DOOR_BF, V_DOOR_FA_R, V_DOOR_BF_R, V_HOOD, V_TRUNK,
+  V_UNLOCKED, V_LOCK_CODE,
+  V_IN_T, V_ODO,
   V_COUNT
 };
+static_assert(V_COUNT <= 64, "Bitmasken sind 64 Bit breit");
 
 struct ValDef {
   const char *key;      // MQTT-Topic, JSON-Schluessel, HA unique_id
@@ -47,6 +59,7 @@ struct ValDef {
   const char *icon;      // mdi-Icon (oder nullptr)
   uint8_t decimals;
   bool diag;             // in HA als Diagnose-Entitaet
+  bool binary;           // 0/1: in HA als binary_sensor (1 = ON)
 };
 
 extern const ValDef I3_VALS[V_COUNT];

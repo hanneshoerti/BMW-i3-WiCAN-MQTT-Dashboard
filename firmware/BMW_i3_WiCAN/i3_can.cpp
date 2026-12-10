@@ -24,6 +24,8 @@
 #define CHARGE_END_MAX_AGE   (45UL * 60UL * 1000UL)     // Restladezeit so lange als Grundlage fuer das Ladeende nutzen
 #define MAX_PRIMARY_FAILS    3
 #define RETRY_FAILED_MS      60000  // fehlgeschlagene Anfrage frueher wiederholen
+#define HOLD_AFTER_FAILS     3      // Steuergeraet (ausser SME) antwortet so oft in Folge nicht ...
+#define HOLD_MS              300000 // ... dann so lange auslassen (blockiert sonst jede Runde 1 s)
 #define STORE_INTERVAL_MS    900000 // letzte Werte alle 15 min im Flash sichern (nur bei Aenderung)
 #define CHARGE_MIN_A         0.5f   // ab diesem Ladestrom ...
 #define CHARGE_HOLD_MS       60000  // ... und so lange am Stueck gilt "laedt"
@@ -41,6 +43,8 @@ static uint32_t s_ts[V_COUNT];       // millis() der letzten Aktualisierung, 0 =
 static bool persist(int id) {
   switch (id) {
     case V_CURR: case V_POWER: case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+    case V_AC_VOLT2: case V_AC_VOLT3: case V_AC_CURR2: case V_AC_CURR3: case V_CHG_HV_VOLT: case V_CHG_HV_CURR:
+    case V_GRID_HZ: case V_CHG_DERATE: case V_PILOT_ON: case V_PILOT_A:
       return false;
     default:
       return true;
@@ -48,12 +52,14 @@ static bool persist(int id) {
 }
 static bool s_store_dirty = false;
 static uint32_t s_last_store = 0;
-static uint32_t s_dirty = 0;
+static uint64_t s_dirty = 0;
 
 struct ReqState {
   uint32_t last_try;
   uint32_t last_ok;
   uint32_t ok, fail;
+  uint8_t streak;       // Fehlversuche in Folge
+  uint32_t hold_until;  // Steuergeraet antwortet nicht: bis dahin auslassen (0 = nicht)
   char raw[120];
   char err[24];
 };
@@ -252,7 +258,7 @@ static void sink(int id, float v, void *ctx) {
   s_val[id] = v;
   uint32_t t = millis();
   s_ts[id] = t > 1 ? t : 2;   // 0 = nie, 1 = aus dem Flash
-  s_dirty |= (1u << id);
+  s_dirty |= (1ull << id);
   if (persist(id)) s_store_dirty = true;
   portEXIT_CRITICAL(&s_mux);
 }
@@ -295,7 +301,7 @@ static bool fresh(int id, uint32_t now, uint32_t max_age) {
 // Letzte Werte im Flash (Preferences "i3vals")
 // ---------------------------------------------------------------------
 struct StoredVals {
-  uint32_t mask;
+  uint64_t mask;
   float v[V_COUNT];
 };
 
@@ -308,13 +314,13 @@ static void load_values() {
   if (n != sizeof(sv)) return;   // anderes Format (z. B. neue Werte) -> verwerfen
   int cnt = 0;
   for (int i = 0; i < V_COUNT; i++) {
-    if ((sv.mask & (1u << i)) && persist(i) && !isnan(sv.v[i])) {
+    if ((sv.mask & (1ull << i)) && persist(i) && !isnan(sv.v[i])) {
       s_val[i] = sv.v[i];
       s_ts[i] = 1;
       cnt++;
     }
   }
-  s_dirty = 0xFFFFFFFF;
+  s_dirty = ~0ull;
   log_event(TXT("%d letzte Werte aus dem Flash geladen", "%d last known values loaded from flash"), cnt);
 }
 
@@ -324,7 +330,7 @@ void i3_store_values() {
   portENTER_CRITICAL(&s_mux);
   for (int i = 0; i < V_COUNT; i++) {
     if (s_ts[i] && persist(i)) {
-      sv.mask |= (1u << i);
+      sv.mask |= (1ull << i);
       sv.v[i] = s_val[i];
     }
   }
@@ -402,7 +408,9 @@ static void derived_values(uint32_t now) {
   bool curr_fresh = fresh(V_CURR, now, 120000);
   float curr = s_val[V_CURR];
   bool ac = fresh(V_AC_VOLT, now, 120000) && fresh(V_AC_CURR, now, 120000);
-  float acu = s_val[V_AC_VOLT], aci = s_val[V_AC_CURR];
+  float acw = s_val[V_AC_VOLT] * s_val[V_AC_CURR];   // Leistung aller Phasen in W
+  if (fresh(V_AC_VOLT2, now, 120000) && fresh(V_AC_CURR2, now, 120000)) acw += s_val[V_AC_VOLT2] * s_val[V_AC_CURR2];
+  if (fresh(V_AC_VOLT3, now, 120000) && fresh(V_AC_CURR3, now, 120000)) acw += s_val[V_AC_VOLT3] * s_val[V_AC_CURR3];
   bool st_fresh = fresh(V_CHG_STATE, now, 120000);
   float st = s_val[V_CHG_STATE];
   portEXIT_CRITICAL(&s_mux);
@@ -412,7 +420,7 @@ static void derived_values(uint32_t now) {
     sink(V_POWER, p, nullptr);
     if (s_charging && p > 0.2f) s_chg_kw = s_chg_kw > 0 ? 0.9f * s_chg_kw + 0.1f * p : p;
   }
-  if (ac) sink(V_AC_POWER, acu * aci / 1000.0f, nullptr);
+  if (ac) sink(V_AC_POWER, acw / 1000.0f, nullptr);
 
   // "Laedt": bevorzugt der Ladestatus der Ladeelektronik (DF25)
   if (st_fresh) {
@@ -460,7 +468,7 @@ static void can_task(void *arg) {
       s_force_until = millis() + FORCE_WINDOW_MS;
       s_primary_fails = 0;                      // nicht "schlafend": gleich alle Anfragen
       last_probe = 0;
-      for (int i = 0; i < I3_REQ_COUNT; i++) s_req[i].last_try = 0;
+      for (int i = 0; i < I3_REQ_COUNT; i++) s_req[i].last_try = s_req[i].hold_until = 0;
       log_event(TXT("Abfrage von Hand angestoßen", "Manual refresh requested"));
     }
     if (s_force_until && (int32_t)(s_force_until - millis()) <= 0) s_force_until = 0;
@@ -505,6 +513,7 @@ static void can_task(void *arg) {
       ReqState &st = s_req[i];
       now = millis();
       if (!asleep && st.last_try && now - st.last_try < interval_for(r)) continue;
+      if (!asleep && st.hold_until && (int32_t)(st.hold_until - now) > 0) continue;
       st.last_try = now;
       if (asleep) last_probe = now;
       uint32_t iv = interval_for(r);
@@ -526,17 +535,27 @@ static void can_task(void *arg) {
         st.ok++;
         st.last_ok = millis();
         st.err[0] = 0;
+        st.streak = 0;
+        st.hold_until = 0;
       } else {
         st.fail++;
         strlcpy(st.err, err, sizeof(st.err));
         // seltene Werte nicht erst nach 5 min wieder versuchen
         if (iv > RETRY_FAILED_MS) st.last_try = millis() - iv + RETRY_FAILED_MS;
+        // Schnell abgefragte Werte anderer Steuergeraete (z. B. Tueren, Lader) nach mehreren Fehlversuchen
+        // eine Weile auslassen; Kombi-Werte (nur bei Zuendung) laufen ohnehin langsam
+        if (st.streak < 255) st.streak++;
+        if (r.ecu != ECU_SME && (r.kind == K_FAST || r.kind == K_CHG) && st.streak >= HOLD_AFTER_FAILS)
+          st.hold_until = (millis() + HOLD_MS) | 1;
       }
       portEXIT_CRITICAL(&s_mux);
 
       if (r.primary) {
         if (ok) {
-          if (s_primary_fails >= MAX_PRIMARY_FAILS) log_event(TXT("Auto antwortet wieder", "Car responding again"));
+          if (s_primary_fails >= MAX_PRIMARY_FAILS) {
+            log_event(TXT("Auto antwortet wieder", "Car responding again"));
+            for (int k = 0; k < I3_REQ_COUNT; k++) s_req[k].hold_until = s_req[k].streak = 0;   // Auto ist wach: alles neu versuchen
+          }
           s_primary_fails = 0;
           s_last_resp = millis();
           asleep = false;
@@ -635,9 +654,9 @@ bool i3_get(int id, float &value, uint32_t *age_ms) {
   return ts != 0;
 }
 
-uint32_t i3_take_dirty() {
+uint64_t i3_take_dirty() {
   portENTER_CRITICAL(&s_mux);
-  uint32_t d = s_dirty;
+  uint64_t d = s_dirty;
   s_dirty = 0;
   portEXIT_CRITICAL(&s_mux);
   return d;

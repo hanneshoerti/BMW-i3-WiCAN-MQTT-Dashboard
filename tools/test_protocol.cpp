@@ -5,6 +5,9 @@
  * (06.12.2026, ca. 15:05:50 - 15:06:02). Die erwarteten Werte zeigte die App
  * zur selben Zeit an.
  *
+ * Dazu einige Antworten aus OBDb (https://github.com/OBDb/BMW-i3, CC-BY-SA-4.0,
+ * Testfaelle anderer i3) fuer Tueren, Pilotsignal, Innentemperatur, Kilometerstand.
+ *
  *   g++ -std=c++17 -I../firmware/BMW_i3_WiCAN test_protocol.cpp ../firmware/BMW_i3_WiCAN/i3_protocol.cpp -o t && ./t
  */
 #include "i3_protocol.h"
@@ -61,6 +64,14 @@ int main() {
                         "F1 23 02 02 13 00 07 00", "F1 24 00 00 00 00 19 0A", "F1 25 1F 32 14 0E 4B 1D",
                         "F1 26 BE 00 00 00 00 00", "F1 27 00 1E 50 00 E2 E6", "F1 28 06 00 00 5C D9 00",
                         "F1 29 05 9D 03 00 00 E2", "F1 2A 01 00 FF FF FF FF" } },
+    // DE84 beim selben Ladevorgang (Antwort aus docs/protocol.md, in ISO-TP-Frames zerlegt)
+    { "Netz",         { "F1 10 13 62 DE 84 C7 00", "F1 21 01 5E 64 00 00 00", "F1 22 00 02 00 00 00 00",
+                        "F1 23 00 00 FF FF FF FF" } },
+    // OBDb-Testfaelle (andere i3): Heckklappe offen + Code 1, Pilotsignal 40 A, 12 °C innen, 124948 km
+    { "Tueren",       { "F1 10 0F 62 DC DD 00 00", "F1 21 00 00 00 01 02 01", "F1 22 00 00 00 00 FF FF" } },
+    { "Pilotsignal",  { "F1 10 0A 62 DE F6 01 43", "F1 21 28 00 03 E8 57 FF" } },
+    { "Innentemp",    { "F1 04 62 D8 5C 0C FF FF" } },
+    { "Kilometerstand", { "F1 10 0B 62 D1 0D 00 01", "F1 21 E8 14 00 01 E8 14" } },
   };
 
   int errors = 0;
@@ -90,11 +101,20 @@ int main() {
     { V_VOLT, 390.0f, 0.5f }, { V_CURR, -3.77f, 0.005f },  { V_SOC_HV, 81.2f, 0.05f },
     { V_T_MIN, -5.0f, 0.05f }, { V_T_MAX, -3.0f, 0.05f },  { V_T_AVG, -3.7f, 0.05f },
     { V_C_MIN, 4.06f, 0.005f }, { V_C_MAX, 4.06f, 0.005f }, { V_C_AVG, 4.06f, 0.005f },
-    { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE, 108.0f, 0.01f },   { V_RANGE_COMFORT, 102.0f, 0.01f },
-    { V_RANGE_ECOPROPLUS, 161.0f, 0.01f },
+    { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE_KOMBI, 108.0f, 0.01f }, { V_RANGE, 102.0f, 0.01f },
+    { V_RANGE_ECOPRO, 102.0f, 0.01f }, { V_RANGE_ECOPROPLUS, 161.0f, 0.01f },
     { V_OUT_T, -6.0f, 0.01f },
     { V_CHG_STATE, 1.0f, 0.01f }, { V_AC_VOLT, 230.0f, 0.5f }, { V_AC_CURR, 5.9f, 0.01f },
     { V_CHG_REMAIN, 226.0f, 0.5f },   // 17:34 + 226 min = 21:20
+    // Weitere Werte desselben Ladevorgangs (nicht in der App, aber plausibel: HV 390 V, ~1,3 kW am Akku)
+    { V_CHG_HV_VOLT, 390.6f, 0.05f }, { V_CHG_HV_CURR, 3.3f, 0.05f },
+    { V_AC_VOLT2, 0.0f, 0.01f }, { V_AC_VOLT3, 0.0f, 0.01f }, { V_AC_CURR2, 0.0f, 0.01f }, { V_AC_CURR3, 0.0f, 0.01f },
+    { V_GRID_HZ, 49.75f, 0.01f }, { V_CHG_DERATE, 100.0f, 0.01f },
+    // OBDb
+    { V_DOOR_FA, 0.0f, 0.01f }, { V_DOOR_BF, 0.0f, 0.01f }, { V_DOOR_FA_R, 0.0f, 0.01f }, { V_DOOR_BF_R, 0.0f, 0.01f },
+    { V_HOOD, 0.0f, 0.01f }, { V_TRUNK, 1.0f, 0.01f }, { V_LOCK_CODE, 1.0f, 0.01f }, { V_UNLOCKED, 1.0f, 0.01f },
+    { V_PILOT_ON, 1.0f, 0.01f }, { V_PILOT_A, 40.0f, 0.01f },
+    { V_IN_T, 12.0f, 0.01f }, { V_ODO, 124948.0f, 0.5f },
   };
   for (const Exp &e : exp) {
     bool ok = g_have[e.id] && std::fabs(g_val[e.id] - e.v) <= e.tol;
@@ -108,6 +128,26 @@ int main() {
   float acp = g_val[V_AC_VOLT] * g_val[V_AC_CURR] / 1000.0f;
   printf("%-16s %10.3f %s  (App: 1.4)\n", "ac_leistung", acp, std::fabs(acp - 1.4f) < 0.05f ? "OK " : "FALSCH");
   if (std::fabs(acp - 1.4f) >= 0.05f) errors++;
+
+  // Zweiter OBDb-Fall: alles zu, Code 2 -> verriegelt
+  {
+    IsoTpRx rx;
+    isotp_reset(rx);
+    for (const char *f : { "F1 10 0F 62 DC DD 00 00", "F1 21 00 00 00 00 02 02", "F1 22 00 00 00 00 FF FF" }) {
+      auto d = hex(f);
+      isotp_feed(rx, d.data(), (int)d.size());
+    }
+    g_have[V_UNLOCKED] = false;
+    i3_decode(find_req("Tueren"), rx.buf, rx.len, sink, nullptr);
+    bool ok = g_have[V_UNLOCKED] && g_val[V_UNLOCKED] == 0.0f && g_val[V_TRUNK] == 0.0f;
+    printf("%-16s %10.3f %s  (OBDb: verriegelt)\n", "entriegelt", g_val[V_UNLOCKED], ok ? "OK " : "FALSCH");
+    if (!ok) errors++;
+  }
+
+  // Alle Werte haben einen eindeutigen Schluessel
+  for (int a = 0; a < V_COUNT; a++)
+    for (int b = a + 1; b < V_COUNT; b++)
+      if (!strcmp(I3_VALS[a].key, I3_VALS[b].key)) { printf("Schluessel doppelt: %s\n", I3_VALS[a].key); errors++; }
 
   // Sequenzfehler muss erkannt werden
   {
