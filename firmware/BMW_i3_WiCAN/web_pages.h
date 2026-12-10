@@ -280,6 +280,11 @@ details table{margin-top:10px}
  <svg class='chart' id='chart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{history}}'></svg>
  <div class='legend'><span><i style='background:var(--blue-hi)'></i>{{soc}}</span><span><i style='background:var(--mute)'></i>{{power}}</span></div>
 </section>
+<section class='card'>
+ <h2>{{soh_hist}}</h2>
+ <svg class='chart' id='schart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{soh_hist}}'></svg>
+ <div class='legend'><span><i style='background:var(--blue-hi)'></i>SOH</span><span><i style='background:var(--mute)'></i><em id='s_capl' style='font-style:normal'>{{cap_pct}}</em></span></div>
+</section>
 <details class='card'><summary>{{system}}</summary><table>
  <tr><td>Firmware</td><td id='y_fw'>--</td></tr><tr><td>{{home_wifi}}</td><td id='y_w'>--</td></tr>
  <tr><td>Hotspot</td><td id='y_ap'>--</td></tr><tr><td>MQTT</td><td id='y_m'>--</td></tr>
@@ -300,7 +305,7 @@ function hc(p){return p<70?'var(--crit)':p<80?'var(--warn)':'var(--blue)'}
 const segs=$('segs');for(let i=0;i<20;i++)segs.appendChild(document.createElement('b'));
 const tk=$('ticks');[-50,0,25,50,75,100,125].forEach(v=>{const s=document.createElement('span');s.style.left=((v-PMIN)/(PMAX-PMIN)*100)+'%';s.textContent=Math.abs(v);tk.appendChild(s)});
 $('meter').style.setProperty('--z',Z+'%');
-function upd(d){last=Date.now();const v=d.v;
+function upd(d){last=Date.now();const v=d.v;if(d.nom&&d.nom!=NOM){NOM=d.nom;if(SH)schart(SH)}
  chip('pa','{{car}} '+d.mode,d.awake?'ok':'');
  chip('pc',d.resp?'{{can_ok}}':d.busc==0?'{{can_off}}':'{{can_quiet}}',d.resp?'ok':d.busc==3?'bad':'');
  chip('pw',d.sta?'{{wifi}} '+d.rssi+' dBm':'{{wifi_disc}}',d.sta?'ok':'');
@@ -395,6 +400,21 @@ function chart(h){const svg=$('chart'),W=1000,H=190,T=7200,P=h.p||[];
  const seg=(fy,key)=>{let d='',prev=null;P.forEach(p=>{if(p[key]==null){prev=null;return}const cmd=(prev==null||prev-p[0]>90)?'M':'L';d+=cmd+X(p[0]).toFixed(1)+','+fy(p[key]).toFixed(1);prev=p[0]});return d};
  svg.innerHTML=g+`<path d='${seg(Yp,2)}' fill='none' stroke='var(--mute)' stroke-width='1.5' vector-effect='non-scaling-stroke'/>`+
   `<path d='${seg(Ys,1)}' fill='none' stroke='var(--blue-hi)' stroke-width='2.5' vector-effect='non-scaling-stroke' stroke-linejoin='round'/>`}
+// Akku-Verlauf (SOH und Kapazitaet in % vom Neuwert, ein Punkt pro Tag)
+let NOM=94,SH=null;
+function schart(h){SH=h;const svg=$('schart'),W=1000,H=190,P=(h.p||[]).map(p=>[p[0],p[1],p[2]/NOM*100]);
+ $('s_capl').textContent='{{cap_pct}}'.replace('%n',NOM);
+ if(!P.length){svg.innerHTML="<foreignObject x='0' y='0' width='1000' height='190'><div xmlns='http://www.w3.org/1999/xhtml' class='empty'>{{soh_empty}}</div></foreignObject>";return}
+ const d0=P[0][0],d1=Math.max(P[P.length-1][0],d0+30),lo=Math.max(0,Math.floor(Math.min(...P.map(p=>Math.min(p[1],p[2])))/5)*5-5),hi=100;
+ const X=d=>20+(d-d0)/(d1-d0)*(W-40),Y=v=>H-18-(v-lo)/(hi-lo)*(H-30);
+ let g="<g class='grid'>";for(let v=lo;v<=hi;v+=5)g+=`<line x1='0' x2='${W}' y1='${Y(v)}' y2='${Y(v)}'/>`;g+='</g>';
+ for(let v=lo;v<=hi;v+=(hi-lo>20?10:5))g+=`<text x='4' y='${Y(v)-3}'>${v} %</text>`;
+ const dt=d=>new Date(d*86400000).toLocaleDateString(LANG,{day:'2-digit',month:'2-digit',year:'2-digit'});
+ [d0,(d0+d1)/2,d1].forEach((d,i)=>g+=`<text x='${i==0?20:i==1?W/2-30:W-90}' y='${H-3}'>${dt(Math.round(d))}</text>`);
+ const line=(k,c,w)=>`<path d='${P.map((p,i)=>(i&&p[0]-P[i-1][0]<=45?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[k]).toFixed(1)).join('')}' fill='none' stroke='${c}' stroke-width='${w}' vector-effect='non-scaling-stroke'/>`;
+ const dots=(k,c)=>P.length>60?'':P.map(p=>`<circle cx='${X(p[0])}' cy='${Y(p[k])}' r='3' fill='${c}'/>`).join('');
+ svg.innerHTML=g+line(2,'var(--mute)',1.5)+line(1,'var(--blue-hi)',2.5)+dots(1,'var(--blue-hi)')}
+async function shist(){try{const r=await fetch('/api/sohhist',{cache:'no-store'});if(r.ok)schart(await r.json())}catch(e){}setTimeout(shist,600000)}
 async function hist(){try{const r=await fetch('/api/hist',{cache:'no-store'});if(r.ok)chart(await r.json())}catch(e){}setTimeout(hist,30000)}
 async function poll(){try{const r=await fetch('/api',{cache:'no-store'});if(r.ok)upd(await r.json())}catch(e){}setTimeout(poll,2000)}
 // Knopf "Jetzt abfragen": weckt den Diagnosezugang, liest alles neu, MQTT sendet die Werte mit
@@ -405,7 +425,7 @@ async function refr(){const b=$('rb'),t=b.lastElementChild,t0=Date.now();b.disab
   if(Date.now()-t0>40000){b.classList.remove('go');t.textContent='{{no_answer}}';setTimeout(()=>{t.textContent='{{refresh}}';b.disabled=false},6000);return}
   setTimeout(chk,1500)};setTimeout(chk,1500)}
 setInterval(()=>{const a=last?Math.round((Date.now()-last)/1000):-1;$('age').textContent=a<0?'{{connecting}}':a<5?'live':agoT(a+' s')},1000);
-poll();hist();
+poll();hist();shist();
 </script>)HTML";
 
 // ---------------------------------------------------------------------

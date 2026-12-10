@@ -156,6 +156,8 @@ class H(BaseHTTPRequestHandler):
             self.send(page(("Mehr Werte", "More values"), "/mehr", block("PAGE_MORE")))
         elif p == "/api/meta":
             self.send(META, "application/json")
+        elif p == "/api/sohhist":
+            self.send(soh_hist(), "application/json")
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
@@ -201,6 +203,21 @@ class H(BaseHTTPRequestHandler):
 
 
 META = meta()
+
+
+def soh_hist(days=330):
+    """Beispiel fuer /api/sohhist: SOH und Kapazitaet sinken langsam, mit Luecken (Auto nicht gefahren)"""
+    import math, random, time
+    random.seed(3)
+    today, pts = int(time.time() // 86400), []
+    for i in range(days):
+        if random.random() < 0.25:
+            continue
+        x = i / days
+        cap = 88.4 - 1.7 * x + 0.25 * math.sin(i / 23) + random.uniform(-0.12, 0.12)
+        soh = round(88 - 2.2 * x)
+        pts.append([today - days + 1 + i, soh, round(cap, 2)])
+    return json.dumps({"p": pts})
 
 
 def main():

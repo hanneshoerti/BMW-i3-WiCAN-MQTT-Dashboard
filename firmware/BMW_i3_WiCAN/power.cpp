@@ -2,6 +2,7 @@
  * power.cpp - siehe power.h
  */
 #include "power.h"
+#include "history.h"
 #include "hw_wican.h"
 #include "config.h"
 #include "i3_can.h"
@@ -99,6 +100,7 @@ static void enter_sleep() {
   if (s_sleep_hook) s_sleep_hook();
   i3_shutdown();
   i3_store_values();
+  soh_history_store();
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   digitalWrite(PIN_LED_PWR, LOW);

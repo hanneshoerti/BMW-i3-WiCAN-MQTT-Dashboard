@@ -7,3 +7,8 @@
 
 void history_loop();
 String history_json();   // {"step":30,"p":[[sekunden_her, soc, kw], ...]} aelteste zuerst
+
+// Langzeit-Verlauf von SOH und Kapazitaet: ein Punkt pro Tag, im Flash (Preferences "i3soh").
+// Braucht die Uhrzeit (NTP ueber das Heim-WLAN). Bei vollem Speicher wird die aeltere Haelfte ausgeduennt.
+String soh_history_json();   // {"p":[[tag_seit_1970, soh, kapazitaet_ah], ...]} aelteste zuerst
+void soh_history_store();    // sofort sichern (vor dem Schlafmodus)
