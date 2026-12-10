@@ -55,7 +55,7 @@ Antwortet vermutlich nur bei eingeschalteter Zündung.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
-| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` **Comfort** (auch laut OBDb; Firmware: `reichweite`), `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
+| `420C` | Reichweite | `u16[3]` = Anzeige im Tacho (aktueller Fahrmodus, bestätigt), `u16[5]` Comfort (auch laut OBDb), `u16[7]` ECO PRO, `u16[9]` ECO PRO+ (Zuordnung der beiden vermutet). Firmware: `reichweite` = höchster der drei Werte (= ECO PRO+) | Standheizung an: 108 / 102 / 102 / 162 km, beim Laden: 145 / 133 / 145 / 145 km |
 | `D112` | Außentemperatur | `u8[3] / 2 − 40` °C | `44` → −6,0 °C |
 | `D10D` | Kilometerstand | `u32[3]` km (zweimal derselbe Wert) | OBDb: `00 01 E8 14` → 124 948 km |
 | `D107` | Geschwindigkeit (laut OBDb) | `u16[3] / 10` km/h, noch nicht ausgewertet | `00 00` im Stand |

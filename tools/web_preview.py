@@ -57,9 +57,9 @@ API = {
     "v": {"soc": 98.7, "soc_hv": 81.2, "soc_max": 84.7, "soc_min": 11.0, "spannung": 389.9, "strom": -3.77,
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
           "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
-          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 102, "aussentemp": -6.0,
+          "kapazitaet_max": 87.76, "soh": 86, "reichweite": 161, "aussentemp": -6.0,
           "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0,
-          "reichweite_kombi": 108, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161,
+          "reichweite_kombi": 108, "reichweite_comfort": 102, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161,
           "tuer_fahrer": 0, "tuer_beifahrer": 0, "tuer_fahrer_hinten": 0, "tuer_beifahrer_hinten": 0,
           "frontklappe": 0, "heckklappe": 0, "entriegelt": 0, "verriegelung_code": 2,
           "innentemp": 19, "kilometerstand": 61842},
@@ -146,8 +146,8 @@ class H(BaseHTTPRequestHandler):
             if CHARGING:
                 a["v"].update(soc=93.2, soc_hv=77.6, spannung=371.4, strom=3.4, leistung=1.26, temp_avg=-1.9,
                               temp_min=-3.0, temp_max=-0.8, ac_spannung=230, ac_strom=5.9, ac_leistung=1.36,
-                              restladezeit=226, ladestatus=1, reichweite=133, aussentemp=-7.0,
-                              reichweite_kombi=145, reichweite_ecopro=145, reichweite_ecoproplus=145,
+                              restladezeit=226, ladestatus=1, reichweite=145, aussentemp=-7.0,
+                              reichweite_kombi=145, reichweite_comfort=133, reichweite_ecopro=145, reichweite_ecoproplus=145,
                               lader_hv_spannung=390.6, lader_hv_strom=3.3, netzfrequenz=49.75,
                               lader_leistungsgrenze=100, wallbox=1, wallbox_strom=16,
                               ac_spannung_2=0, ac_spannung_3=0, ac_strom_2=0, ac_strom_3=0)

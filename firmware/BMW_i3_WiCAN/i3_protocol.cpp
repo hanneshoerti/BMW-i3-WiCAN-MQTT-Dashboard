@@ -32,7 +32,7 @@ const ValDef I3_VALS[V_COUNT] = {
   { "kapazitaet_min", "Kapazität min (Zelle)",            "Capacity min (cell)",        "Ah",  nullptr,       "mdi:battery-low",            2, true,  false },
   { "kapazitaet_max", "Kapazität max (Zelle)",            "Capacity max (cell)",        "Ah",  nullptr,       "mdi:battery-high",           2, true,  false },
   { "soh",            "Batteriegesundheit (SOH)",         "State of health",            "%",   nullptr,       "mdi:battery-heart-variant",  0, false, false },
-  { "reichweite",     "Reichweite (Comfort)",             "Range (Comfort)",            "km",  "distance",    nullptr,                      0, false, false },
+  { "reichweite",     "Reichweite (max., ECO PRO+)",      "Range (max., ECO PRO+)",     "km",  "distance",    nullptr,                      0, false, false },
   { "aussentemp",     "Außentemperatur",                  "Outside temperature",        "°C",  "temperature", nullptr,                      1, false, false },
   { "ac_spannung",    "AC-Spannung (Phase 1)",            "AC voltage (phase 1)",       "V",   "voltage",     nullptr,                      0, false, false },
   { "ac_strom",       "AC-Ladestrom (Phase 1)",           "AC current (phase 1)",       "A",   "current",     nullptr,                      1, false, false },
@@ -40,6 +40,7 @@ const ValDef I3_VALS[V_COUNT] = {
   { "restladezeit",   "Restladezeit",                     "Remaining charge time",      "min", "duration",    nullptr,                      0, false, false },
   { "ladestatus",     "Ladestatus (roh)",                 "Charging state (raw)",       nullptr, nullptr,     "mdi:ev-station",             0, true,  false },
   { "reichweite_kombi",     "Reichweite im Tacho",        "Range in cluster",           "km",  "distance",    nullptr,                      0, false, false },
+  { "reichweite_comfort",   "Reichweite Comfort",         "Range Comfort",              "km",  "distance",    nullptr,                      0, false, false },
   { "reichweite_ecopro",    "Reichweite ECO PRO",         "Range ECO PRO",              "km",  "distance",    nullptr,                      0, false, false },
   { "reichweite_ecoproplus","Reichweite ECO PRO+",        "Range ECO PRO+",             "km",  "distance",    nullptr,                      0, false, false },
   // Laden: Phase 2/3, Hochvoltseite des Laders, Netz, Wallbox
@@ -147,15 +148,22 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(7)) return false;
       out(V_SOH, (float)s32(p, 3));
       return true;
-    case 0x420C:  // 62 42 0C 00 91 00 85 00 91 00 91 -> Kombi 145, Comfort 133, ECO PRO 145, ECO PRO+ 145
+    case 0x420C: {  // 62 42 0C 00 91 00 85 00 91 00 91 -> Kombi 145, Comfort 133, ECO PRO 145, ECO PRO+ 145
       // Wert 1 = Anzeige im Kombi (aktueller Fahrmodus, vom Besitzer bestaetigt),
-      // Wert 2 = Comfort (Hauptreichweite; so auch in OBDb), Werte 3-4 = ECO PRO / ECO PRO+ (vermutet)
+      // Wert 2 = Comfort (so auch in OBDb), Werte 3-4 = ECO PRO / ECO PRO+ (vermutet).
+      // Hauptreichweite "reichweite" = hoechster Wert der Fahrmodi (= ECO PRO+), stimmt auch,
+      // falls die Zuordnung von ECO PRO / ECO PRO+ anders sein sollte
       if (!need(11)) return false;
       out(V_RANGE_KOMBI, (float)u16(p, 3));
-      out(V_RANGE, (float)u16(p, 5));
+      out(V_RANGE_COMFORT, (float)u16(p, 5));
       out(V_RANGE_ECOPRO, (float)u16(p, 7));
       out(V_RANGE_ECOPROPLUS, (float)u16(p, 9));
+      int mx = -1;
+      for (int i = 5; i <= 9; i += 2)
+        if (u16(p, i) < 1000 && u16(p, i) > mx) mx = u16(p, i);   // Platzhalter wie FF FF ignorieren
+      if (mx >= 0) out(V_RANGE, (float)mx);
       return true;
+    }
     case 0xD10D:  // 62 D1 0D 00 01 E8 14 ... -> 124948 km (zweimal derselbe Wert)
       if (!need(7)) return false;
       out(V_ODO, (float)(uint32_t)s32(p, 3));

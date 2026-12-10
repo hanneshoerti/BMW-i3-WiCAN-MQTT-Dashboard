@@ -81,7 +81,7 @@ static const TrEntry TR[] = {
   { "soc_est",      "SOC hochgerechnet",          "SOC estimated" },
   { "temps",        "Temperatur",                 "Temperature" },
   { "battery_s",    "Akku",                       "Battery" },
-  { "range_max",    "Reichweite (Comfort)",       "Range (Comfort)" },
+  { "range_max",    "Reichweite (max.)",          "Range (max.)" },
   { "wallbox",      "Wallbox erlaubt",            "Station allows" },
   { "grid",         "Netz",                       "Grid" },
   { "lock",         "Zentralverriegelung",        "Central locking" },
