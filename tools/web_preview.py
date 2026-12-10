@@ -42,7 +42,17 @@ def tr(html):
     return re.sub(r"\{\{(\w+)\}\}", lambda m: TR[m.group(1)][LANG] if m.group(1) in TR else m.group(0), html)
 
 
-NAV = [("/", "Status"), ("/config", ("Einstellungen", "Settings")), ("/update", "Update"), ("/dp", ("Diagnose", "Diagnostics"))]
+NAV = [("/", "Status"), ("/mehr", ("Mehr Werte", "More values")), ("/config", ("Einstellungen", "Settings")), ("/update", "Update"),
+       ("/dp", ("Diagnose", "Diagnostics"))]
+
+
+def meta():
+    """Beschreibung aller Werte wie /api/meta: aus der Firmware-Quelle gebaut (tools/meta_dump.cpp)"""
+    import subprocess, tempfile
+    exe = Path(tempfile.gettempdir()) / "i3_meta_dump"
+    subprocess.run(["g++", "-std=c++17", "-I" + str(ROOT / "firmware/BMW_i3_WiCAN"), str(ROOT / "tools/meta_dump.cpp"),
+                    str(ROOT / "firmware/BMW_i3_WiCAN/i3_protocol.cpp"), "-o", str(exe)], check=True)
+    return subprocess.run([str(exe), "en" if LANG else "de"], check=True, capture_output=True, text=True).stdout
 
 
 def page(title, active, body):
@@ -62,7 +72,16 @@ API = {
           "reichweite_kombi": 108, "reichweite_comfort": 102, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161,
           "tuer_fahrer": 0, "tuer_beifahrer": 0, "tuer_fahrer_hinten": 0, "tuer_beifahrer_hinten": 0,
           "frontklappe": 0, "heckklappe": 0, "entriegelt": 0, "verriegelung_code": 2,
-          "innentemp": 19, "kilometerstand": 61842},
+          "innentemp": 19, "kilometerstand": 61842,
+          "reifen_vl": 2.38, "reifen_vr": 2.41, "reifen_hl": 2.62, "reifen_hr": 2.79,
+          "reifen_soll_vl": 2.4, "reifen_soll_vr": 2.4, "reifen_soll_hl": 2.8, "reifen_soll_hr": 2.8,
+          "reifentemp_vl": 4, "reifentemp_vr": 4, "reifentemp_hl": 3, "reifentemp_hr": 3,
+          "reifensensor_vl": 41, "reifensensor_vr": 43, "reifensensor_hl": 40, "reifensensor_hr": 44,
+          "nebenverbraucher": 2.85, "verbrauch_reichweite": 15.5, "verbrauch_fahrt": 14.2, "tempo_fahrt": 36.6,
+          "verbrauch_reset": 15.9, "tempo_reset": 34.5,
+          "widerstand": 0.903, "alterungsfaktor": 0.903, "zell_soc_min": 81.23, "zell_soc_max": 83.02, "zell_soc": 81.92,
+          "geschwindigkeit": 0, "parkbremse": 1, "klimakompressor": 0, "klimakompressor_leistung": 0, "klima_aus": 0,
+          "ladekabel": 0, "fahrbereit": 0, "ladestecker": 0, "motortemp_1": 2, "motortemp_2": 3},
     "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
@@ -133,6 +152,10 @@ class H(BaseHTTPRequestHandler):
             self.send(page("BMW i3", "/", block("PAGE_STATUS")))
         elif p == "/dp":
             self.send(page(("Diagnose", "Diagnostics"), "/dp", block("PAGE_DIAG")))
+        elif p == "/mehr":
+            self.send(page(("Mehr Werte", "More values"), "/mehr", block("PAGE_MORE")))
+        elif p == "/api/meta":
+            self.send(META, "application/json")
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
@@ -177,6 +200,9 @@ class H(BaseHTTPRequestHandler):
             self.send_error(404)
 
 
+META = meta()
+
+
 def main():
     srv = ThreadingHTTPServer(("127.0.0.1", 8080), H)
     if "--shots" not in sys.argv:
@@ -189,7 +215,7 @@ def main():
         br = pw.chromium.launch(executable_path="/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
         sfx = ("_en" if LANG else "") + ("_charging" if CHARGING else "")
         shots = [("/", "web_status", 1000, True)] if (LANG or CHARGING) else [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
-                 ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False)]
+                 ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False), ("/mehr", "web_more", 1000, True)]
         for path, name, w, full in shots:
             name += sfx
             pg = br.new_page(viewport={"width": w, "height": 900}, device_scale_factor=1 if w > 500 else 2)

@@ -96,6 +96,53 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
 ```
 
+## Kombiinstrument: weitere Kennungen (aus OBDb)
+
+| DID | Wert | Umrechnung | Beispiel (OBDb) |
+|---|---|---|---|
+| `D111` | Verbrauch (Basis der Reichweite), Nebenverbraucher | `u16[11] / 1000` kWh/100 km, `u16[13] / 100` kW (`u16[3..9]`: Reichweiten, nicht genutzt) | `3C 6F 00 2B` → 15,471 kWh/100 km, 0,43 kW |
+| `D129` | Bordcomputer Ø-Verbrauch, Ø-Geschwindigkeit (Fahrt) | `u16[3] / 10` kWh/100 km, `u16[5] / 100` km/h | `00 96 0E 4C` → 15,0 / 36,6 |
+| `D12A` | dasselbe seit Reset | wie `D129` | `00 9F 0D 7A` → 15,9 / 34,5 |
+| `D107` | Geschwindigkeit | `u16[3] / 10` km/h | |
+
+## Akku: weitere Werte aus `DFA0`
+
+Laut OBDb, an unserem Mitschnitt geprüft (`FF FF` = nicht verfügbar, wird ignoriert):
+
+| Byte | Wert | Umrechnung | Eigener Mitschnitt |
+|---|---|---|---|
+| `u16[21]`, `[23]`, `[25]` | Innenwiderstand (Faktor) min / max / Mittel | `/ 10000` | `FF FF`, `FF FF`, `23 44` → 0,903 |
+| `u16[27]`, `[29]`, `[31]` | Zell-SOC min / max / Mittel | `/ 100` % | 81,23 / 83,02 / 81,92 % (SOC HV 81,2 %) |
+| `u16[33]`, `[35]`, `[37]` | Ruhespannung min / max / Mittel | `/ 10000` V | `FF FF` |
+| `u16[39]` | Alterungsfaktor | `/ 10000` | `23 44` → 0,903 |
+
+Die Bedeutung von Innenwiderstand- und Alterungsfaktor ist noch nicht belegt.
+
+## Reifen, Adresse `29`, Antwort `0x629` (aus OBDb)
+
+`DC98` / `DC99` / `DC9A` / `DC9B` = vorne links / vorne rechts / hinten links / hinten rechts, je 32 Bytes.
+**Achtung: Druck und Solldruck sind Little Endian.**
+
+| Byte | Wert | Umrechnung | Beispiel (OBDb) |
+|---|---|---|---|
+| `u8[7]` | Position des Sensors | | `00` |
+| `[8-9]` (LE) | Reifendruck | `/ 1000` bar | `4D 08` → 2,125 bar |
+| `s8[10]` | Reifentemperatur | °C | `0A` → 10 °C |
+| `[11-12]` (LE) | Solldruck | `/ 1000` bar | `D0 07` → 2,0 bar |
+| `u8[15]` | Empfang | % | `49` → 73 % |
+| `[18-19]` (LE) | Restlaufzeit der Sensorbatterie | Monate | `05 00` → 5 |
+
+## Weitere Kennungen (aus OBDb, ungeprüft, Seite „Mehr Werte“)
+
+| Adresse | DID | Wert | Umrechnung |
+|---|---|---|---|
+| `40` | `D130` | Parkbremse | `u8[3]` 0/1 |
+| `40` | `D906` | Klimakompressor Status / Leistung | `u8[4]`, `u8[5]` % |
+| `78` | `D92C` | Klima aus | `u8[3]` 0/1 |
+| `1A` | `DE00` | Lader verbunden, fahrbereit (auch SOC, Min-SOC) | `u8[6]`, `u8[8]` |
+| `1A` | `DEA6` | Motortemperatur 1 / 2 | `s16[3]`, `s16[5]` × 39 / 2500 °C |
+| `14` | `DEF5` | Ladestecker-Status, Kabel belastbar bis | `u8[3]`, `u8[4]` A (`FF` = kein Kabel) |
+
 ## Ladebuchse, Adresse `14`, Antwort `0x614` (aus OBDb)
 
 | DID | Wert | Umrechnung | Beispiel (OBDb) |

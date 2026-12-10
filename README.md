@@ -48,15 +48,17 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
-(Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
+(Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Akku-Alterung, Verbrauch und
+Nebenverbraucher, Reifendruck mit Solldruck, Türen und Verriegelung, Verlauf der letzten 2 Stunden. Beim Laden wird alles grün,
 der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden. Die letzten
-bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
+bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen. Die Seite **Mehr Werte** zeigt alle Werte nach Gruppen
+und markiert, welche schon geprüft sind und welche nur aus OBDb stammen.
 
 <p align="center"><img src="docs/web_status_charging.png" alt="Weboberfläche beim Laden" width="760"></p>
 
-| Einstellungen | Diagnose | Handy |
-|---|---|---|
-| <img src="docs/web_config.png" width="300"> | <img src="docs/web_diagnose.png" width="300"> | <img src="docs/web_mobile.png" width="150"> |
+| Einstellungen | Diagnose | Mehr Werte | Handy |
+|---|---|---|---|
+| <img src="docs/web_config.png" width="230"> | <img src="docs/web_diagnose.png" width="230"> | <img src="docs/web_more.png" width="230"> | <img src="docs/web_mobile.png" width="120"> |
 
 **Display im Auto** (Waveshare ESP32-S3-Touch-AMOLED-1.8): Standheizung, Fahrt, AC-Laden, Detailseite.
 
@@ -100,6 +102,12 @@ bekannten Werte bleiben auch nach Neustart und Schlafmodus stehen.
 | Zentralverriegelung | `entriegelt` (1 = entriegelt), `verriegelung_code` (Rohwert) | | Karosserie (Zuordnung vorläufig) |
 | Innentemperatur | `innentemp` | °C | Klimaautomatik |
 | Kilometerstand | `kilometerstand` | km | Kombiinstrument |
+| Reifendruck / Solldruck je Rad | `reifen_vl`, `_vr`, `_hl`, `_hr`, `reifen_soll_vl` … | bar | Fahrdynamik (SG 29) |
+| Reifentemperatur, Restlaufzeit der Sensorbatterie je Rad | `reifentemp_vl` …, `reifensensor_vl` … | °C, Monate | Fahrdynamik (SG 29) |
+| Nebenverbraucher (Heizung, Klima, 12 V) | `nebenverbraucher` | kW | Kombiinstrument |
+| Verbrauch: Basis der Reichweite, Ø Fahrt, Ø seit Reset | `verbrauch_reichweite`, `verbrauch_fahrt`, `verbrauch_reset` | kWh/100 km | Kombiinstrument |
+| Akku-Alterung: Alterungsfaktor, Innenwiderstand (Faktor), Zell-SOC, Ruhespannung | `alterungsfaktor`, `widerstand`, `zell_soc_min` …, `ruhespannung` … | | Batteriesteuergerät (`DFA0`) |
+| Weitere (nur auf *Mehr Werte*): Geschwindigkeit, Parkbremse, Klimakompressor, Klima aus, Ladekabel, fahrbereit, Motortemperatur | `geschwindigkeit`, `parkbremse`, `klimakompressor`, … | | verschiedene, ungeprüft |
 
 Die Kennungen und Umrechnungen stehen in [docs/protocol.md](docs/protocol.md).
 Phase 2/3, Pilotsignal, Türen, Verriegelung, Innentemperatur und Kilometerstand stammen aus
@@ -324,7 +332,7 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
   aus deren Quellcode, Code wurde nicht übernommen.
 - Die App **electrified** als Referenz für die Werte
 - [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für Lader Phase 2/3, Pilotsignal, Türen, Verriegelung,
-  Innentemperatur und Kilometerstand
+  Innentemperatur, Kilometerstand, Reifen, Verbrauch, Akku-Alterung und die Werte auf *Mehr Werte*
 - [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
   [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
 
@@ -341,7 +349,9 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
 cell voltage min/max/avg, capacity (Ah), SOH, range (maximum = ECO PRO+, plus cluster/Comfort/ECO PRO), outside and
-cabin temperature, odometer, doors and lids, central locking, 12 V battery, car awake, charging.
+cabin temperature, odometer, doors and lids, central locking, tire pressures, consumption and auxiliary load,
+battery aging (DFA0), 12 V battery, car awake, charging. The page *More values* lists everything by group and
+marks which values are verified and which come from OBDb only.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
 While AC charging: charging state, AC voltage/current per phase, power, charging station limit, grid frequency,
 remaining time and charging end. Since 1.6.0 `reichweite` is the maximum range (ECO PRO+); the cluster value

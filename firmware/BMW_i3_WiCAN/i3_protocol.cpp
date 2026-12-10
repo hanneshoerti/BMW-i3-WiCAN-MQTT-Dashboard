@@ -65,6 +65,53 @@ const ValDef I3_VALS[V_COUNT] = {
   { "verriegelung_code", "Zentralverriegelung (Code)",    "Central locking (code)",     nullptr, nullptr,     "mdi:lock-question",          0, true,  false },
   { "innentemp",      "Innentemperatur",                  "Cabin temperature",          "°C",  "temperature", nullptr,                      0, false, false },
   { "kilometerstand", "Kilometerstand",                   "Odometer",                   "km",  "distance",    "mdi:counter",                0, false, false },
+  // Reifen (Steuergeraet 29; VL VR HL HR)
+  { "reifen_vl",               "Reifendruck vorne links",         "Tire pressure front left",        "bar",       "pressure",        nullptr,                     2, false, false },
+  { "reifen_vr",               "Reifendruck vorne rechts",        "Tire pressure front right",       "bar",       "pressure",        nullptr,                     2, false, false },
+  { "reifen_hl",               "Reifendruck hinten links",        "Tire pressure rear left",         "bar",       "pressure",        nullptr,                     2, false, false },
+  { "reifen_hr",               "Reifendruck hinten rechts",       "Tire pressure rear right",        "bar",       "pressure",        nullptr,                     2, false, false },
+  { "reifen_soll_vl",          "Solldruck vorne links",           "Target pressure front left",      "bar",       "pressure",        nullptr,                     2, true,  false },
+  { "reifen_soll_vr",          "Solldruck vorne rechts",          "Target pressure front right",     "bar",       "pressure",        nullptr,                     2, true,  false },
+  { "reifen_soll_hl",          "Solldruck hinten links",          "Target pressure rear left",       "bar",       "pressure",        nullptr,                     2, true,  false },
+  { "reifen_soll_hr",          "Solldruck hinten rechts",         "Target pressure rear right",      "bar",       "pressure",        nullptr,                     2, true,  false },
+  { "reifentemp_vl",           "Reifentemperatur vorne links",    "Tire temperature front left",     "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "reifentemp_vr",           "Reifentemperatur vorne rechts",   "Tire temperature front right",    "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "reifentemp_hl",           "Reifentemperatur hinten links",   "Tire temperature rear left",      "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "reifentemp_hr",           "Reifentemperatur hinten rechts",  "Tire temperature rear right",     "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "reifensensor_vl",         "Sensorbatterie vorne links",      "Sensor battery front left",       "Monate",    nullptr,           "mdi:battery-clock",         0, true,  false },
+  { "reifensensor_vr",         "Sensorbatterie vorne rechts",     "Sensor battery front right",      "Monate",    nullptr,           "mdi:battery-clock",         0, true,  false },
+  { "reifensensor_hl",         "Sensorbatterie hinten links",     "Sensor battery rear left",        "Monate",    nullptr,           "mdi:battery-clock",         0, true,  false },
+  { "reifensensor_hr",         "Sensorbatterie hinten rechts",    "Sensor battery rear right",       "Monate",    nullptr,           "mdi:battery-clock",         0, true,  false },
+  // Verbrauch (Kombi)
+  { "nebenverbraucher",        "Nebenverbraucher",                "Auxiliary consumers",             "kW",        "power",           nullptr,                     2, false, false },
+  { "verbrauch_reichweite",    "Verbrauch (Basis Reichweite)",    "Consumption (range basis)",       "kWh/100km", "energy_distance", nullptr,                     1, false, false },
+  { "verbrauch_fahrt",         "Ø-Verbrauch (Fahrt)",             "Avg. consumption (trip)",         "kWh/100km", "energy_distance", nullptr,                     1, false, false },
+  { "tempo_fahrt",             "Ø-Geschwindigkeit (Fahrt)",       "Avg. speed (trip)",               "km/h",      "speed",           nullptr,                     1, true,  false },
+  { "verbrauch_reset",         "Ø-Verbrauch (seit Reset)",        "Avg. consumption (since reset)",  "kWh/100km", "energy_distance", nullptr,                     1, false, false },
+  { "tempo_reset",             "Ø-Geschwindigkeit (seit Reset)",  "Avg. speed (since reset)",        "km/h",      "speed",           nullptr,                     1, true,  false },
+  // Akku-Alterung (aus DFA0)
+  { "widerstand_min",          "Zell-Innenwiderstand min (Faktor)", "Cell resistance min (factor)",    nullptr,     nullptr,           "mdi:omega",                 3, true,  false },
+  { "widerstand_max",          "Zell-Innenwiderstand max (Faktor)", "Cell resistance max (factor)",    nullptr,     nullptr,           "mdi:omega",                 3, true,  false },
+  { "widerstand",              "Zell-Innenwiderstand (Faktor)",   "Cell resistance (factor)",        nullptr,     nullptr,           "mdi:omega",                 3, false, false },
+  { "alterungsfaktor",         "Alterungsfaktor",                 "Aging factor",                    nullptr,     nullptr,           "mdi:battery-clock-outline", 3, false, false },
+  { "zell_soc_min",            "Zell-SOC min",                    "Cell SOC min",                    "%",         nullptr,           "mdi:battery-low",           1, true,  false },
+  { "zell_soc_max",            "Zell-SOC max",                    "Cell SOC max",                    "%",         nullptr,           "mdi:battery-high",          1, true,  false },
+  { "zell_soc",                "Zell-SOC Mittel",                 "Cell SOC avg",                    "%",         nullptr,           "mdi:battery-medium",        1, true,  false },
+  { "ruhespannung_min",        "Ruhespannung min (Zelle)",        "Open-circuit voltage min (cell)", "V",         "voltage",         nullptr,                     3, true,  false },
+  { "ruhespannung_max",        "Ruhespannung max (Zelle)",        "Open-circuit voltage max (cell)", "V",         "voltage",         nullptr,                     3, true,  false },
+  { "ruhespannung",            "Ruhespannung (Zelle)",            "Open-circuit voltage (cell)",     "V",         "voltage",         nullptr,                     3, true,  false },
+  // Weitere, noch ungepruefte Werte (Seite "Mehr Werte")
+  { "geschwindigkeit",         "Geschwindigkeit",                 "Speed",                           "km/h",      "speed",           nullptr,                     1, true,  false },
+  { "parkbremse",              "Parkbremse",                      "Parking brake",                   nullptr,     nullptr,           "mdi:car-brake-parking",     0, true,  true },
+  { "klimakompressor",         "Klimakompressor (Status)",        "A/C compressor (state)",          nullptr,     nullptr,           "mdi:air-conditioner",       0, true,  false },
+  { "klimakompressor_leistung", "Klimakompressor Leistung",        "A/C compressor power",            "%",         nullptr,           "mdi:air-conditioner",       0, true,  false },
+  { "klima_aus",               "Klima aus",                       "Climate off",                     nullptr,     nullptr,           "mdi:fan-off",               0, true,  true },
+  { "ladekabel",               "Ladekabel verbunden",             "Charging cable connected",        nullptr,     "plug",            nullptr,                     0, true,  true },
+  { "fahrbereit",              "Fahrbereit",                      "Ready to drive",                  nullptr,     "running",         nullptr,                     0, true,  true },
+  { "ladekabel_strom",         "Ladekabel belastbar bis",         "Charging cable rating",           "A",         "current",         nullptr,                     0, true,  false },
+  { "ladestecker",             "Ladestecker (Status)",            "Charging plug (state)",           nullptr,     nullptr,           "mdi:ev-plug-type2",         0, true,  false },
+  { "motortemp_1",             "Motortemperatur 1",               "Motor temperature 1",             "°C",        "temperature",     nullptr,                     0, true,  false },
+  { "motortemp_2",             "Motortemperatur 2",               "Motor temperature 2",             "°C",        "temperature",     nullptr,                     0, true,  false },
 };
 
 const ReqDef I3_REQS[] = {
@@ -88,13 +135,28 @@ const ReqDef I3_REQS[] = {
   { "Netz",            ECU_LADER, 0xDE84, K_CHG,  false },
   { "Pilotsignal",     ECU_BUCHSE, 0xDEF6, K_CHG, false },
   { "Restladezeit",    ECU_LIM,   0xDE6E, K_CHG,  false },
-  { "Kombi D107",      ECU_KOMBI, 0xD107, K_RAW,  false },
+  { "Verbrauch",       ECU_KOMBI, 0xD111, K_SLOW, false },
+  { "Bordcomputer",    ECU_KOMBI, 0xD129, K_SLOW, false },
+  { "BC seit Reset",   ECU_KOMBI, 0xD12A, K_SLOW, false },
+  { "Geschwindigkeit", ECU_KOMBI, 0xD107, K_SLOW, false },
+  { "Reifen VL",       ECU_DSC,   0xDC98, K_SLOW, false },
+  { "Reifen VR",       ECU_DSC,   0xDC99, K_SLOW, false },
+  { "Reifen HL",       ECU_DSC,   0xDC9A, K_SLOW, false },
+  { "Reifen HR",       ECU_DSC,   0xDC9B, K_SLOW, false },
+  { "Parkbremse",      ECU_BDC,   0xD130, K_SLOW, false },
+  { "Klimakompressor", ECU_BDC,   0xD906, K_SLOW, false },
+  { "Klima aus",       ECU_KLIMA, 0xD92C, K_SLOW, false },
+  { "Motortemperatur", ECU_LIM,   0xDEA6, K_SLOW, false },
+  { "Ladeverbindung",  ECU_LIM,   0xDE00, K_CHG,  false },
+  { "Ladekabel",       ECU_BUCHSE, 0xDEF5, K_CHG, false },
   { "Lader DFBB",      ECU_LADER, 0xDFBB, K_RAW,  false },
 };
 const int I3_REQ_COUNT = sizeof(I3_REQS) / sizeof(I3_REQS[0]);
+static_assert(sizeof(I3_REQS) / sizeof(I3_REQS[0]) <= I3_MAX_REQS, "I3_MAX_REQS erhoehen");
 
 static inline uint16_t u16(const uint8_t *p, int i) { return (uint16_t)((p[i] << 8) | p[i + 1]); }
 static inline int16_t s16(const uint8_t *p, int i) { return (int16_t)u16(p, i); }
+static inline uint16_t u16le(const uint8_t *p, int i) { return (uint16_t)(p[i] | (p[i + 1] << 8)); }   // Reifendruck: Little Endian
 static inline int32_t s32(const uint8_t *p, int i) {
   return (int32_t)(((uint32_t)p[i] << 24) | ((uint32_t)p[i + 1] << 16) | ((uint32_t)p[i + 2] << 8) | p[i + 3]);
 }
@@ -137,13 +199,24 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       out(V_C_MIN, u16(p, 3) / 1000.0f);
       out(V_C_MAX, u16(p, 5) / 1000.0f);
       return true;
-    case 0xDFA0:  // 41 Bytes: Kapazitaet min/max/Mittel (/100 Ah), Zellspannung min/max/Mittel (/10000 V), ...
+    case 0xDFA0: {  // 41 Bytes: Kapazitaet min/max/Mittel (/100 Ah), Zellspannung min/max/Mittel (/10000 V), ...
       if (!need(15)) return false;
       out(V_CAP_MIN, u16(p, 3) / 100.0f);
       out(V_CAP_MAX, u16(p, 5) / 100.0f);
       out(V_CAP, u16(p, 7) / 100.0f);
       out(V_C_AVG, u16(p, 13) / 10000.0f);
+      // Laut OBDb: ab Byte 21 Innenwiderstand (Faktor) min/max/Mittel, Zell-SOC min/max/Mittel (/100 %),
+      // Ruhespannung min/max/Mittel (/10000 V), ab Byte 39 Alterungsfaktor. FF FF = nicht verfuegbar.
+      // Eigener Mitschnitt: Widerstand FF FF / FF FF / 23 44 (0,903), Zell-SOC 81,2 / 83,0 / 81,9 % (SOC HV 81,2),
+      // Ruhespannung FF FF, Alterungsfaktor 23 44 (0,903)
+      if (!need(41)) return true;
+      auto opt = [&](int id, int i, float div) { if (u16(p, i) != 0xFFFF) out(id, u16(p, i) / div); };
+      opt(V_RES_MIN, 21, 10000.0f);  opt(V_RES_MAX, 23, 10000.0f);  opt(V_RES_AVG, 25, 10000.0f);
+      opt(V_CSOC_MIN, 27, 100.0f);   opt(V_CSOC_MAX, 29, 100.0f);   opt(V_CSOC_AVG, 31, 100.0f);
+      opt(V_OCV_MIN, 33, 10000.0f);  opt(V_OCV_MAX, 35, 10000.0f);  opt(V_OCV_AVG, 37, 10000.0f);
+      opt(V_AGE, 39, 10000.0f);
       return true;
+    }
     case 0x6335:  // 62 63 35 00 00 00 56 -> 86 %
       if (!need(7)) return false;
       out(V_SOH, (float)s32(p, 3));
@@ -182,6 +255,62 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       else if (p[10] == 2) out(V_UNLOCKED, 0.0f);
       return true;
     }
+    case 0xD111:  // 62 D1 11 00 00 06 A4 04 88 FF FF 3C 6F 00 2B -> Verbrauch 15,471 kWh/100 km, Nebenverbraucher 0,43 kW
+      // u16[3..9]: Reichweiten (el. aktuell/max, Kraftstoff; nicht ausgewertet, Reichweite kommt aus 420C)
+      if (!need(15)) return false;
+      if (u16(p, 11) != 0xFFFF) out(V_CONS_RANGE, u16(p, 11) / 1000.0f);
+      if (u16(p, 13) != 0xFFFF) out(V_AUX_KW, u16(p, 13) / 100.0f);
+      return true;
+    case 0xD129:  // 62 D1 29 00 96 0E 4C ... -> 15,0 kWh/100 km, 36,6 km/h
+    case 0xD12A:  // 62 D1 2A 00 96 0E 4C ... -> seit Reset (gleiches Format)
+      if (!need(7)) return false;
+      if (u16(p, 3) != 0xFFFF) out(r.did == 0xD129 ? V_BC_CONS : V_BC_CONS_R, u16(p, 3) / 10.0f);
+      if (u16(p, 5) != 0xFFFF) out(r.did == 0xD129 ? V_BC_SPEED : V_BC_SPEED_R, u16(p, 5) / 100.0f);
+      return true;
+    case 0xD107:  // 62 D1 07 00 00 -> 0 km/h
+      if (!need(5)) return false;
+      out(V_SPEED, u16(p, 3) / 10.0f);
+      return true;
+    case 0xDC98: case 0xDC99: case 0xDC9A: case 0xDC9B: {
+      // 32 Bytes, z. B. 62 DC 98 78 05 4F 36 00 4D 08 0A D0 07 ... 05 00 -> 2,125 bar, 10 °C, Soll 2,0 bar, Batterie 5 Monate
+      // Druck und Solldruck sind Little Endian (Byte 8-9, 11-12, /1000 bar), Temperatur Byte 10, Batterie Byte 18-19
+      if (!need(20)) return false;
+      int w = r.did - 0xDC98;   // 0 VL, 1 VR, 2 HL, 3 HR
+      int16_t tp = (int16_t)u16le(p, 8), ts = (int16_t)u16le(p, 11);
+      if (tp > 0 && tp < 10000) out(V_TP_FL + w, tp / 1000.0f);
+      if (ts > 0 && ts < 10000) out(V_TPS_FL + w, ts / 1000.0f);
+      if (tp > 0) out(V_TT_FL + w, (float)(int8_t)p[10]);
+      if (u16le(p, 18) != 0xFFFF) out(V_TPB_FL + w, (float)u16le(p, 18));
+      return true;
+    }
+    case 0xD130:  // Parkbremse
+      if (!need(4)) return false;
+      out(V_PARKBRAKE, p[3] ? 1.0f : 0.0f);
+      return true;
+    case 0xD906:  // Klimakompressor: u8[4] Status, u8[5] Leistung %
+      if (!need(6)) return false;
+      out(V_ACC_STAT, (float)p[4]);
+      out(V_ACC_PWM, (float)p[5]);
+      return true;
+    case 0xD92C:  // Klima aus
+      if (!need(4)) return false;
+      out(V_HVAC_OFF, p[3] ? 1.0f : 0.0f);
+      return true;
+    case 0xDEA6:  // Motortemperatur 1 / 2: s16 x 39 / 2500 °C (laut OBDb)
+      if (!need(7)) return false;
+      out(V_EM_T1, s16(p, 3) * 39.0f / 2500.0f);
+      out(V_EM_T2, s16(p, 5) * 39.0f / 2500.0f);
+      return true;
+    case 0xDE00:  // 62 DE 00 01 87 10 00 00 01 ... -> u8[6] Lader verbunden, u8[8] fahrbereit
+      if (!need(9)) return false;
+      out(V_CHG_CONN, p[6] ? 1.0f : 0.0f);
+      out(V_READY, p[8] ? 1.0f : 0.0f);
+      return true;
+    case 0xDEF5:  // 62 DE F5 00 00 -> Stecker-Status, Kabel belastbar bis (A, FF = kein Kabel)
+      if (!need(5)) return false;
+      out(V_PLUG_ST, (float)p[3]);
+      if (p[4] != 0xFF) out(V_CABLE_A, (float)p[4]);
+      return true;
     case 0xD85C:  // 62 D8 5C 0C -> 12 °C
       if (!need(4)) return false;
       out(V_IN_T, (float)(int8_t)p[3]);
@@ -235,6 +364,44 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
     }
     default:
       return true;  // nur Rohdaten (K_RAW)
+  }
+}
+
+int i3_val_group(int id) {
+  if (id <= V_SOH || (id >= V_RES_MIN && id <= V_OCV_AVG)) return G_BATT;
+  switch (id) {
+    case V_RANGE: case V_RANGE_KOMBI: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
+    case V_OUT_T: case V_ODO:
+      return G_RANGE;
+    case V_AUX_KW: case V_CONS_RANGE: case V_BC_CONS: case V_BC_SPEED: case V_BC_CONS_R: case V_BC_SPEED_R:
+      return G_RANGE;
+    case V_DOOR_FA: case V_DOOR_BF: case V_DOOR_FA_R: case V_DOOR_BF_R: case V_HOOD: case V_TRUNK:
+    case V_UNLOCKED: case V_LOCK_CODE: case V_IN_T: case V_ACC_STAT: case V_ACC_PWM: case V_HVAC_OFF:
+      return G_BODY;
+    case V_SPEED: case V_PARKBRAKE: case V_READY: case V_EM_T1: case V_EM_T2:
+      return G_DRIVE;
+    default:
+      break;
+  }
+  if (id >= V_TP_FL && id <= V_TPB_RR) return G_TIRES;
+  return G_CHARGE;
+}
+
+int i3_val_check(int id) {
+  switch (id) {
+    // mit electrified abgeglichen bzw. vom Besitzer bestaetigt
+    case V_SOC: case V_SOC_HV: case V_SOC_MAX: case V_SOC_MIN: case V_VOLT: case V_CURR: case V_POWER:
+    case V_T_MIN: case V_T_MAX: case V_T_AVG: case V_C_MIN: case V_C_MAX: case V_C_AVG:
+    case V_CAP: case V_CAP_MIN: case V_CAP_MAX: case V_SOH: case V_OUT_T: case V_RANGE_KOMBI:
+    case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+      return C_CHECKED;
+    // Umrechnung aus OBDb bzw. vermutet, passt zu unseren Mitschnitten
+    case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
+    case V_CHG_HV_VOLT: case V_CHG_HV_CURR: case V_GRID_HZ: case V_CHG_DERATE:
+    case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:
+      return C_PLAUSIBLE;
+    default:
+      return C_OPEN;
   }
 }
 

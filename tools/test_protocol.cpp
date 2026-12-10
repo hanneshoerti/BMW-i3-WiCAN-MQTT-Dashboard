@@ -72,6 +72,14 @@ int main() {
     { "Pilotsignal",  { "F1 10 0A 62 DE F6 01 43", "F1 21 28 00 03 E8 57 FF" } },
     { "Innentemp",    { "F1 04 62 D8 5C 0C FF FF" } },
     { "Kilometerstand", { "F1 10 0B 62 D1 0D 00 01", "F1 21 E8 14 00 01 E8 14" } },
+    { "Verbrauch",      { "F1 10 0F 62 D1 11 00 00", "F1 21 06 A4 04 88 FF FF", "F1 22 3C 6F 00 2B FF FF" } },
+    { "Bordcomputer",   { "F1 10 0B 62 D1 29 00 96", "F1 21 0E 4C FF FD 03 D4" } },
+    { "BC seit Reset",  { "F1 10 0D 62 D1 2A 00 9F", "F1 21 0D 7A 0D 2A FF 1F", "F1 22 27 0F FF FF FF FF" } },
+    { "Reifen VL",      { "F1 10 20 62 DC 98 78 05", "F1 21 4F 36 00 4D 08 0A", "F1 22 D0 07 00 8C 49 00",
+                          "F1 23 00 05 00 00 00 01", "F1 24 FF FF 19 03 00 FF", "F1 25 FF 00 00 FF FF FF" } },
+    { "Ladeverbindung", { "F1 10 1C 62 DE 00 01 B2", "F1 21 10 00 00 01 01 00", "F1 22 58 0A 2D 07 D0 05",
+                          "F1 23 D2 01 1D 00 0D 0E", "F1 24 14 01 0F 05 D0 FF" } },
+    { "Ladekabel",      { "F1 05 62 DE F5 00 00 FF" } },
   };
 
   int errors = 0;
@@ -115,6 +123,13 @@ int main() {
     { V_HOOD, 0.0f, 0.01f }, { V_TRUNK, 1.0f, 0.01f }, { V_LOCK_CODE, 1.0f, 0.01f }, { V_UNLOCKED, 1.0f, 0.01f },
     { V_PILOT_ON, 1.0f, 0.01f }, { V_PILOT_A, 40.0f, 0.01f },
     { V_IN_T, 12.0f, 0.01f }, { V_ODO, 124948.0f, 0.5f },
+    { V_CONS_RANGE, 15.471f, 0.001f }, { V_AUX_KW, 0.43f, 0.001f },
+    { V_BC_CONS, 15.0f, 0.01f }, { V_BC_SPEED, 36.6f, 0.01f }, { V_BC_CONS_R, 15.9f, 0.01f }, { V_BC_SPEED_R, 34.5f, 0.01f },
+    { V_TP_FL, 2.125f, 0.001f }, { V_TPS_FL, 2.0f, 0.001f }, { V_TT_FL, 10.0f, 0.01f }, { V_TPB_FL, 5.0f, 0.01f },
+    { V_CHG_CONN, 0.0f, 0.01f }, { V_READY, 1.0f, 0.01f }, { V_PLUG_ST, 0.0f, 0.01f }, { V_CABLE_A, 0.0f, 0.01f },
+    // Eigener Mitschnitt DFA0: Zell-SOC passt zum SOC HV (81,2 %), Widerstand/Alterungsfaktor 0,903
+    { V_CSOC_MIN, 81.23f, 0.005f }, { V_CSOC_MAX, 83.02f, 0.005f }, { V_CSOC_AVG, 81.92f, 0.005f },
+    { V_RES_AVG, 0.9028f, 0.0001f }, { V_AGE, 0.9028f, 0.0001f },
   };
   for (const Exp &e : exp) {
     bool ok = g_have[e.id] && std::fabs(g_val[e.id] - e.v) <= e.tol;
@@ -143,6 +158,16 @@ int main() {
     printf("%-16s %10.3f %s  (OBDb: verriegelt)\n", "entriegelt", g_val[V_UNLOCKED], ok ? "OK " : "FALSCH");
     if (!ok) errors++;
   }
+
+  // FF FF = nicht verfuegbar: darf keinen Wert erzeugen (Widerstand min/max, Ruhespannung im eigenen Mitschnitt)
+  for (int id : { (int)V_RES_MIN, (int)V_RES_MAX, (int)V_OCV_MIN, (int)V_OCV_MAX, (int)V_OCV_AVG })
+    if (g_have[id]) { printf("%s: FF FF haette ignoriert werden muessen\n", I3_VALS[id].key); errors++; }
+
+  // Jeder Wert hat eine Gruppe, die Pruefstufe ist gueltig
+  for (int i = 0; i < V_COUNT; i++)
+    if (i3_val_group(i) < 0 || i3_val_group(i) >= G_COUNT || i3_val_check(i) < C_OPEN || i3_val_check(i) > C_CHECKED) {
+      printf("%s: Gruppe/Pruefstufe ungueltig\n", I3_VALS[i].key); errors++;
+    }
 
   // Alle Werte haben einen eindeutigen Schluessel
   for (int a = 0; a < V_COUNT; a++)
