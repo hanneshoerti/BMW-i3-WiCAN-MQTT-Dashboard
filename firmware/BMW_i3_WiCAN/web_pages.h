@@ -83,6 +83,7 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .rbtn.lv.on{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 22%,#1c2430)}.rbtn.lv.on i{background:var(--blue-hi);animation:blink 1.2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
 @keyframes spin{to{transform:rotate(360deg)}}
+section{--can:#4cc7b1}
 /* Hero: Carbon */
 .hero{position:relative;border-radius:22px;padding:26px 28px;overflow:hidden;border:1px solid var(--line);
  background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(0,0,0,.25)),
@@ -158,9 +159,23 @@ static const char PAGE_STATUS[] PROGMEM = R"HTML(
 .chart{width:100%;height:190px;display:block}
 .chart .grid line{stroke:var(--line);stroke-width:1}
 .chart text{fill:var(--faint);font-size:11px;font-family:var(--body)}
-.legend{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mute);margin-top:6px}.legend span{white-space:nowrap}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .empty{color:var(--mute);font-size:14px;padding:28px 0;text-align:center}
+.legend i.sq{height:8px;width:12px}
+/* Fadenkreuz mit Werten (Maus oder Finger) */
+.cw{position:relative;touch-action:pan-y;cursor:crosshair}
+.hv{display:none;position:absolute;inset:0;pointer-events:none}
+.hv .vl{position:absolute;top:0;bottom:16px;width:1px;background:var(--text);opacity:.45}
+.hv .dt{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--panel)}
+.hv .d1{background:var(--blue-hi)}.hv .d2{background:var(--mute)}
+.hv .tip{position:absolute;top:4px;display:grid;gap:2px;padding:8px 11px;border-radius:10px;border:1px solid var(--line);
+ background:color-mix(in srgb,var(--panel2) 95%,transparent);box-shadow:0 10px 28px rgba(0,0,0,.4);font-size:12.5px;color:var(--mute);white-space:nowrap}
+.hv .tip b{font:600 14px var(--disp);color:var(--text);margin-bottom:2px}.hv .tip em{font-style:normal;color:var(--text)}
+.hv .tip i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:7px;vertical-align:middle}
+/* CAN-Bus aktiv: Band unter dem Verlauf */
+.canbar{position:relative;height:8px;border-radius:4px;background:#2a3038;margin:4px 0 2px;overflow:hidden}
+.canbar i{position:absolute;top:0;bottom:0;background:var(--can)}
 details.card summary{cursor:pointer;font:600 17px var(--disp);list-style:none}
 details.card summary::-webkit-details-marker{display:none}
 details.card summary:after{content:'+';float:right;color:var(--mute)}details[open].card summary:after{content:'–'}
@@ -280,12 +295,15 @@ details table{margin-top:10px}
 </div>
 <section class='card'>
  <h2>{{history}}</h2>
- <svg class='chart' id='chart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{history}}'></svg>
- <div class='legend'><span><i style='background:var(--blue-hi)'></i>{{soc}}</span><span><i style='background:var(--mute)'></i>{{power}}</span></div>
+ <div class='cw' id='cw1'><svg class='chart' id='chart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{history}}'></svg>
+  <div class='hv'><span class='vl'></span><span class='dt d1'></span><span class='dt d2'></span><div class='tip'></div></div></div>
+ <div class='canbar' id='canbar' title='{{can_act}}'></div>
+ <div class='legend'><span><i style='background:var(--blue-hi)'></i>{{soc}}</span><span><i style='background:var(--mute)'></i>{{power}}</span><span><i class='sq' style='background:var(--can)'></i>{{can_act}}</span></div>
 </section>
 <section class='card'>
  <h2>{{soh_hist}}</h2>
- <svg class='chart' id='schart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{soh_hist}}'></svg>
+ <div class='cw' id='cw2'><svg class='chart' id='schart' viewBox='0 0 1000 190' preserveAspectRatio='none' role='img' aria-label='{{soh_hist}}'></svg>
+  <div class='hv'><span class='vl'></span><span class='dt d1'></span><span class='dt d2'></span><div class='tip'></div></div></div>
  <div class='legend'><span><i style='background:var(--blue-hi)'></i>SOH</span><span><i style='background:var(--mute)'></i><em id='s_capl' style='font-style:normal'>{{cap_pct}}</em></span></div>
 </section>
 <details class='card'><summary>{{system}}</summary><table>
@@ -393,14 +411,25 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
  $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up)}
 // Verlauf (letzte 2 h)
 function chart(h){const svg=$('chart'),W=1000,H=190,T=7200,P=h.p||[];
- if(P.length<2){svg.innerHTML="<foreignObject x='0' y='0' width='1000' height='190'><div xmlns='http://www.w3.org/1999/xhtml' class='empty'>{{hist_empty}}</div></foreignObject>";return}
+ // CAN-Bus aktiv: zusammenhaengende Bereiche (jeder Punkt steht fuer +-15 s)
+ const can=[];P.forEach(p=>{if(!p[3])return;const a=Math.min(T,p[0]+15),b=Math.max(0,p[0]-15),l=can[can.length-1];
+  if(l&&a>=l[1]-1)l[1]=Math.min(l[1],b);else can.push([a,b])});
+ $('canbar').innerHTML=can.map(c=>`<i style='left:${(1-c[0]/T)*100}%;width:${(c[0]-c[1])/T*100}%'></i>`).join('');
+ if(P.length<2){HV.cw1=[];svg.innerHTML="<foreignObject x='0' y='0' width='1000' height='190'><div xmlns='http://www.w3.org/1999/xhtml' class='empty'>{{hist_empty}}</div></foreignObject>";return}
  const X=a=>W-(a/T)*W,Ys=s=>H-16-(s/100)*(H-28),kmax=Math.max(5,...P.map(p=>Math.abs(p[2]||0))),Yp=k=>(H-16)/2-(k/kmax)*((H-28)/2);
- let g="<g class='grid'>";[0,25,50,75,100].forEach(s=>g+=`<line x1='0' x2='${W}' y1='${Ys(s)}' y2='${Ys(s)}'/>`);g+='</g>';
+ let g=can.map(c=>`<rect x='${X(c[0])}' y='0' width='${X(c[1])-X(c[0])}' height='${H-16}' fill='var(--can)' opacity='.07'/>`).join('')+"<g class='grid'>";[0,25,50,75,100].forEach(s=>g+=`<line x1='0' x2='${W}' y1='${Ys(s)}' y2='${Ys(s)}'/>`);g+='</g>';
  [0,50,100].forEach(s=>g+=`<text x='4' y='${Ys(s)-4}'>${s} %</text>`);
  [120,90,60,30].forEach(m=>g+=`<text x='${X(m*60)+4}' y='${H-3}'>-${m} min</text>`);
  const seg=(fy,key)=>{let d='',prev=null;P.forEach(p=>{if(p[key]==null){prev=null;return}const cmd=(prev==null||prev-p[0]>90)?'M':'L';d+=cmd+X(p[0]).toFixed(1)+','+fy(p[key]).toFixed(1);prev=p[0]});return d};
  svg.innerHTML=g+`<path d='${seg(Yp,2)}' fill='none' stroke='var(--mute)' stroke-width='1.5' vector-effect='non-scaling-stroke'/>`+
-  `<path d='${seg(Ys,1)}' fill='none' stroke='var(--blue-hi)' stroke-width='2.5' vector-effect='non-scaling-stroke' stroke-linejoin='round'/>`}
+  `<path d='${seg(Ys,1)}' fill='none' stroke='var(--blue-hi)' stroke-width='2.5' vector-effect='non-scaling-stroke' stroke-linejoin='round'/>`;
+ const t0=Date.now(),L=(c,t)=>`<span><i style='background:${c}'></i>${t}</span>`;
+ HV.cw1=P.map(p=>({x:X(p[0])/W*100,y:[p[1]==null?null:Ys(p[1])/H*100,p[2]==null?null:Yp(p[2])/H*100],
+  t:`<b>${new Date(t0-p[0]*1000).toLocaleTimeString(LANG,{hour:'2-digit',minute:'2-digit'})}</b>`+
+   L('var(--blue-hi)','{{soc}} <em>'+(p[1]==null?'--':f(p[1],1)+' %')+'</em>')+
+   L('var(--mute)','{{power}} <em>'+(p[2]==null?'--':f(Math.abs(p[2]),2)+' kW')+'</em>'+(p[2]==null?'':p[2]>0.05?' {{p_in}}':p[2]<-0.05?' {{p_out}}':''))+
+   (p[3]==null?'':L('var(--can)',p[3]?'{{can_on}}':'{{can_idle}}'))}));
+ hvRe('cw1')}
 // Akku-Verlauf (SOH und Kapazitaet in % vom Neuwert, ein Punkt pro Tag)
 let NOM=94,SH=null;
 function schart(h){SH=h;const svg=$('schart'),W=1000,H=190,P=(h.p||[]).map(p=>[p[0],p[1],p[2]/NOM*100]);
@@ -414,7 +443,28 @@ function schart(h){SH=h;const svg=$('schart'),W=1000,H=190,P=(h.p||[]).map(p=>[p
  [d0,(d0+d1)/2,d1].forEach((d,i)=>g+=`<text x='${i==0?20:i==1?W/2-30:W-90}' y='${H-3}'>${dt(Math.round(d))}</text>`);
  const line=(k,c,w)=>`<path d='${P.map((p,i)=>(i&&p[0]-P[i-1][0]<=45?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[k]).toFixed(1)).join('')}' fill='none' stroke='${c}' stroke-width='${w}' vector-effect='non-scaling-stroke'/>`;
  const dots=(k,c)=>P.length>60?'':P.map(p=>`<circle cx='${X(p[0])}' cy='${Y(p[k])}' r='3' fill='${c}'/>`).join('');
- svg.innerHTML=g+line(2,'var(--mute)',1.5)+line(1,'var(--blue-hi)',2.5)+dots(1,'var(--blue-hi)')}
+ svg.innerHTML=g+line(2,'var(--mute)',1.5)+line(1,'var(--blue-hi)',2.5)+dots(1,'var(--blue-hi)');
+ const L=(c,t)=>`<span><i style='background:${c}'></i>${t}</span>`;
+ HV.cw2=P.map(p=>({x:X(p[0])/W*100,y:[Y(p[1])/H*100,Y(p[2])/H*100],
+  t:`<b>${new Date(p[0]*86400000).toLocaleDateString(LANG,{day:'2-digit',month:'2-digit',year:'numeric'})}</b>`+
+   L('var(--blue-hi)','SOH <em>'+p[1]+' %</em>')+L('var(--mute)','{{capacity}} <em>'+f(p[2]/100*NOM,1)+' Ah</em> ('+f(p[2],1)+' %)')}));
+ hvRe('cw2')}
+// Fadenkreuz: naechster Punkt zur Maus bzw. zum Finger, Werte im Kasten daneben
+const HV={},HX={};
+function hvShow(id){const w=$(id),h=w.querySelector('.hv'),d=HV[id],x=HX[id];
+ if(x==null||!d||!d.length){h.style.display='none';return}
+ let b=d[0];for(const p of d)if(Math.abs(p.x-x)<Math.abs(b.x-x))b=p;
+ h.style.display='block';h.querySelector('.vl').style.left=b.x+'%';
+ h.querySelectorAll('.dt').forEach((e,i)=>{const y=b.y[i];e.style.display=y==null?'none':'';e.style.left=b.x+'%';e.style.top=(y||0)+'%'});
+ // Kasten neben die Linie, auf der freieren Seite; nie ueber den Rand hinaus
+ const tp=h.querySelector('.tip'),W=w.clientWidth,px=b.x/100*W;tp.innerHTML=b.t;const tw=tp.offsetWidth;
+ let l=px>W/2?px-12-tw:px+12;l=Math.max(0,Math.min(W-tw,l));tp.style.left=l+'px'}
+function hvRe(id){if(HX[id]!=null)hvShow(id)}
+function hvInit(id){const w=$(id),mv=e=>{const r=w.getBoundingClientRect();HX[id]=(e.clientX-r.left)/r.width*100;hvShow(id)};
+ w.addEventListener('pointermove',mv);w.addEventListener('pointerdown',mv);
+ w.addEventListener('pointerleave',e=>{if(e.pointerType!='touch'){HX[id]=null;hvShow(id)}})}
+document.addEventListener('pointerdown',e=>['cw1','cw2'].forEach(id=>{if(!$(id).contains(e.target)&&HX[id]!=null){HX[id]=null;hvShow(id)}}));
+hvInit('cw1');hvInit('cw2');
 async function shist(){try{const r=await fetch('/api/sohhist',{cache:'no-store'});if(r.ok)schart(await r.json())}catch(e){}setTimeout(shist,600000)}
 async function hist(){try{const r=await fetch('/api/hist',{cache:'no-store'});if(r.ok)chart(await r.json())}catch(e){}setTimeout(hist,30000)}
 // Live-Modus: Knopf schaltet ihn ein (10 min), die Seite fragt dann jede Sekunde; nur solange sie sichtbar ist (?live=1),

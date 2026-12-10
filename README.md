@@ -53,8 +53,9 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 **Weboberfläche** (`http://bmw-i3.local`): Ladezustand mit Segment-Akku, Reichweite je Fahrmodus, Leistungsbalken
 wie im Tacho (links Laden/Rekuperation, rechts Antrieb), Batteriegesundheit mit Balken für SOH, Kapazität
 (Bezug 60, 94 oder 120 Ah neu, automatisch erkannt), Temperaturbereich und Zellstreuung, Akku-Alterung, Verbrauch und
-Nebenverbraucher, Reifendruck mit Solldruck und Temperatur, Innenraum- und Motortemperatur, Verlauf der letzten 2 Stunden und Akku-Verlauf
-(SOH und Kapazität, ein Punkt pro Tag, dauerhaft gespeichert; braucht die Uhrzeit über das Heim-WLAN). Beim Laden wird alles grün,
+Nebenverbraucher, Reifendruck mit Solldruck und Temperatur, Innenraum- und Motortemperatur, Verlauf der letzten 2 Stunden (mit Band, wann der CAN-Bus aktiv war) und Akku-Verlauf
+(SOH und Kapazität, ein Punkt pro Tag, dauerhaft gespeichert; braucht die Uhrzeit über das Heim-WLAN). Mit der Maus
+(oder dem Finger) über einem Diagramm zeigt ein Fadenkreuz die Werte an dieser Stelle. Beim Laden wird alles grün,
 der Akku pulsiert wie der Ring an der Ladebuchse, dazu Ladeleistung, Spannung, Strom und Ladeende. Live-Werte alle 2 Sekunden; der Knopf **Live** fragt das Auto 10 Minuten lang deutlich öfter ab
 (z. B. beim Fahren: Leistung jede halbe Sekunde, Reichweite, Reifen und Motortemperatur alle 10 s) und endet von selbst,
 auch sobald die Seite nicht mehr angezeigt wird. Die letzten
@@ -359,7 +360,8 @@ official i3 profile only works on the WiCAN Pro. This firmware drives the CAN co
 **Values:** SOC (dashboard and gross), SOC window, HV voltage/current/power, battery temperature min/max/avg,
 cell voltage min/max/avg, capacity (Ah), SOH, range (maximum = ECO PRO+, plus cluster/Comfort/ECO PRO), outside and
 cabin and motor temperature, odometer, tire pressures and temperatures, consumption and auxiliary load,
-battery aging (DFA0), 12 V battery, car awake, charging. The page *More values* lists everything by group and
+battery aging (DFA0), 12 V battery, car awake, charging. The 2-hour history shows when the CAN bus was active;
+hovering a chart shows the values under the cursor. The page *More values* lists everything by group and
 marks the few that are not yet verified on the car. The **Live** button polls the car much more often for
 10 minutes (e.g. while driving) and ends by itself, also when the page is no longer shown.
 Works with the 60 Ah, 94 Ah and 120 Ah battery (detected automatically, or set under *Settings → Battery*); tested on a 2017 i3 94 Ah.
