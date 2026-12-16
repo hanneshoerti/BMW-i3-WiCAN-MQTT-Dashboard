@@ -1,0 +1,182 @@
+/*
+ * test_kcan.cpp - prueft Funkprotokoll, Kopplung und Befehlsablauf des K-CAN-Moduls am PC.
+ * Bauen und starten: tools/test_kcan.sh (braucht libmbedtls-dev)
+ */
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+#include "kcan_proto.h"
+#include "kcan_car.h"
+#include "kcan_exec.h"
+
+static int bad = 0, n = 0;
+#define CHECK(c) do { n++; if (!(c)) { bad++; printf("FEHLER Zeile %d: %s\n", __LINE__, #c); } } while (0)
+
+static int rng(void *, unsigned char *b, size_t l) {
+  static FILE *f = fopen("/dev/urandom", "rb");
+  return fread(b, 1, l, f) == l ? 0 : -1;
+}
+
+static void test_proto() {
+  uint8_t sp[32], sP[32], mp[32], mP[32], ep[32], eP[32], k1[32], k2[32], k3[32];
+  CHECK(kp_keypair(sp, sP, rng) && kp_keypair(mp, mP, rng) && kp_keypair(ep, eP, rng));
+  CHECK(kp_shared(sp, mP, sP, mP, k1, rng));
+  CHECK(kp_shared(mp, sP, sP, mP, k2, rng));
+  CHECK(!memcmp(k1, k2, 32));                                  // beide Seiten: gleicher Schluessel
+  CHECK(kp_shared(ep, sP, sP, mP, k3, rng) && memcmp(k1, k3, 32));   // Lauscher: anderer
+  uint8_t zero[32] = { 0 };
+  CHECK(!kp_shared(mp, zero, zero, mP, k3, rng));              // entarteter oeffentlicher Schluessel
+
+  KpRsp r = {};
+  kp_head(r.h, KP_RSP);
+  r.cmd = KC_LOCK;
+  r.cmd_id = 4711;
+  kp_sign(k1, &r, sizeof(r));
+  CHECK(kp_type((uint8_t *)&r, sizeof(r)) == KP_RSP);
+  CHECK(kp_verify(k1, &r, sizeof(r)));
+  CHECK(!kp_verify(k3, &r, sizeof(r)));
+  for (size_t i = 0; i < sizeof(r); i++) {                     // jedes veraenderte Byte faellt auf
+    KpRsp x = r;
+    ((uint8_t *)&x)[i] ^= 1;
+    CHECK(!kp_verify(k1, &x, sizeof(x)));
+  }
+  CHECK(kp_type((uint8_t *)&r, sizeof(r) - 1) == 0);
+  CHECK(kp_type((uint8_t *)"abc", 3) == 0);
+  // Ein Paket laesst sich nicht als anderer Typ verwenden, und alles passt in ein ESP-NOW-Paket
+  CHECK(sizeof(KpPoll) != sizeof(KpRsp) && sizeof(KpPairReq) != sizeof(KpPairRsp));
+  CHECK(sizeof(KpPoll) <= 250 && sizeof(KpPairReq) <= 250 && sizeof(KpPairRsp) <= 250);
+
+  KpOrder o;
+  CHECK(kp_order_ok(o, 5, 10) && kp_order_ok(o, 5, 11));
+  CHECK(!kp_order_ok(o, 5, 11) && !kp_order_ok(o, 5, 3) && !kp_order_ok(o, 4, 999));   // Wiederholung
+  CHECK(kp_order_ok(o, 6, 1));                                 // Modul neu gestartet
+
+  char pw[11], pw2[11];
+  kp_maint_password(k1, pw);
+  kp_maint_password(k3, pw2);
+  CHECK(strlen(pw) == 10 && strcmp(pw, pw2));
+}
+
+// --- Auto simulieren --------------------------------------------------------
+static Car car;
+static std::vector<CarFrame> sent;
+static bool tx_done;
+static int listens;
+static bool io_send(const CarFrame &f) { sent.push_back(f); tx_done = false; return true; }
+static void io_listen() { listens++; }
+static const ExecIo IO = { io_send, io_listen };
+
+struct Sim {
+  bool awake = false, bad = false;
+  int wake_after = 0;        // Sendeversuche bis das BDC reagiert (bei schlafendem Bus)
+  int ack_ms = 300;          // so lange dauert das Aufwachen; -1 = nie
+  uint8_t lock = 0x82, gear = 0xC3, light = 0x00;
+  bool clim = false, deaf = false;
+};
+
+static uint8_t run(Sim s, uint8_t cmd, uint32_t *dur = nullptr) {
+  car = Car();
+  sent.clear();
+  listens = 0;
+  tx_done = false;
+  Exec e;
+  uint32_t t = 100000, t0 = t, sent_at = 0, last_frame = 0;
+  size_t seen = 0;
+  CHECK(exec_start(e, cmd, 1, t));
+  CHECK(!exec_start(e, cmd, 2, t));
+  for (; t < t0 + 120000 && exec_running(e); t += 5) {
+    if (sent.size() > seen) { seen = sent.size(); sent_at = t; }
+    if (seen && !tx_done && s.ack_ms >= 0 && t - sent_at >= (uint32_t)(s.awake ? 5 : s.ack_ms)) {
+      tx_done = true;
+      bool acts = !s.deaf && (int)seen > s.wake_after;
+      s.awake = true;
+      if (acts) {
+        const CarFrame &f = sent.back();
+        if (f.id == 0x3A3) s.lock = f.data[0] == 0xC8 ? 0x83 : 0x82;
+        if (f.id == 0x2A2) s.clim = true;
+        if (f.id == 0x5E1) s.light = 0x05;
+      }
+    }
+    if (s.awake && t - last_frame >= 100) {
+      last_frame = t;
+      car_on_frame(car, { 0x2FC, 3, { s.lock, 0, 0 } }, t);
+      car_on_frame(car, { 0x2F0, 3, { (uint8_t)(s.clim ? 0x75 : 0x35), 0, 0 } }, t);
+      car_on_frame(car, { 0x21A, 2, { s.light, 0 } }, t);
+      car_on_frame(car, { 0x3F9, 8, { 0, 0, 0, 0, 0, 0, s.gear, 0 } }, t);
+    }
+    ExecBus b = { s.awake && t - last_frame < 1500 && last_frame, s.bad, tx_done };
+    exec_loop(e, car, b, IO, t);
+  }
+  if (dur) *dur = t - t0;
+  // Nachlauf: kehrt immer ins reine Mithoeren zurueck
+  for (uint32_t t1 = t; t < t1 + 12000 && exec_active(e); t += 5) exec_loop(e, car, { s.awake, s.bad, tx_done }, IO, t);
+  CHECK(!exec_active(e) && listens >= 1);
+  return e.result;
+}
+
+static void test_exec() {
+  Sim w; w.awake = true;
+  Sim z;                                                      // schlaeft
+  for (uint8_t c : { KC_UNLOCK, KC_LOCK, KC_CLIMATE, KC_FLASH }) {
+    Sim a = w; if (c == KC_LOCK) a.lock = 0x81;
+    CHECK(run(a, c) == KR_CONFIRMED && sent.size() == 1);      // wach: genau ein Frame
+    Sim b = z; if (c == KC_LOCK) b.lock = 0x81;
+    CHECK(run(b, c) == KR_CONFIRMED && sent.size() == 1);      // aus dem Schlaf
+    b.wake_after = 1;
+    CHECK(run(b, c) == KR_CONFIRMED && sent.size() == 2);      // erster Frame weckt nur
+  }
+  Sim d = w; d.deaf = true;
+  CHECK(run(d, KC_UNLOCK) == KR_SENT && sent.size() == 1);     // wach ohne Wirkung: NICHT wiederholen
+  Sim e = z; e.deaf = true;
+  CHECK(run(e, KC_CLIMATE) == KR_SENT && sent.size() == 3);    // Schlaf ohne Wirkung: hoechstens 3x
+  Sim f = z; f.ack_ms = -1;
+  CHECK(run(f, KC_LOCK) == KR_NO_ACK && sent.size() == 1);     // nicht angeschlossen
+  Sim g = z; g.bad = true;
+  CHECK(run(g, KC_LOCK) == KR_BUS_ERROR && sent.empty());      // unlesbarer Verkehr: nie senden
+  CHECK(run(w, 77) == KR_UNSUPPORTED && sent.empty());
+  Sim l = w; l.light = 0x05;
+  CHECK(run(l, KC_FLASH) == KR_SENT && sent.size() == 1);      // Licht schon an: nicht pruefbar
+  // Fahrstufe D/R/N: kein Befehl. Die Fahrstufe muss vor dem Befehl bekannt sein (Bus laeuft ja).
+  for (uint8_t gear : { 0xC5, 0xC2, 0xC1 }) {
+    car = Car(); sent.clear();
+    Exec x;
+    car_on_frame(car, { 0x3F9, 8, { 0, 0, 0, 0, 0, 0, gear, 0 } }, 1000);
+    exec_start(x, KC_UNLOCK, 9, 1100);
+    exec_loop(x, car, { true, false, false }, IO, 1105);
+    CHECK(x.result == KR_DRIVING && sent.empty());
+  }
+  uint32_t dur;
+  Sim worst = z; worst.deaf = true; worst.ack_ms = 4900;
+  run(worst, KC_CLIMATE, &dur);
+  printf("laengster Ablauf eines Befehls: %.1f s\n", dur / 1000.0);
+  CHECK(dur < 40000);                                         // Haupt-Adapter wartet 45 s
+}
+
+static void test_car() {
+  Car c;
+  CHECK(car_on_frame(c, { 0x2FC, 3, { 0x81, 0x11, 0x05 } }, 10));
+  CHECK(c.lock == KL_UNLOCKED && c.doors == (KD_FL | KD_RL | KD_TRUNK | KD_HOOD));
+  CHECK(!car_on_frame(c, { 0x2FC, 3, { 0x81, 0x11, 0x05 } }, 20));   // unveraendert
+  CHECK(car_on_frame(c, { 0x2FC, 3, { 0x21, 0, 0 } }, 30) && c.lock == KL_UNLOCKED);   // verriegelt gerade
+  car_on_frame(c, { 0x2FC, 3, { 0x84, 0, 0 } }, 40);
+  CHECK(c.lock == KL_LOCKED);
+  car_on_frame(c, { 0x2FC, 3, { 0x83, 0, 0 } }, 50);
+  CHECK(c.lock == KL_DRIVER);
+  CHECK(!car_on_frame(c, { 0x2FC, 1, { 0x82 } }, 60) && c.lock == KL_DRIVER);           // zu kurz
+  CarFrame f;
+  CHECK(car_command_frame(KC_UNLOCK, f) && f.id == 0x3A3 && f.dlc == 2 && f.data[0] == 0xC8 && f.data[1] == 0xFF);
+  CHECK(car_command_frame(KC_LOCK, f) && f.id == 0x3A3 && f.dlc == 2 && f.data[0] == 0xD0 && f.data[1] == 0xFF);
+  CHECK(car_command_frame(KC_CLIMATE, f) && f.id == 0x2A2 && f.dlc == 2 && f.data[0] == 0x00 && f.data[1] == 0xF2);
+  const uint8_t fl[8] = { 0x60, 0xF1, 0x01, 0x02, 0x00, 0xFF, 0xFF, 0xFF };
+  CHECK(car_command_frame(KC_FLASH, f) && f.id == 0x5E1 && f.dlc == 8 && !memcmp(f.data, fl, 8));
+  CHECK(!car_command_frame(KC_NONE, f));
+}
+
+int main() {
+  test_proto();
+  test_car();
+  test_exec();
+  printf("%d Pruefungen, %d Fehler\n", n, bad);
+  return bad ? 1 : 0;
+}

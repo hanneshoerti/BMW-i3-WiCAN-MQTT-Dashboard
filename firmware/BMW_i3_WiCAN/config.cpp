@@ -7,7 +7,7 @@ static void set_defaults() {
   memset(&cfg, 0, sizeof(cfg));
   strlcpy(cfg.hostname, "bmw-i3", sizeof(cfg.hostname));
   strlcpy(cfg.ap_ssid, "BMW-i3", sizeof(cfg.ap_ssid));
-  strlcpy(cfg.ap_pass, "i3dashboard", sizeof(cfg.ap_pass));
+  strlcpy(cfg.ap_pass, AP_PASS_DEFAULT, sizeof(cfg.ap_pass));
   cfg.mqtt_en = true;
   cfg.mqtt_port = 1883;
   strlcpy(cfg.mqtt_prefix, "bmw_i3", sizeof(cfg.mqtt_prefix));
@@ -20,6 +20,9 @@ static void set_defaults() {
   cfg.sleep_delay_min = 3;
   cfg.batt_ah = 0;
   cfg.chg_keep = false;
+  cfg.rc_mqtt = true;
+  cfg.rc_standby = true;
+  cfg.rc_min_v = 12.2f;
 }
 
 static void get_str(Preferences &p, const char *key, char *dst, size_t len) {
@@ -52,6 +55,9 @@ void config_load() {
   cfg.sleep_delay_min = p.getUShort("sleepmin", cfg.sleep_delay_min);
   cfg.batt_ah = p.getUChar("battah", cfg.batt_ah);
   cfg.chg_keep = p.getBool("chgkeep", cfg.chg_keep);
+  cfg.rc_mqtt = p.getBool("rcmqtt", cfg.rc_mqtt);
+  cfg.rc_standby = p.getBool("rcstby", cfg.rc_standby);
+  cfg.rc_min_v = p.getFloat("rcminv", cfg.rc_min_v);
   if (cfg.batt_ah != 60 && cfg.batt_ah != 94 && cfg.batt_ah != 120) cfg.batt_ah = 0;
   get_str(p, "apipin", cfg.api_pin, sizeof(cfg.api_pin));
   get_str(p, "webpass", cfg.web_pass, sizeof(cfg.web_pass));
@@ -61,8 +67,9 @@ void config_load() {
   if (cfg.poll_fast_s < 2) cfg.poll_fast_s = 2;
   if (cfg.poll_slow_s < 30) cfg.poll_slow_s = 30;
   if (cfg.awake_v < 0.0f || cfg.awake_v > 15.0f) cfg.awake_v = 13.2f;
+  if (!(cfg.rc_min_v >= 11.5f && cfg.rc_min_v <= 13.0f)) cfg.rc_min_v = 12.2f;
   if (cfg.sleep_delay_min < 1) cfg.sleep_delay_min = 1;
-  if (strlen(cfg.ap_pass) > 0 && strlen(cfg.ap_pass) < 8) strlcpy(cfg.ap_pass, "i3dashboard", sizeof(cfg.ap_pass));
+  if (strlen(cfg.ap_pass) > 0 && strlen(cfg.ap_pass) < 8) strlcpy(cfg.ap_pass, AP_PASS_DEFAULT, sizeof(cfg.ap_pass));
   if (!cfg.ap_ssid[0]) strlcpy(cfg.ap_ssid, "BMW-i3", sizeof(cfg.ap_ssid));
   if (!cfg.mqtt_prefix[0]) strlcpy(cfg.mqtt_prefix, "bmw_i3", sizeof(cfg.mqtt_prefix));
   if (!cfg.hostname[0]) strlcpy(cfg.hostname, "bmw-i3", sizeof(cfg.hostname));
@@ -93,6 +100,9 @@ void config_save() {
   p.putUShort("sleepmin", cfg.sleep_delay_min);
   p.putUChar("battah", cfg.batt_ah);
   p.putBool("chgkeep", cfg.chg_keep);
+  p.putBool("rcmqtt", cfg.rc_mqtt);
+  p.putBool("rcstby", cfg.rc_standby);
+  p.putFloat("rcminv", cfg.rc_min_v);
   p.putString("apipin", cfg.api_pin);
   p.putString("webpass", cfg.web_pass);
   p.end();

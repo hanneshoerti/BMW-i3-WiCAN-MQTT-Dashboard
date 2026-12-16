@@ -12,8 +12,10 @@
 #include "i3_can.h"
 #include "i18n.h"
 #include "history.h"
+#include "kcan_link.h"
 #include <WebServer.h>
 #include <Update.h>
+#include "esp_system.h"
 
 static WebServer server(80);
 static bool s_restart_pending = false;
@@ -73,9 +75,33 @@ static bool auth() {
   return false;
 }
 
-static String head(const char *title, const char *active) {
-  String h = FPSTR(PAGE_HEAD);
-  h += "<nav><span class='brand'>BMW i3 WiCAN<small class='ver'>" FW_VERSION "</small></span>";
+// Das Standard-Passwort des Hotspots steht im Internet. Mit gekoppeltem K-CAN-Modul koennte sonst jeder neben dem
+// Auto entriegeln, oder sich den Weg dahin ueber Einstellungen, Update oder das Heim-WLAN-Passwort holen. Deshalb
+// duerfen Geraete am Hotspot dann nur zusehen. Aus dem Heimnetz (und ueber MQTT) geht alles.
+// Keine Sperre: eigenes Hotspot-Passwort, Passwort fuer die Weboberflaeche, Einrichtung ohne Heim-WLAN,
+// und 10 min nach dem Einstecken (wer den Adapter abziehen kann, sitzt schon im Auto).
+#define PLUGGED_MS 600000
+static bool hotspot_guarded() {
+  if (!kcan_paired() || cfg.web_pass[0] || net_setup_mode()) return false;
+  if (cfg.ap_pass[0] && strcmp(cfg.ap_pass, AP_PASS_DEFAULT) != 0) return false;
+  return !(esp_reset_reason() == ESP_RST_POWERON && millis() < PLUGGED_MS);
+}
+
+static bool view_only() {
+  if (!hotspot_guarded()) return false;
+  IPAddress c = server.client().remoteIP(), ap = WiFi.softAPIP();
+  return c[0] == ap[0] && c[1] == ap[1] && c[2] == ap[2];
+}
+
+static const char *view_only_text() {
+  return TXT("Über den Hotspot gesperrt, solange er das Standard-Passwort hat. Im Heim-WLAN geht alles. Oder den Adapter kurz "
+             "abziehen, dann ist hier 10 Minuten lang alles frei.",
+             "Blocked on the hotspot while it has the default password. Everything works from the home Wi-Fi. Or briefly unplug "
+             "the adapter, then everything is available here for 10 minutes.");
+}
+
+static String head_nav(const char *title, const char *active) {
+  String h = "<nav><span class='brand'>BMW i3 WiCAN<small class='ver'>" FW_VERSION "</small></span>";
   const char *links[][2] = { { "/", "Status" }, { "/mehr", TXT("Mehr Werte", "More values") },
                              { "/config", TXT("Einstellungen", "Settings") }, { "/update", "Update" },
                              { "/dp", TXT("Diagnose", "Diagnostics") } };
@@ -92,13 +118,51 @@ static String head(const char *title, const char *active) {
   return h;
 }
 
-static void send_page(const char *title, const char *active, const String &body) {
-  String p = head(title, active);
-  p += body;
-  p += FPSTR(PAGE_FOOT);
-  p.replace("{{fwver}}", FW_VERSION);
+// Seite aus mehreren Teilen senden, ohne sie im RAM zusammenzubauen: erst die Laenge zaehlen, dann in
+// 1,4-kB-Stuecken uebertragen. Die festen Teile kommen direkt aus dem Flash.
+static char s_out[1436];
+static size_t s_out_n = 0, s_total = 0;
+
+static void sink_count(const char *, size_t n) { s_total += n; }
+
+static void out_flush() {
+  if (s_out_n) server.sendContent(s_out, s_out_n);
+  s_out_n = 0;
+}
+
+static void sink_send(const char *d, size_t n) {
+  while (n) {
+    size_t k = sizeof(s_out) - s_out_n;
+    if (k > n) k = n;
+    memcpy(s_out + s_out_n, d, k);
+    s_out_n += k;
+    d += k;
+    n -= k;
+    if (s_out_n == sizeof(s_out)) out_flush();
+  }
+}
+
+static void send_page(const char *title, const char *active, const char *a, const char *b = "", const char *c = "",
+                      const char *d = "") {
+  String hn = head_nav(title, active);
+  const char *const parts[] = { PAGE_HEAD, hn.c_str(), a, b, c, d, PAGE_FOOT };
+  s_total = 0;
+  for (const char *p : parts) i18n_stream(p, sink_count);
   server.sendHeader("Cache-Control", "no-store");
-  server.send(200, "text/html; charset=utf-8", i18n_apply(p));
+  server.setContentLength(s_total);
+  server.send(200, "text/html; charset=utf-8", "");
+  s_out_n = 0;
+  for (const char *p : parts) i18n_stream(p, sink_send);
+  out_flush();
+}
+
+// Fuer Seiten, die etwas aendern
+static bool auth_full() {
+  if (!auth()) return false;
+  if (!view_only()) return true;
+  String b = "<div class='warn'>" + String(view_only_text()) + "</div>";
+  send_page(TXT("Gesperrt", "Blocked"), "", b.c_str());
+  return false;
 }
 
 static void jnum(String &j, const char *key, float v, bool valid, int dec) {
@@ -128,12 +192,7 @@ static String values_json() {
 // ---------------------------------------------------------------------
 static void h_root() {
   if (!auth()) return;
-  String body;
-  if (net_setup_mode()) {
-    body += "<div class='info'>{{welcome}}</div>";
-  }
-  body += FPSTR(PAGE_STATUS);
-  send_page("BMW i3", "/", body);
+  send_page("BMW i3", "/", net_setup_mode() ? "<div class='info'>{{welcome}}</div>" : "", PAGE_STATUS);
 }
 
 static String row_in(const char *label, const char *name, const String &value, const char *type = "text",
@@ -192,8 +251,14 @@ static String row_cb(const char *label, const char *name, bool on, const char *h
 }
 
 static void h_config_get() {
-  if (!auth()) return;
-  String b = "<form method='POST' action='/config'>";
+  if (!auth_full()) return;
+  // Platz vorab holen: Ein abgeschnittenes Formular wuerde beim Speichern Einstellungen loeschen
+  String b;
+  if (!b.reserve(20000)) {
+    server.send(503, "text/plain; charset=utf-8", TXT("Zu wenig Speicher, bitte Seite neu laden.", "Out of memory, please reload."));
+    return;
+  }
+  b = F("<form method='POST' action='/config'>");
 
   b += "<div class='card'><h2>Sprache / Language</h2>";
   b += "<div class='row'><label for='lang'>Sprache / Language</label><select id='lang' name='lang'>"
@@ -280,6 +345,22 @@ static void h_config_get() {
               "min='1' max='120'");
   b += "</div>";
 
+  // Fernfunktionen: Optionen nur mit gekoppeltem Modul, das Koppeln selbst steht unter dem Formular
+  if (kcan_paired()) {
+    b += "<div class='card'><h2>" + String(TXT("Fernfunktionen", "Remote functions")) + "</h2><input type='hidden' name='rcform' value='1'>";
+    b += row_cb(TXT("Befehle über MQTT", "Commands via MQTT"), "rcmqtt", cfg.rc_mqtt,
+                TXT("Topics präfix/verriegeln/set, entriegeln, klimatisieren, lichthupe. Den MQTT-Server mit Benutzer und Passwort schützen.",
+                    "Topics prefix/verriegeln/set (lock), entriegeln (unlock), klimatisieren (climate), lichthupe (flash). Protect the broker with a password."));
+    b += row_cb(TXT("Im Schlaf erreichbar", "Reachable while asleep"), "rcstby", cfg.rc_standby,
+                TXT("Bei geparktem Auto bleibt das Heim-WLAN sparsam an, damit Befehle ankommen. Aus: Befehle gehen nur, solange das Auto wach ist.",
+                    "Keeps the home Wi-Fi on in a low-power mode while parked so commands arrive. Off: commands only work while the car is awake."));
+    b += row_in(TXT("Ganz schlafen unter (V)", "Full sleep below (V)"), "rcminv", String(cfg.rc_min_v, 1), "number",
+                TXT("Schont die 12-V-Batterie. Dann sind Befehle erst wieder möglich, wenn das Auto einmal wach war.",
+                    "Protects the 12 V battery. Commands then only work again after the car has been awake."),
+                "step='0.1' min='11.5' max='13'");
+    b += "</div>";
+  }
+
   b += "<div class='card'><h2>" + String(TXT("Weboberfläche", "Web interface")) + "</h2>";
   b += row_pw(TXT("Passwort", "Password"), "webpass", cfg.web_pass[0],
               TXT("Benutzer: admin. Leer lassen = unverändert.", "User: admin. Leave empty to keep."));
@@ -288,13 +369,13 @@ static void h_config_get() {
 
   b += "<div class='btns'><input type='submit' value='" + String(TXT("Speichern &amp; neu starten", "Save &amp; restart")) +
        "'></div></form>";
-  b += "<div class='card'><h2>" + String(TXT("Werkseinstellungen", "Factory reset")) + "</h2><p>" +
-       String(TXT("Löscht alle Einstellungen dieser Firmware.", "Deletes all settings of this firmware.")) +
+  String r = "<div class='card'><h2>" + String(TXT("Werkseinstellungen", "Factory reset")) + "</h2><p>" +
+       String(TXT("Löscht alle Einstellungen dieser Firmware. Die Kopplung mit dem K-CAN-Modul bleibt.",
+                  "Deletes all settings of this firmware. The pairing with the K-CAN module is kept.")) +
        "</p><form method='POST' action='/reset' onsubmit=\"return confirm('" +
        String(TXT("Wirklich alles zurücksetzen?", "Really reset everything?")) + "')\"><button class='red'>" +
        String(TXT("Zurücksetzen", "Reset")) + "</button></form></div>";
-  b += FPSTR(CONFIG_SCRIPT);
-  send_page(TXT("Einstellungen", "Settings"), "/config", b);
+  send_page(TXT("Einstellungen", "Settings"), "/config", b.c_str(), KCAN_CARD, r.c_str(), CONFIG_SCRIPT);
 }
 
 static void take(const char *name, char *dst, size_t len) {
@@ -311,13 +392,13 @@ static void schedule_restart(const char *title, const char *text) {
   b += "</p><p class='sub'>" + String(TXT("Neustart in wenigen Sekunden. Danach ggf. neu verbinden.",
                                           "Restarting in a few seconds. Reconnect afterwards if needed.")) + "</p></div>"
        "<script>setTimeout(()=>location.href='/',12000)</script>";
-  send_page(title, "", b);
+  send_page(title, "", b.c_str());
   s_restart_pending = true;
   s_restart_at = millis() + 1500;
 }
 
 static void h_config_post() {
-  if (!auth()) return;
+  if (!auth_full()) return;
   take("ssid", cfg.wifi_ssid, sizeof(cfg.wifi_ssid));
   take_pw("pass", cfg.wifi_pass, sizeof(cfg.wifi_pass));
   take("ssid2", cfg.wifi2_ssid, sizeof(cfg.wifi2_ssid));
@@ -346,6 +427,13 @@ static void h_config_post() {
   }
   cfg.sleep_en = server.hasArg("sleep");
   cfg.chg_keep = server.hasArg("chgkeep");
+  if (server.hasArg("rcform")) {
+    cfg.rc_mqtt = server.hasArg("rcmqtt");
+    cfg.rc_standby = server.hasArg("rcstby");
+    String v = server.arg("rcminv");
+    v.replace(',', '.');
+    cfg.rc_min_v = constrain(v.toFloat(), 11.5f, 13.0f);
+  }
   if (server.hasArg("battah")) {
     int a = server.arg("battah").toInt();
     cfg.batt_ah = (a == 60 || a == 94 || a == 120) ? a : 0;
@@ -364,7 +452,7 @@ static void h_config_post() {
 }
 
 static void h_reset() {
-  if (!auth()) return;
+  if (!auth_full()) return;
   config_factory_reset();
   log_event(TXT("Werkseinstellungen", "Factory reset"));
   schedule_restart(TXT("Zurückgesetzt", "Reset done"),
@@ -373,12 +461,12 @@ static void h_reset() {
 }
 
 static void h_update_get() {
-  if (!auth()) return;
-  send_page("Firmware-Update", "/update", FPSTR(PAGE_UPDATE));
+  if (!auth_full()) return;
+  send_page("Firmware-Update", "/update", PAGE_UPDATE);
 }
 
 static void h_update_done() {
-  if (!auth()) return;
+  if (!auth_full()) return;
   bool ok = s_update_ok && !Update.hasError();
   server.sendHeader("Connection", "close");
   server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : (Update.hasError() ? Update.errorString() : TXT("keine gültige Datei", "no valid file")));
@@ -390,6 +478,7 @@ static void h_update_done() {
 
 static void h_update_upload() {
   if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
+  if (view_only()) return;
   HTTPUpload &u = server.upload();
   if (u.status == UPLOAD_FILE_START) {
     s_update_ok = false;
@@ -413,17 +502,47 @@ static void h_update_upload() {
 
 static void h_diag() {
   if (!auth()) return;
-  send_page(TXT("Diagnose", "Diagnostics"), "/dp", FPSTR(PAGE_DIAG));
+  send_page(TXT("Diagnose", "Diagnostics"), "/dp", PAGE_DIAG);
 }
 
 static void h_more() {
   if (!auth()) return;
-  send_page(TXT("Mehr Werte", "More values"), "/mehr", FPSTR(PAGE_MORE));
+  send_page(TXT("Mehr Werte", "More values"), "/mehr", PAGE_MORE);
 }
 
 // ---------------------------------------------------------------------
 // JSON
 // ---------------------------------------------------------------------
+// K-CAN-Modul: p gekoppelt, on erreichbar, l Schloss (0 unbekannt, 1 zu, 2 offen, 3 nur Fahrertuer),
+// d Tueren/Klappen als Bitmaske (null = unbekannt), k Klimatisierung, c/r/a letzter Befehl, Ergebnis, Alter
+static String kcan_json() {
+  KcanInfo k;
+  kcan_info(k);
+  if (!k.paired && !k.pair_left_s) return "{\"p\":0}";
+  String j = "{\"p\":" + String(k.paired ? 1 : 0) + ",\"on\":" + String(k.online ? 1 : 0);
+  j += ",\"pl\":" + String(k.pair_left_s);
+  j += ",\"age\":" + (k.age_ms == UINT32_MAX ? String("null") : String(k.age_ms));
+  j += ",\"ul\":" + String(view_only() ? 0 : 1);
+  if (k.st_valid) {
+    const KpState &s = k.st;
+    j += ",\"bus\":" + String(s.flags & KS_BUS_AWAKE ? 1 : 0) + ",\"bad\":" + String(s.flags & KS_BUS_BAD ? 1 : 0);
+    j += ",\"l\":" + String(s.lock) + ",\"lr\":" + String(s.lock_raw);
+    j += ",\"d\":" + (s.flags & KS_DOORS_VALID ? String(s.doors) : String("null"));
+    j += ",\"k\":" + (s.flags & KS_CLIM_VALID ? String(s.flags & KS_CLIM_ON ? 1 : 0) : String("null"));
+    j += ",\"fr\":" + String(s.frames) + ",\"er\":" + String(s.errors) + ",\"up\":" + String(s.uptime_s);
+    j += ",\"rr\":" + String(s.reset_reason);
+  }
+  char mac[18];
+  snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X", k.mac[0], k.mac[1], k.mac[2], k.mac[3], k.mac[4], k.mac[5]);
+  j += ",\"mac\":\"" + String(mac) + "\",\"fw\":\"" + jesc(k.fw) + "\"";
+  if (k.cmd) {
+    j += ",\"c\":" + String(k.cmd) + ",\"r\":" + String(k.result) + ",\"a\":" + String(k.cmd_age_ms);
+    j += ",\"ct\":\"" + String(kcan_cmd_name(k.cmd)) + "\",\"rt\":\"" + String(kcan_result_text(k.result)) + "\"";
+  }
+  j += "}";
+  return j;
+}
+
 static void h_api() {
   if (!auth()) return;
   if (server.arg("live") == "1") s_live_seen = millis();   // Seite ist sichtbar
@@ -454,6 +573,7 @@ static void h_api() {
   j += ",\"disp\":" + String(net_display_active() ? 1 : 0);
   j += ",\"mqtt\":\"" + String(mqtt_state_text()) + "\",\"mq\":" + String(mqtt_state_code());
   j += ",\"mqhost\":\"" + jesc(cfg.mqtt_host) + "\"";
+  j += ",\"kc\":" + kcan_json();
   j += ",\"fw\":\"" FW_VERSION "\",\"host\":\"" + jesc(cfg.hostname) + "\"";
   j += ",\"heap\":" + String(ESP.getFreeHeap());
   j += ",\"up\":" + String(millis() / 1000);
@@ -537,7 +657,7 @@ static void h_api_data() {
 static void h_api_home() {
   IPAddress c = server.client().remoteIP(), ap = WiFi.softAPIP();
   bool on_ap = c[0] == ap[0] && c[1] == ap[1] && c[2] == ap[2];
-  if (!on_ap || (cfg.api_pin[0] && server.arg("pin") != cfg.api_pin)) {
+  if (!on_ap || hotspot_guarded() || (cfg.api_pin[0] && server.arg("pin") != cfg.api_pin)) {
     server.send(403, "application/json", "{\"error\":\"forbidden\"}");
     return;
   }
@@ -556,6 +676,53 @@ static void h_api_home() {
 static void h_refresh() {
   if (!auth()) return;
   i3_refresh_now();
+  server.send(200, "application/json", "{\"ok\":1}");
+}
+
+// Alles, was am Auto etwas ausloest: nur von der eigenen Seite aus. Der Zusatz-Header sorgt dafuer, dass
+// eine fremde Webseite im selben Browser keine Befehle abschicken kann (CORS).
+static bool own_page() {
+  if (server.header("X-I3") == "1") return true;
+  server.send(403, "application/json", "{\"err\":\"X-I3\"}");
+  return false;
+}
+
+static void send_err(int code, const char *text) {
+  server.send(code, "application/json", "{\"err\":\"" + jesc(text) + "\"}");
+}
+
+static void h_remote() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  String c = server.arg("cmd");
+  uint8_t cmd = c == "entriegeln" ? KC_UNLOCK : c == "verriegeln" ? KC_LOCK : c == "klimatisieren" ? KC_CLIMATE
+              : c == "lichthupe" ? KC_FLASH : KC_NONE;
+  KcanErr e = kcan_command(cmd, "Web");
+  if (e != KE_OK) { send_err(e == KE_BUSY ? 409 : 403, kcan_err_text(e)); return; }
+  server.send(200, "application/json", "{\"ok\":1}");
+}
+
+static void h_kcan() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  String d = server.arg("do");
+  if (d == "pair") {
+    kcan_pair_start();
+  } else if (d == "stop") {
+    kcan_pair_stop();
+  } else if (d == "unpair") {
+    kcan_unpair();
+  } else if (d == "maint") {
+    KcanErr e = kcan_command(KC_MAINT, "Web");
+    if (e != KE_OK) { send_err(409, kcan_err_text(e)); return; }
+    char pw[11];
+    kcan_maint_password(pw);
+    server.send(200, "application/json", "{\"ok\":1,\"ssid\":\"BMW-i3-KCAN\",\"pass\":\"" + String(pw) + "\"}");
+    return;
+  } else {
+    send_err(400, "?");
+    return;
+  }
   server.send(200, "application/json", "{\"ok\":1}");
 }
 
@@ -626,6 +793,10 @@ void web_begin() {
   server.on("/reboot", HTTP_POST, h_reboot);
   server.on("/api/refresh", HTTP_POST, h_refresh);
   server.on("/api/live", HTTP_POST, h_live);
+  server.on("/api/remote", HTTP_POST, h_remote);
+  server.on("/api/kcan", HTTP_POST, h_kcan);
+  static const char *HDR[] = { "X-I3" };
+  server.collectHeaders(HDR, 1);
   server.onNotFound(h_not_found);
   server.begin();
 }

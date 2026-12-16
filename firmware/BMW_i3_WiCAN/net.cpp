@@ -6,6 +6,7 @@
 #include "i3_can.h"
 #include "hw_wican.h"
 #include "i18n.h"
+#include "kcan_link.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -159,12 +160,43 @@ static void on_sta_connected() {
   }
 }
 
+static bool s_standby = false, s_ps = false;
+static uint32_t s_standby_end = 0;
+static uint32_t s_lost_since = 0;
+
+void net_set_standby(bool on) {
+  if (on == s_standby) return;
+  s_standby = on;
+  if (on) {
+    WiFi.softAPdisconnect(true);
+  } else {
+    WiFi.setSleep(false);
+    s_ps = false;
+    s_standby_end = millis() | 1;
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
+  }
+}
+
+bool net_in_standby() { return s_standby; }
+bool net_standby_recent() { return s_standby || (s_standby_end && millis() - s_standby_end < 60000); }
+uint32_t net_sta_lost_ms() { return s_lost_since ? millis() - s_lost_since : 0; }
+
 void net_loop() {
+  if (s_standby) {
+    bool want = !kcan_need_radio();
+    if (want != s_ps) {
+      s_ps = want;
+      WiFi.setSleep(want ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+    }
+  }
   if (s_dns_on) s_dns.processNextRequest();
   log_ap_events();
 
   bool up = WiFi.status() == WL_CONNECTED;
   uint32_t now = millis();
+  if (up) s_lost_since = 0;
+  else if (!s_lost_since) s_lost_since = now | 1;
 
   if (up && !s_sta_was) {
     s_sta_connecting = false;

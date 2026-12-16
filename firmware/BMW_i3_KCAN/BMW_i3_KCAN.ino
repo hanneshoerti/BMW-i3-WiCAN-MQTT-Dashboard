@@ -1,0 +1,247 @@
+/*
+ * ============================================================================
+ *  BMW i3 K-CAN-Modul - Firmware fuer den MeatPi WiCAN-USB (ESP32-C3)
+ * ============================================================================
+ *  Sitzt fest unter der Ruecksitzbank am K-CAN4 (Stecker der Telematik) und fuehrt
+ *  Fernbefehle aus: Ver-/Entriegeln, Klimatisieren, Lichthupe. Dazu meldet es
+ *  Schloss, Tueren, Klappen und Klimatisierung.
+ *
+ *  Es redet NUR mit dem Haupt-Adapter (Firmware BMW_i3_WiCAN am OBD-Stecker), per
+ *  ESP-NOW und mit unterschriebenen Nachrichten. Kein WLAN, kein MQTT, keine eigene
+ *  Weboberflaeche. Bedienung und Einrichtung laufen ueber den Haupt-Adapter.
+ *
+ *  BAUEN
+ *    PlatformIO:  pio run -e kcan
+ *    Arduino-IDE: Board "ESP32C3 Dev Module", USB CDC On Boot: Enabled, Flash 4 MB.
+ *                 Keine zusaetzlichen Bibliotheken.
+ *
+ *  Nutzung auf eigene Gefahr.
+ * ============================================================================
+ */
+#include "version.h"
+#include "hw_usb.h"
+#include "modul_log.h"
+#include "kcan_bus.h"
+#include "kcan_exec.h"
+#include "kcan_radio.h"
+#include "maint.h"
+#include "esp_sleep.h"
+#include "esp_ota_ops.h"
+#include "esp_task_wdt.h"
+
+#define BOOT_AWAKE_MS     60000     // nach dem Start mindestens so lange wach
+#define BUS_QUIET_MS      10000     // Bus so lange still = Auto schlaeft
+#define SLEEP_STEP_MS     2000      // im Schlaf: alle 2 s kurz auf den Bus schauen und melden
+#define CONFIRM_MS        60000
+#define CONFIRM_LIMIT_MS  900000    // neue Firmware ohne Kontakt zum Haupt-Adapter: zurueck zur alten
+
+static Exec ex;
+static bool s_result_seen = true;
+static uint32_t s_last_id = 0;
+static uint8_t s_pending_sys = KC_NONE;
+static bool s_confirmed = false;
+
+// Wie beim Haupt-Adapter: Eine neue Firmware gilt erst als gut, wenn sie laeuft UND den
+// Haupt-Adapter erreicht. Sonst startet der Bootloader wieder die vorherige.
+extern "C" bool verifyRollbackLater() { return true; }
+
+// --- Bruecke fuer kcan_radio ------------------------------------------------
+bool modul_active() {
+  return bus_recent(BUS_QUIET_MS) || exec_active(ex) || !s_result_seen || millis() < BOOT_AWAKE_MS;
+}
+
+void modul_idle() { bus_loop(); }
+
+void modul_fill(KpPoll &p) {
+  uint8_t f = 0;
+  if (bus_recent(BUS_QUIET_MS)) f |= KS_BUS_AWAKE;
+  if (bus_info().bad) f |= KS_BUS_BAD;
+  if (car.doors_valid) f |= KS_DOORS_VALID;
+  if (car.clim_valid) f |= KS_CLIM_VALID;
+  // Bei schlafendem Bus laeuft keine Klimatisierung mehr
+  if (car.clim_valid && car.clim_on && bus_recent(BUS_QUIET_MS)) f |= KS_CLIM_ON;
+  if (car_not_parked(car, millis())) f |= KS_NOT_PARKED;
+  p.st.flags = f;
+  p.st.lock = car.lock;
+  p.st.lock_raw = car.lock_raw;
+  p.st.doors = car.doors;
+  p.st.reset_reason = (uint8_t)esp_reset_reason();
+  p.st.frames = bus_frames();
+  p.st.errors = bus_errors();
+  p.st.uptime_s = millis() / 1000;
+  p.cmd_id = ex.id;
+  p.cmd = ex.cmd;
+  p.result = ex.result;
+}
+
+bool modul_command(uint8_t cmd, uint32_t id) {
+  if (!id || id == s_last_id) return false;      // schon uebernommen (Haupt-Adapter wiederholt bis zum Ergebnis)
+  if (exec_running(ex)) return false;
+  s_last_id = id;
+  s_result_seen = false;
+  if (cmd == KC_MAINT || cmd == KC_UNPAIR) {
+    ex.cmd = cmd;
+    ex.id = id;
+    ex.result = KR_CONFIRMED;
+    s_pending_sys = cmd;                         // ausfuehren, sobald der Haupt-Adapter das Ergebnis hat
+    mlog(cmd == KC_MAINT ? "Wartung angefordert" : "Entkoppeln angefordert");
+  } else {
+    exec_start(ex, cmd, id, millis());
+    mlog("Befehl %u (Bus %s)", cmd, bus_awake() ? "wach" : "still");
+  }
+  radio_poll_soon();
+  return true;
+}
+
+void modul_result_seen(uint32_t id) {
+  if (id == ex.id) s_result_seen = true;
+}
+
+// --- Befehle an den CAN-Treiber ----------------------------------------------
+static bool io_send(const CarFrame &f) { return bus_send(f); }
+static void io_listen() { bus_set(BUS_LISTEN); }
+static const ExecIo IO = { io_send, io_listen };
+
+// --- USB: Diagnose am Schreibtisch ------------------------------------------
+static void serial_loop() {
+  static String l;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c != '\n' && c != '\r') { if (l.length() < 40) l += c; continue; }
+    if (l == "status") {
+      Serial.printf(FW_NAME " " FW_VERSION "\ngekoppelt: %s, Kontakt vor: %ld s, Kanal %u\nFrames: %lu, Fehler: %lu, Bus %s\n",
+                    radio_paired() ? "ja" : "nein", radio_contact_age() == UINT32_MAX ? -1L : (long)(radio_contact_age() / 1000),
+                    radio_channel(), (unsigned long)bus_frames(), (unsigned long)bus_errors(), bus_awake() ? "wach" : "still");
+    } else if (l == "entkoppeln") {
+      radio_forget();
+      Serial.println("Kopplung geloescht, Neustart");
+      delay(200);
+      ESP.restart();
+    } else if (l.length()) {
+      Serial.println("Befehle: status, entkoppeln");
+    }
+    l = "";
+  }
+}
+
+// --- Firmware bestaetigen ----------------------------------------------------
+static void confirm_loop() {
+  if (s_confirmed || millis() < CONFIRM_MS) return;
+  esp_ota_img_states_t st;
+  const esp_partition_t *run = esp_ota_get_running_partition();
+  if (esp_ota_get_state_partition(run, &st) != ESP_OK || st != ESP_OTA_IMG_PENDING_VERIFY) {
+    s_confirmed = true;
+    return;
+  }
+  if (!radio_paired() || radio_contact(60000)) {
+    esp_ota_mark_app_valid_cancel_rollback();
+    s_confirmed = true;
+    mlog("Firmware bestaetigt");
+  } else if (millis() > CONFIRM_LIMIT_MS) {
+    mlog("Kein Kontakt mit neuer Firmware, zurueck zur vorherigen");
+    delay(200);
+    esp_ota_mark_app_invalid_rollback_and_reboot();
+    esp_ota_mark_app_valid_cancel_rollback();   // nur erreicht, wenn es keine vorherige gibt
+    s_confirmed = true;
+  }
+}
+
+// --- Schlafen ----------------------------------------------------------------
+static bool may_sleep() {
+  if (modul_active() || radio_searching()) return false;
+  if (!s_confirmed) return false;
+  if (HWCDC::isPlugged()) return false;    // am PC: USB-Verbindung nicht abreissen lassen
+  return true;
+}
+
+static void sleep_step() {
+  static bool was_awake = true;
+  if (bus_mode() != BUS_OFF) bus_set(BUS_OFF);
+  if (was_awake) mlog("Auto schlaeft, Modul auch");
+  was_awake = false;
+  radio_off();
+  digitalWrite(PIN_LED_PWR, LOW);
+  digitalWrite(PIN_LED_CONNECTED, HIGH);
+  digitalWrite(PIN_LED_ACTIVE, HIGH);
+  uint32_t ms = radio_sleep_due_ms();
+  if (ms > SLEEP_STEP_MS) ms = SLEEP_STEP_MS;
+  if (ms >= 20) {
+    esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
+    esp_light_sleep_start();
+  }
+  if (bus_probe()) {
+    bus_set(BUS_LISTEN);
+    // bis zum ersten lesbaren Frame warten, sonst schlaeft das Modul gleich wieder ein
+    uint32_t t0 = millis();
+    while (millis() - t0 < 400 && !bus_awake()) { bus_loop(); delay(2); }
+    if (bus_awake()) {
+      was_awake = true;
+      mlog("Auto ist wach");
+      radio_poll_soon();
+    }
+  }
+}
+
+static void leds() {
+  digitalWrite(PIN_LED_PWR, HIGH);
+  digitalWrite(PIN_LED_CONNECTED, radio_contact(5000) ? LOW : HIGH);
+  digitalWrite(PIN_LED_ACTIVE, bus_awake() && (millis() / 100) % 5 == 0 ? LOW : HIGH);
+}
+
+void setup() {
+  pinMode(PIN_LED_PWR, OUTPUT);
+  pinMode(PIN_LED_CONNECTED, OUTPUT);
+  pinMode(PIN_LED_ACTIVE, OUTPUT);
+  digitalWrite(PIN_LED_CONNECTED, HIGH);
+  digitalWrite(PIN_LED_ACTIVE, HIGH);
+  Serial.begin(115200);
+  Serial.setTxTimeoutMs(0);      // ohne PC nie blockieren
+  delay(200);
+  mlog(FW_NAME " " FW_VERSION ", Startgrund %d", (int)esp_reset_reason());
+
+  // Fest verbaut: Haengt das Programm 20 s, startet es neu
+  esp_task_wdt_config_t w = {};
+  w.timeout_ms = 20000;
+  w.trigger_panic = true;
+  if (esp_task_wdt_reconfigure(&w) != ESP_OK) esp_task_wdt_init(&w);
+  esp_task_wdt_add(nullptr);
+
+  bus_begin();
+  bus_set(BUS_LISTEN);
+  radio_begin(esp_reset_reason() == ESP_RST_POWERON);
+}
+
+void loop() {
+  esp_task_wdt_reset();
+  serial_loop();
+  bus_loop();
+  uint8_t before = ex.result;
+  exec_loop(ex, car, bus_info(), IO, millis());
+  if (ex.result != before) {
+    mlog("Befehl %u: Ergebnis %u nach %u Versuch(en)", ex.cmd, ex.result, ex.tries);
+    radio_poll_soon();
+  }
+  if (bus_changed()) radio_poll_soon();
+  radio_loop();
+  confirm_loop();
+
+  if (s_pending_sys && s_result_seen) {
+    uint8_t c = s_pending_sys;
+    s_pending_sys = KC_NONE;
+    if (c == KC_UNPAIR) {
+      radio_forget();
+      mlog("Entkoppelt, Neustart");
+      delay(200);
+      ESP.restart();
+    }
+    maint_run();
+  }
+
+  if (may_sleep()) {
+    sleep_step();
+  } else {
+    if (bus_mode() == BUS_OFF) bus_set(BUS_LISTEN);
+    leds();
+    delay(1);
+  }
+}

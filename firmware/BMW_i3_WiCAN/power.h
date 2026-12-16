@@ -22,6 +22,7 @@ float power_vbat();               // geglaettete Bordnetzspannung in V
 PowerMode power_mode();
 const char *power_mode_text();    // "USB", "wach", "schläft"
 bool power_car_awake();
+bool power_standby();             // Bereitschaft: Auto schlaeft, Adapter bleibt fuer Fernbefehle erreichbar
 uint32_t power_sleep_in_s();      // Sekunden bis zum Schlafmodus, 0 = keiner geplant
 
 // Haelt den Adapter wach (z. B. bei Zugriffen auf die Weboberflaeche)

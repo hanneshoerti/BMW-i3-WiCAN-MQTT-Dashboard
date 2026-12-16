@@ -87,7 +87,32 @@ API = {
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
     "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
     "fw": "1.0.0", "host": "bmw-i3", "heap": 151000, "up": 93784,
+    # K-CAN-Modul gekoppelt, Auto verriegelt (ohne Modul: {"p": 0})
+    "kc": {"p": 1, "on": 1, "pl": 0, "age": 400, "ul": 1, "bus": 1, "bad": 0, "l": 1, "lr": 132, "d": 0, "k": 1,
+           "fr": 184220, "er": 0, "up": 93790, "rr": 1, "mac": "A0:76:4E:12:34:56", "fw": FWVER},
 }
+
+RC = {"entriegeln": (1, "Entriegeln", "Unlock"), "verriegeln": (2, "Verriegeln", "Lock"),
+      "klimatisieren": (3, "Klimatisieren", "Climate"), "lichthupe": (4, "Lichthupe", "Flash lights")}
+RC_LAST = {}
+
+
+def kcan():
+    """Zustand des K-CAN-Moduls, spielt Befehle aus /api/remote durch (2,5 s)"""
+    k = dict(API["kc"])
+    if "--nokcan" in sys.argv:
+        return {"p": 0}
+    if "--defpass" in sys.argv:
+        k["ul"] = 0
+    if RC_LAST:
+        n, de, en = RC[RC_LAST["c"]]
+        dt = time.time() - RC_LAST["t"]
+        run = dt < 2.5
+        k.update(c=n, r=1 if run else 2, a=int((dt if run else dt - 2.5) * 1000), ct=en if LANG else de,
+                 rt=("sending" if LANG else "wird gesendet") if run else ("done" if LANG else "erledigt"))
+        if not run and n == 1:
+            k.update(l=3, lr=131)
+    return k
 
 DP = {
     "req": [
@@ -150,6 +175,12 @@ class H(BaseHTTPRequestHandler):
             LIVE_END = time.time() + 600 if "on=1" in self.path else 0
             self.send(json.dumps({"live": max(0, int(LIVE_END - time.time() + 0.999))}), "application/json")
             return
+        if self.path.startswith("/api/remote?cmd="):
+            assert self.headers.get("X-I3") == "1"
+            RC_LAST.update(c=self.path.split("=")[1], t=time.time())
+        if self.path.startswith("/api/kcan?do=maint"):
+            self.send('{"ok":1,"ssid":"BMW-i3-KCAN","pass":"beispiel23"}', "application/json")
+            return
         self.send('{"ok":1}', "application/json")
 
     def do_GET(self):
@@ -167,7 +198,7 @@ class H(BaseHTTPRequestHandler):
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
-            self.send(page(("Einstellungen", "Settings"), "/config", CONFIG_FORM + block("CONFIG_SCRIPT")))
+            self.send(page(("Einstellungen", "Settings"), "/config", CONFIG_FORM + block("KCAN_CARD") + block("CONFIG_SCRIPT")))
         elif p == "/scan":
             self.send(json.dumps([{"s": "Garage", "r": -52, "e": 1}, {"s": "Zuhause", "r": -71, "e": 1},
                                   {"s": "Nachbar-5G", "r": -84, "e": 1}, {"s": "Garage", "r": -60, "e": 1},
@@ -189,6 +220,7 @@ class H(BaseHTTPRequestHandler):
                 if "--est" in sys.argv: a["socest"] = 1
             if LANG:
                 a.update(mode="awake", mqtt="connected")
+            a["kc"] = kcan()
             a["live"] = max(0, int(LIVE_END - time.time() + 0.999))
             self.send(json.dumps(a), "application/json")
         elif p == "/api/hist":

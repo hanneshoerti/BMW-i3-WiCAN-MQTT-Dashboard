@@ -75,7 +75,8 @@ actions:
 | `mqtt.0.bmw_i3.laden.state` | `ON` / `OFF` |
 | `mqtt.0.bmw_i3.auto_wach.state` | `ON` / `OFF` |
 | `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (Auto antwortet auf dem CAN-Bus) |
-| `mqtt.0.bmw_i3.status` | `online` / `sleep` / `offline` |
+| `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
+| `mqtt.0.bmw_i3.klimatisieren.set` | auf `true` setzen = Klimatisieren (nur mit K-CAN-Modul, siehe [fernfunktionen.md](fernfunktionen.md)) |
 
 Alle Topics: siehe README, Abschnitt „MQTT-Topics“. Die Schlüssel sind dieselben wie im früheren
 ioBroker-Skript (`soc`, `spannung`, `strom`, `soh`, …), Visualisierungen lassen sich also leicht umstellen.

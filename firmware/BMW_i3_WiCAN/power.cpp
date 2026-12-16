@@ -7,6 +7,8 @@
 #include "config.h"
 #include "i3_can.h"
 #include "i18n.h"
+#include "net.h"
+#include "kcan_link.h"
 #include <WiFi.h>
 #include "esp_sleep.h"
 #include "esp_ota_ops.h"
@@ -16,6 +18,8 @@
 #define BOOT_GRACE_MS        300000    // nach dem Start mindestens 5 min wach (Einrichtung)
 #define KEEP_AWAKE_MS        300000    // nach Webzugriff 5 min wach
 #define SLEEP_POLL_US        2000000   // im Schlafmodus alle 2 s messen
+#define STANDBY_LOW_MS       600000    // Bereitschaft: so lange unter der Mindestspannung, dann ganz schlafen
+#define STANDBY_NO_WIFI_MS   1800000   // ... oder so lange ohne Heim-WLAN (unterwegs geparkt)
 #define ROLLBACK_CONFIRM_MS  60000     // so lange stabil, dann gilt die Firmware als gut
 
 static float s_vbat = 0.0f;
@@ -25,6 +29,8 @@ static uint32_t s_keep_until = 0;
 static uint32_t s_last_read = 0;
 static bool s_rollback_done = false;
 static void (*s_sleep_hook)() = nullptr;
+static bool s_standby = false;
+static uint32_t s_vlow_since = 0;
 
 // Die Original-WiCAN-Firmware nutzt einen Bootloader mit Rollback: Eine per
 // Weboberflaeche eingespielte Firmware muss sich selbst als "gut" melden,
@@ -75,6 +81,7 @@ const char *power_mode_text() {
 }
 
 bool power_car_awake() { return s_mode == PM_AWAKE; }
+bool power_standby() { return s_standby; }
 
 static bool sleep_blocked(uint32_t now) {
   if (!cfg.sleep_en) return true;
@@ -84,7 +91,7 @@ static bool sleep_blocked(uint32_t now) {
 }
 
 uint32_t power_sleep_in_s() {
-  if (s_mode != PM_LOW || !s_low_since) return 0;
+  if (s_mode != PM_LOW || !s_low_since || s_standby) return 0;
   uint32_t now = millis();
   uint32_t due = s_low_since + (uint32_t)cfg.sleep_delay_min * 60000UL;
   if (now < BOOT_GRACE_MS && due < BOOT_GRACE_MS) due = BOOT_GRACE_MS;
@@ -122,6 +129,41 @@ static void enter_sleep() {
   }
 }
 
+// ---------------------------------------------------------------------
+// Bereitschaft (nur mit gekoppeltem K-CAN-Modul): statt ganz zu schlafen, bleibt der Adapter mit
+// sparsamem WLAN am MQTT-Server. Sonst kaeme "Klimatisieren" beim geparkten Auto nie an.
+// ---------------------------------------------------------------------
+static bool standby_possible(uint32_t now) {
+  if (!cfg.rc_standby || !kcan_paired() || !config_has_wifi()) return false;
+  if (kcan_busy()) return true;
+  if (s_vbat < cfg.rc_min_v) {
+    if (!s_vlow_since) s_vlow_since = now | 1;
+    if (!s_standby || now - s_vlow_since >= STANDBY_LOW_MS) return false;
+  } else {
+    s_vlow_since = 0;
+  }
+  return net_sta_lost_ms() < STANDBY_NO_WIFI_MS;
+}
+
+static void standby_enter() {
+  s_standby = true;
+  log_event(TXT("Bereitschaft für Fernbefehle (Bordnetz %.1f V)", "Standby for remote commands (12 V: %.1f V)"), s_vbat);
+  i3_store_values();
+  soh_history_store();
+  net_set_standby(true);
+  digitalWrite(PIN_LED_PWR, LOW);
+  setCpuFrequencyMhz(80);
+}
+
+static void standby_leave() {
+  s_standby = false;
+  s_vlow_since = 0;
+  setCpuFrequencyMhz(160);
+  digitalWrite(PIN_LED_PWR, HIGH);
+  net_set_standby(false);
+  log_event(TXT("Bereitschaft beendet", "Standby ended"));
+}
+
 void power_loop() {
   uint32_t now = millis();
 
@@ -155,8 +197,14 @@ void power_loop() {
   // (USB-Versorgung oder Messfehler) wird sicherheitshalber nicht gesendet.
   i3_set_allowed(m == PM_AWAKE);
 
+  if (s_standby && m != PM_LOW) standby_leave();
+
   if (m == PM_LOW && s_low_since && !sleep_blocked(now) &&
       now - s_low_since >= (uint32_t)cfg.sleep_delay_min * 60000UL) {
-    enter_sleep();
+    if (standby_possible(now)) {
+      if (!s_standby) standby_enter();
+    } else {
+      enter_sleep();
+    }
   }
 }

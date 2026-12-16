@@ -13,6 +13,7 @@
 
 #define TXT(de, en) (cfg.lang == 1 ? (en) : (de))
 
-// Ersetzt alle {{schluessel}} durch den Text in der eingestellten Sprache.
-// Unbekannte Schluessel bleiben unveraendert stehen.
-String i18n_apply(const String &in);
+// Ersetzt alle {{schluessel}} durch den Text in der eingestellten Sprache ({{fwver}} = Version) und
+// reicht das Ergebnis in kleinen Stuecken weiter. Unbekannte Schluessel bleiben unveraendert stehen.
+typedef void (*I18nSink)(const char *d, size_t n);
+void i18n_stream(const char *in, I18nSink sink);
