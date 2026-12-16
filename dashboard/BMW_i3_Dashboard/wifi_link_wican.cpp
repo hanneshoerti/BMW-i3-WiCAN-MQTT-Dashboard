@@ -219,6 +219,21 @@ static void poll_once() {
   d.ac_curr = val(v["ac_strom"]);
   d.ac_power = val(v["ac_leistung"]);
   d.chg_remain = val(v["restladezeit"]);
+  static const char *const WHEEL[4] = { "vl", "vr", "hl", "hr" };
+  for (int i = 0; i < 4; i++) {
+    char k[24];
+    snprintf(k, sizeof(k), "reifen_%s", WHEEL[i]);
+    d.tire[i] = val(v[k]);
+    snprintf(k, sizeof(k), "reifen_soll_%s", WHEEL[i]);
+    d.tire_soll[i] = val(v[k]);
+    snprintf(k, sizeof(k), "reifentemp_%s", WHEEL[i]);
+    d.tire_t[i] = val(v[k]);
+  }
+  d.aux = val(v["nebenverbraucher"]);
+  d.cons_trip = val(v["verbrauch_fahrt"]);
+  d.cons_reset = val(v["verbrauch_reset"]);
+  d.motor_t = val(v["motortemp_1"]);
+  d.cabin_t = val(v["innentemp"]);
   d.vbat = doc["vbat"] | 0.0f;
   d.awake = (doc["awake"] | 0) != 0;
   d.responding = (doc["resp"] | 0) != 0;

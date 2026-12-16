@@ -35,6 +35,11 @@ struct i3_data_t {
   int lang;            // 0 = Deutsch, 1 = English (Einstellung im WiCAN)
   bool soc_est;        // SOC hochgerechnet (Auto schlaeft beim Laden)
   int nom_ah;          // Akku neu in Ah (60/94/120), 0 = unbekannt
+  // Zusatzwerte fuer das 4-Zoll-Display (Reihenfolge Reifen: VL, VR, HL, HR)
+  i3_value_t tire[4], tire_soll[4], tire_t[4];
+  i3_value_t aux;                      // Nebenverbraucher (kW)
+  i3_value_t cons_trip, cons_reset;    // kWh/100 km, Bordcomputer
+  i3_value_t motor_t, cabin_t;
 };
 
 typedef void (*wican_state_cb_t)(bool connected);
