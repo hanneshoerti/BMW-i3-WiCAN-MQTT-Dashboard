@@ -7,6 +7,7 @@
  *    - MQTT mit Home-Assistant-Discovery (ioBroker: Topics praefix/<wert>/state)
  *    - Weboberflaeche mit Live-Dashboard, Einstellungen, Update, Diagnose
  *    - Hotspot mit /api/data fuer das optionale AMOLED-Display im Auto
+ *    - Fernfunktionen ueber das optionale K-CAN-Modul (firmware/BMW_i3_KCAN)
  *
  *  Nutzung auf eigene Gefahr. Siehe README.md.
  *
@@ -33,6 +34,7 @@
 #include "i3_can.h"
 #include "i18n.h"
 #include "history.h"
+#include "kcan_link.h"
 
 static void before_sleep() { mqtt_prepare_sleep(); }
 
@@ -49,6 +51,7 @@ void setup() {
   power_begin();
   i3_begin();
   net_begin();
+  kcan_begin();
   web_begin();
   mqtt_begin();
   power_set_sleep_hook(before_sleep);
@@ -59,9 +62,10 @@ void setup() {
 void loop() {
   power_loop();
   net_loop();
+  kcan_loop();
   web_loop();
   mqtt_loop();
   history_loop();
   i3_set_display_active(net_display_active());
-  delay(2);
+  delay(power_standby() ? 10 : 2);
 }

@@ -1,0 +1,368 @@
+/*
+ * kcan_link.cpp - siehe kcan_link.h
+ */
+#include "kcan_link.h"
+#include "config.h"
+#include "i18n.h"
+#include "i3_can.h"
+#include "net.h"
+#include <WiFi.h>
+#include <Preferences.h>
+#include "esp_now.h"
+#include "esp_wifi.h"
+#include "esp_random.h"
+
+#define PAIR_MS         120000
+#define DELIVER_MS      25000     // so lange auf das (schlafende) Modul warten
+#define RESULT_MS       45000     // ... und dann auf das Ergebnis
+#define ONLINE_MS       40000     // Modul meldet sich im Schlaf alle 2-10 s
+#define ONLINE_STBY_MS  (13UL * 60000UL)   // in Bereitschaft hoert der Adapter nur alle 5 min zu
+#define EAR_EVERY_MS    (5UL * 60000UL)
+#define EAR_OPEN_MS     4000
+
+struct Rx { uint8_t mac[6]; uint8_t len; uint8_t d[250]; };
+
+static QueueHandle_t s_q = nullptr;
+static SemaphoreHandle_t s_lock = nullptr;
+struct Guard { Guard() { xSemaphoreTake(s_lock, portMAX_DELAY); } ~Guard() { xSemaphoreGive(s_lock); } };
+
+// alles ab hier unter s_lock
+static bool s_paired = false;
+static uint8_t s_key[KP_KEY_LEN], s_mac[6];
+static KpOrder s_order;
+static KpState s_st;
+static bool s_st_valid = false;
+static char s_fw[KP_FW_LEN] = "";
+static uint32_t s_seen = 0;
+static uint32_t s_changes = 1;
+
+static uint32_t s_pair_until = 0;
+static bool s_pend = false;                // Schluessel ausgetauscht, erste unterschriebene Meldung steht aus
+static uint8_t s_priv[32], s_pub[32], s_pend_key[KP_KEY_LEN], s_pend_mac[6], s_pend_pub[32];
+static KpPairRsp s_pend_rsp;
+
+struct Cmd {
+  uint8_t cmd = KC_NONE;
+  uint8_t result = KR_NONE;
+  uint32_t id = 0, t0 = 0, t_taken = 0, t_end = 0;
+  bool taken = false;
+};
+static Cmd s_c;
+static uint32_t s_ear_next = 0, s_ear_until = 0;
+
+// Meldungen fuers Protokoll: der Funk-Task merkt sie nur, geschrieben wird in kcan_loop
+static volatile bool s_ev_paired = false, s_ev_result = false, s_ev_first = false;
+
+static int rng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); return 0; }
+
+// ---------------------------------------------------------------------
+// Funk
+// ---------------------------------------------------------------------
+static void on_recv(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
+  if (len <= 0 || len > 250) return;
+  uint8_t t = kp_type(d, len);
+  if (t != KP_POLL && t != KP_PAIR_REQ) return;
+  Rx r;
+  memcpy(r.mac, info->src_addr, 6);
+  r.len = len;
+  memcpy(r.d, d, len);
+  xQueueSend(s_q, &r, 0);
+}
+
+static void send_to(const uint8_t mac[6], const void *d, size_t len) {
+  if (!esp_now_is_peer_exist(mac)) {
+    esp_now_peer_info_t p = {};
+    memcpy(p.peer_addr, mac, 6);
+    p.ifidx = WIFI_IF_STA;
+    p.channel = 0;               // aktueller Kanal
+    esp_now_add_peer(&p);
+  }
+  esp_now_send(mac, (const uint8_t *)d, len);
+}
+
+static void drop_peer(const uint8_t mac[6]) {
+  if (esp_now_is_peer_exist(mac)) esp_now_del_peer(mac);
+}
+
+static void save_pairing() {
+  Preferences p;
+  p.begin("i3kcan", false);
+  p.putBytes("key", s_key, sizeof(s_key));
+  p.putBytes("mac", s_mac, 6);
+  p.end();
+}
+
+static void forget_locked() {
+  if (s_paired) drop_peer(s_mac);
+  s_paired = false;
+  s_st_valid = false;
+  s_seen = 0;
+  s_fw[0] = 0;
+  memset(s_key, 0, sizeof(s_key));
+  Preferences p;
+  p.begin("i3kcan", false);
+  p.clear();
+  p.end();
+  s_changes++;
+}
+
+static void on_pair_req(const Rx &r) {
+  const KpPairReq &q = *(const KpPairReq *)r.d;
+  Guard g;
+  if (!s_pair_until) return;
+  // Nur ein Modul je Kopplung. Dessen Anfrage kommt wiederholt: gleiche Antwort noch einmal.
+  if (s_pend && memcmp(q.pub, s_pend_pub, 32) == 0 && memcmp(r.mac, s_pend_mac, 6) == 0) {
+    send_to(r.mac, &s_pend_rsp, sizeof(s_pend_rsp));
+    return;
+  }
+  if (s_pend) return;
+  if (!kp_shared(s_priv, q.pub, q.pub, s_pub, s_pend_key, rng)) return;
+  memcpy(s_pend_pub, q.pub, 32);
+  memcpy(s_pend_mac, r.mac, 6);
+  kp_head(s_pend_rsp.h, KP_PAIR_RSP);
+  memcpy(s_pend_rsp.pub, s_pub, 32);
+  kp_sign(s_pend_key, &s_pend_rsp, sizeof(s_pend_rsp));
+  s_pend = true;
+  send_to(r.mac, &s_pend_rsp, sizeof(s_pend_rsp));
+}
+
+static void on_poll(const Rx &r) {
+  const KpPoll &p = *(const KpPoll *)r.d;
+  KpRsp a = {};
+  Guard g;
+  if (s_pend && memcmp(r.mac, s_pend_mac, 6) == 0 && kp_verify(s_pend_key, r.d, r.len)) {
+    // erste Meldung mit dem neuen Schluessel: Kopplung steht
+    if (s_paired && memcmp(s_mac, s_pend_mac, 6) != 0) drop_peer(s_mac);
+    memcpy(s_key, s_pend_key, sizeof(s_key));
+    memcpy(s_mac, s_pend_mac, 6);
+    s_paired = true;
+    s_pend = false;
+    s_pair_until = 0;
+    memset(s_priv, 0, sizeof(s_priv));
+    memset(s_pend_key, 0, sizeof(s_pend_key));
+    s_order = KpOrder();
+    save_pairing();
+    s_ev_paired = true;
+  }
+  if (!s_paired || memcmp(r.mac, s_mac, 6) != 0) return;
+  if (!kp_verify(s_key, r.d, r.len) || !kp_order_ok(s_order, p.boot, p.seq)) return;
+
+  uint32_t now = millis();
+  if (!s_seen) s_ev_first = true;
+  s_seen = now | 1;
+  if (!s_st_valid || p.st.flags != s_st.flags || p.st.lock != s_st.lock || p.st.doors != s_st.doors) s_changes++;
+  s_st = p.st;
+  s_st_valid = true;
+  memcpy(s_fw, p.fw, sizeof(s_fw));
+  s_fw[sizeof(s_fw) - 1] = 0;
+
+  if (s_c.result == KR_RUNNING) {
+    if (p.cmd_id == s_c.id) {
+      if (!s_c.taken) { s_c.taken = true; s_c.t_taken = now; }
+      if (p.result > KR_RUNNING) {
+        s_c.result = p.result;
+        s_c.t_end = now;
+        s_ev_result = true;
+        s_changes++;
+      }
+    } else if (!s_c.taken) {
+      a.cmd = s_c.cmd;                  // gilt nur fuer genau diese Meldung des Moduls
+      a.cmd_id = s_c.id;
+    }
+  }
+  kp_head(a.h, KP_RSP);
+  memcpy(a.nonce, p.nonce, sizeof(a.nonce));
+  a.flags = net_in_standby() ? KM_STANDBY : 0;
+  kp_sign(s_key, &a, sizeof(a));
+  send_to(s_mac, &a, sizeof(a));
+}
+
+// Eigener Task: Die Antwort muss in wenigen ms da sein, auch wenn loop() gerade eine
+// Webseite ausliefert oder auf den MQTT-Server wartet
+static void link_task(void *) {
+  Rx r;
+  for (;;) {
+    if (xQueueReceive(s_q, &r, portMAX_DELAY) != pdTRUE) continue;
+    if (kp_type(r.d, r.len) == KP_POLL) on_poll(r);
+    else on_pair_req(r);
+  }
+}
+
+// ---------------------------------------------------------------------
+// Oeffentliche Funktionen
+// ---------------------------------------------------------------------
+void kcan_begin() {
+  s_lock = xSemaphoreCreateMutex();
+  s_q = xQueueCreate(6, sizeof(Rx));
+  Preferences p;
+  if (p.begin("i3kcan", true)) {
+    if (p.getBytesLength("key") == sizeof(s_key) && p.getBytesLength("mac") == 6) {
+      p.getBytes("key", s_key, sizeof(s_key));
+      p.getBytes("mac", s_mac, 6);
+      s_paired = true;
+    }
+    p.end();
+  }
+  if (esp_now_init() != ESP_OK) {
+    log_event(TXT("K-CAN-Modul: Funk startet nicht", "K-CAN module: radio failed to start"));
+    return;
+  }
+  xTaskCreate(link_task, "kcan", 8192, nullptr, 4, nullptr);
+  esp_now_register_recv_cb(on_recv);
+}
+
+void kcan_loop() {
+  uint32_t now = millis();
+  bool paired = false, result = false, first = false, pair_end = false;
+  uint8_t c = 0, res = 0;
+  {
+    Guard g;
+    if (s_pair_until && (int32_t)(now - s_pair_until) >= 0) {
+      s_pair_until = 0;
+      s_pend = false;
+      pair_end = true;
+      s_changes++;
+    }
+    if (s_c.result == KR_RUNNING) {
+      if (!s_c.taken && now - s_c.t0 > DELIVER_MS) s_c.result = KR_UNREACHABLE;
+      else if (s_c.taken && now - s_c.t_taken > RESULT_MS) s_c.result = KR_LOST;
+      if (s_c.result != KR_RUNNING) {
+        s_c.t_end = now;
+        s_ev_result = true;
+        s_changes++;
+      }
+    }
+    if (s_ev_paired) { paired = true; s_ev_paired = false; s_changes++; }
+    if (s_ev_first) { first = true; s_ev_first = false; }
+    if (s_ev_result) { result = true; s_ev_result = false; }
+    c = s_c.cmd;
+    res = s_c.result;
+    // Entkoppeln: Das Modul hat seinen Schluessel geloescht (oder antwortet nicht), dann auch hier
+    if (result && c == KC_UNPAIR) forget_locked();
+  }
+  // Modul meldet sich nicht mehr: auch das ist eine Aenderung (MQTT, Weboberflaeche)
+  static bool was_online = false;
+  KcanInfo i;
+  kcan_info(i);
+  if (i.online != was_online) {
+    was_online = i.online;
+    Guard g;
+    s_changes++;
+  }
+  if (paired) log_event(TXT("K-CAN-Modul gekoppelt", "K-CAN module paired"));
+  else if (first) log_event(TXT("K-CAN-Modul meldet sich", "K-CAN module is in contact"));
+  if (pair_end) log_event(TXT("Koppeln beendet, kein Modul gefunden", "Pairing ended, no module found"));
+  if (result) log_event("%s: %s", kcan_cmd_name(c), kcan_result_text(res));
+}
+
+void kcan_info(KcanInfo &o) {
+  memset(&o, 0, sizeof(o));
+  Guard g;
+  uint32_t now = millis();
+  o.paired = s_paired;
+  o.age_ms = s_seen ? now - s_seen : UINT32_MAX;
+  o.online = s_paired && s_seen && o.age_ms < (net_standby_recent() ? ONLINE_STBY_MS : ONLINE_MS);
+  o.st = s_st;
+  o.st_valid = s_st_valid;
+  memcpy(o.fw, s_fw, sizeof(o.fw));
+  memcpy(o.mac, s_mac, 6);
+  o.pair_left_s = s_pair_until && (int32_t)(s_pair_until - now) > 0 ? (s_pair_until - now + 999) / 1000 : 0;
+  o.cmd = s_c.cmd;
+  o.result = s_c.result;
+  o.cmd_age_ms = s_c.cmd ? now - (s_c.result == KR_RUNNING ? s_c.t0 : s_c.t_end) : 0;
+}
+
+bool kcan_paired() { return s_paired; }
+bool kcan_busy() { return s_c.result == KR_RUNNING; }
+uint32_t kcan_changes() { return s_changes; }
+
+KcanErr kcan_command(uint8_t cmd, const char *source) {
+  if (!s_paired) return KE_NOT_PAIRED;
+  if (cmd < KC_UNLOCK || (cmd > KC_FLASH && cmd != KC_MAINT && cmd != KC_UNPAIR)) return KE_UNKNOWN;
+  {
+    Guard g;
+    if (s_c.result == KR_RUNNING) return KE_BUSY;
+    s_c = Cmd();
+    s_c.cmd = cmd;
+    do { s_c.id = esp_random(); } while (!s_c.id);
+    s_c.t0 = millis();
+    s_c.result = KR_RUNNING;
+    s_changes++;
+  }
+  log_event("%s (%s)", kcan_cmd_name(cmd), source);
+  return KE_OK;
+}
+
+void kcan_pair_start() {
+  Guard g;
+  if (!kp_keypair(s_priv, s_pub, rng)) return;
+  s_pend = false;
+  s_pair_until = (millis() + PAIR_MS) | 1;
+  s_changes++;
+}
+
+void kcan_pair_stop() {
+  Guard g;
+  s_pair_until = 0;
+  s_pend = false;
+  s_changes++;
+}
+
+void kcan_unpair() { kcan_command(KC_UNPAIR, "Web"); }
+
+void kcan_maint_password(char out[11]) {
+  Guard g;
+  if (s_paired) kp_maint_password(s_key, out);
+  else out[0] = 0;
+}
+
+// In Bereitschaft schlaeft der Funk zwischen den WLAN-Beacons, ESP-NOW kommt dann nicht an. Wach bleiben, solange
+// ein Befehl oder die Kopplung laeuft, das Auto wach ist, und alle 5 min kurz zum Nachsehen.
+bool kcan_need_radio() {
+  if (!s_paired) return s_pair_until != 0;
+  uint32_t now = millis();
+  if (kcan_busy() || s_pair_until) return true;
+  if (s_seen && now - s_seen < 10000 && (s_st.flags & KS_BUS_AWAKE)) return true;
+  if ((int32_t)(now - s_ear_next) >= 0) {
+    s_ear_until = now + EAR_OPEN_MS;
+    s_ear_next = now + EAR_EVERY_MS;
+  }
+  if ((int32_t)(s_ear_until - now) <= 0) return false;
+  return !(s_seen && now - s_seen < 1000 && s_ear_until - now < EAR_OPEN_MS - 1000);   // Meldung da: fertig
+}
+
+const char *kcan_cmd_name(uint8_t cmd) {
+  switch (cmd) {
+    case KC_UNLOCK:  return TXT("Entriegeln", "Unlock");
+    case KC_LOCK:    return TXT("Verriegeln", "Lock");
+    case KC_CLIMATE: return TXT("Klimatisieren", "Climate");
+    case KC_FLASH:   return TXT("Lichthupe", "Flash lights");
+    case KC_MAINT:   return TXT("Wartung", "Maintenance");
+    case KC_UNPAIR:  return TXT("Entkoppeln", "Unpair");
+  }
+  return "";
+}
+
+const char *kcan_result_text(uint8_t r) {
+  switch (r) {
+    case KR_RUNNING:     return TXT("wird gesendet", "sending");
+    case KR_CONFIRMED:   return TXT("erledigt", "done");
+    case KR_SENT:        return TXT("gesendet, Wirkung nicht erkannt", "sent, effect not seen");
+    case KR_NO_ACK:      return TXT("Auto reagiert nicht", "no reaction from the car");
+    case KR_BUS_ERROR:   return TXT("Bus nicht lesbar, Anschluss prüfen", "bus not readable, check wiring");
+    case KR_DRIVING:     return TXT("gesperrt, Fahrstufe nicht P", "blocked, not in P");
+    case KR_UNSUPPORTED: return TXT("kennt das Modul nicht", "not supported by the module");
+    case KR_UNREACHABLE: return TXT("Modul nicht erreichbar", "module not reachable");
+    case KR_LOST:        return TXT("kein Ergebnis vom Modul", "no result from the module");
+  }
+  return "";
+}
+
+const char *kcan_err_text(KcanErr e) {
+  switch (e) {
+    case KE_NOT_PAIRED:   return TXT("Kein K-CAN-Modul gekoppelt", "No K-CAN module paired");
+    case KE_BUSY:         return TXT("Der vorige Befehl läuft noch", "The previous command is still running");
+    case KE_UNKNOWN:      return TXT("Unbekannter Befehl", "Unknown command");
+    default:              return "";
+  }
+}

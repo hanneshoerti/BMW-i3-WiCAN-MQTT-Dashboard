@@ -2,6 +2,7 @@
  * i18n.cpp - Texte der Weboberflaeche (siehe i18n.h)
  */
 #include "i18n.h"
+#include "version.h"
 
 struct TrEntry {
   const char *key;
@@ -185,38 +186,84 @@ static const TrEntry TR[] = {
   { "search_again", "Neu suchen",                 "Search again" },
   { "nothing_found","Nichts gefunden – nochmal",  "Nothing found – retry" },
   { "error_again",  "Fehler – nochmal",           "Error – retry" },
+
+  // Fernfunktionen (K-CAN-Modul)
+  { "off",          "aus",                        "off" },
+  { "rc_title",     "Fernfunktionen",             "Remote functions" },
+  { "rc_on",        "Modul erreichbar",           "Module reachable" },
+  { "rc_off",       "Modul nicht erreichbar",     "Module not reachable" },
+  { "rc_lock",      "Zentralverriegelung",        "Central locking" },
+  { "rc_doors",     "Türen und Klappen",          "Doors and lids" },
+  { "rc_clim",      "Standklimatisierung",        "Preconditioning" },
+  { "rc_unk",       "noch unbekannt",             "not known yet" },
+  { "rc_locked",    "verriegelt",                 "locked" },
+  { "rc_unlocked",  "entriegelt",                 "unlocked" },
+  { "rc_driver",    "Fahrertür entriegelt",       "driver door unlocked" },
+  { "rc_closed",    "alles zu",                   "all closed" },
+  { "rc_running",   "läuft",                      "running" },
+  { "rd_fl",        "vorne links",                "front left" },
+  { "rd_fr",        "vorne rechts",               "front right" },
+  { "rd_rl",        "hinten links",               "rear left" },
+  { "rd_rr",        "hinten rechts",              "rear right" },
+  { "rd_hood",      "Fronthaube",                 "front hood" },
+  { "rd_trunk",     "Heckklappe",                 "tailgate" },
+  { "rc_b_clim",    "Klimatisieren",              "Climate" },
+  { "rc_b_lock",    "Verriegeln",                 "Lock" },
+  { "rc_b_unlock",  "Entriegeln",                 "Unlock" },
+  { "rc_b_flash",   "Lichthupe",                  "Flash lights" },
+  { "rc_sure",      "Wirklich?",                  "Really?" },
+  { "rc_nocon",     "Keine Verbindung zum Adapter", "No connection to the adapter" },
+  { "rc_badbus",    "Bus nicht lesbar, Anschluss prüfen", "Bus not readable, check wiring" },
+  { "rc_pw",        "Über den Hotspot gesperrt, solange er das Standard-Passwort hat. Im Heim-WLAN geht alles.",
+                    "Blocked on the hotspot while it has the default password. Everything works from the home Wi-Fi." },
+  { "kc_title",     "K-CAN-Modul",                "K-CAN module" },
+  { "kc_intro",     "Zweiter ESP (MeatPi WiCAN-USB) am Innenraum-Bus für Verriegeln, Entriegeln, Klimatisieren und Lichthupe. Er redet nur mit diesem Adapter. Modul einstecken und innerhalb von 10 Minuten koppeln.",
+                    "Second ESP (MeatPi WiCAN-USB) on the interior bus for lock, unlock, climate and flashing the lights. It only talks to this adapter. Power the module and pair it within 10 minutes." },
+  { "kc_pair",      "Koppeln",                    "Pair" },
+  { "kc_cancel",    "Abbrechen",                  "Cancel" },
+  { "kc_wait",      "Suche das Modul, noch %s s ...", "Looking for the module, %s s left ..." },
+  { "kc_maint",     "Modul aktualisieren",        "Update module" },
+  { "kc_maint_t",   "Das Modul öffnet gleich für 10 Minuten das WLAN %s, Passwort %p. Damit verbinden und http://192.168.4.1 öffnen. So lange gehen keine Fernbefehle.",
+                    "The module is about to open the Wi-Fi %s for 10 minutes, password %p. Join it and open http://192.168.4.1. Remote commands are paused meanwhile." },
+  { "kc_unpair",    "Entkoppeln",                 "Unpair" },
+  { "kc_unpair_q",  "Modul wirklich entkoppeln? Ist es nicht erreichbar, muss es danach kurz vom Strom getrennt werden, um es neu zu koppeln.",
+                    "Really unpair the module? If it is not reachable, it must be power-cycled before it can be paired again." },
+  { "kc_state",     "Zustand",                    "State" },
+  { "kc_last",      "Letzte Meldung",             "Last contact" },
+  { "kc_bus",       "Innenraum-Bus",              "Interior bus" },
+  { "kc_awake",     "wach",                       "awake" },
+  { "kc_asleep",    "schläft",                    "asleep" },
+  { "kc_frames",    "Nachrichten",                "messages" },
+  { "kc_errs",      "Fehler",                     "errors" },
 };
 
 static const char *lookup(const char *key, size_t len) {
+  if (len == 5 && strncmp(key, "fwver", 5) == 0) return FW_VERSION;
   for (const TrEntry &e : TR) {
     if (strlen(e.key) == len && strncmp(e.key, key, len) == 0) return cfg.lang == 1 ? e.en : e.de;
   }
   return nullptr;
 }
 
-String i18n_apply(const String &in) {
-  String out;
-  out.reserve(in.length() + 1024);
-  const char *s = in.c_str();
-  size_t n = in.length(), i = 0;
-  while (i < n) {
-    const char *a = strstr(s + i, "{{");
+// Stueckweise statt am Stueck: Die Statusseite hat ueber 40 kB. Als String zusammengebaut braeuchte sie ein
+// Mehrfaches davon im RAM, und Arduino schneidet Strings bei Speichermangel ohne Fehlermeldung ab.
+void i18n_stream(const char *s, I18nSink sink) {
+  while (*s) {
+    const char *a = strstr(s, "{{");
     if (!a) {
-      out += (s + i);
-      break;
+      sink(s, strlen(s));
+      return;
     }
-    size_t ai = a - s;
+    if (a > s) sink(s, a - s);
     const char *b = strstr(a + 2, "}}");
     size_t klen = b ? (size_t)(b - a - 2) : 0;
     const char *t = (b && klen > 0 && klen < 24) ? lookup(a + 2, klen) : nullptr;
-    out.concat(s + i, ai - i);
     if (t) {
-      out += t;
-      i = (b - s) + 2;
+      sink(t, strlen(t));
+      s = b + 2;
     } else {
-      out += "{{";
-      i = ai + 2;
+      sink("{{", 2);
+      s = a + 2;
     }
   }
-  return out;
 }

@@ -8,6 +8,7 @@
 #include "power.h"
 #include "i3_can.h"
 #include "i18n.h"
+#include "kcan_link.h"
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <time.h>
@@ -27,6 +28,7 @@ static ValMask s_pending;          // geaenderte Werte, noch nicht gesendet
 static bool s_disc_cleared = false;
 static bool s_last_awake = false, s_last_charging = false, s_last_can = false;
 static int s_last_bus = -1;
+static bool s_last_standby = false;
 enum MqState { MQ_OFF, MQ_NO_SERVER, MQ_NO_WIFI, MQ_CONNECTED, MQ_LOST, MQ_ERROR };
 static MqState s_state = MQ_OFF;
 static int s_err = 0;
@@ -41,6 +43,7 @@ String mqtt_device_id() {
 
 static String tp(const char *key) { return String(cfg.mqtt_prefix) + "/" + key + "/state"; }
 static String status_topic() { return String(cfg.mqtt_prefix) + "/status"; }
+static String set_topic(const char *key) { return String(cfg.mqtt_prefix) + "/" + key + "/set"; }
 
 static bool pub(const String &topic, const String &payload, bool retain = true) {
   return s_mqtt.publish(topic.c_str(), payload.c_str(), retain);
@@ -111,6 +114,192 @@ static void publish_entity(const char *comp, const char *key, const char *name, 
   s_mqtt.loop();
 }
 
+// ---------------------------------------------------------------------
+// Fernfunktionen (K-CAN-Modul)
+// ---------------------------------------------------------------------
+struct KcDef { const char *key, *de, *en, *dev_class, *icon; };
+static const KcDef KC_BIN[] = {
+  { "tuer_vl",        "Tür vorne links",       "Door front left",   "door", nullptr },
+  { "tuer_vr",        "Tür vorne rechts",      "Door front right",  "door", nullptr },
+  { "tuer_hl",        "Tür hinten links",      "Door rear left",    "door", nullptr },
+  { "tuer_hr",        "Tür hinten rechts",     "Door rear right",   "door", nullptr },
+  { "klappe_vorn",    "Fronthaube",            "Front hood",        "opening", "mdi:car-lifted-pickup" },
+  { "klappe_hinten",  "Heckklappe",            "Tailgate",          "opening", "mdi:car-back" },
+  { "klimatisierung", "Standklimatisierung",   "Preconditioning",   "running", "mdi:air-conditioner" },
+  { "kcan_modul",     "K-CAN-Modul",           "K-CAN module",      "connectivity", nullptr },
+};
+static const struct { const char *key, *de, *en, *icon; uint8_t cmd; } KC_BTN[] = {
+  { "klimatisieren", "Klimatisieren", "Start climate", "mdi:air-conditioner", KC_CLIMATE },
+  { "lichthupe",     "Lichthupe",     "Flash lights",  "mdi:car-light-high",  KC_FLASH },
+  { "verriegeln",    "Verriegeln",    "Lock",          "mdi:lock",            KC_LOCK },
+  { "entriegeln",    "Entriegeln",    "Unlock",        "mdi:lock-open",       KC_UNLOCK },
+};
+#define KC_BTN_N (int)(sizeof(KC_BTN) / sizeof(KC_BTN[0]))
+
+// Bedienbar nur, wenn Adapter und Modul erreichbar sind
+static String kcan_avail() {
+  return "\"avty\":[{\"t\":\"" + status_topic() + "\",\"val_tpl\":\"{{ 'ON' if value in ('online','standby') else 'OFF' }}\","
+         "\"pl_avail\":\"ON\",\"pl_not_avail\":\"OFF\"},{\"t\":\"" + tp("kcan_modul") +
+         "\",\"pl_avail\":\"ON\",\"pl_not_avail\":\"OFF\"}],\"avty_mode\":\"all\",";
+}
+
+static void kcan_discovery() {
+  bool en = cfg.lang == 1;
+  String id = mqtt_device_id();
+  for (const KcDef &d : KC_BIN)
+    publish_entity("binary_sensor", d.key, en ? d.en : d.de, nullptr, d.dev_class, d.icon, !strcmp(d.key, "kcan_modul"), nullptr);
+  publish_entity("sensor", "fernbefehl", en ? "Last remote command" : "Letzter Fernbefehl", nullptr, nullptr, "mdi:remote", true, nullptr);
+  for (int i = 0; i < KC_BTN_N; i++) {
+    if (!cfg.rc_mqtt || KC_BTN[i].cmd == KC_LOCK || KC_BTN[i].cmd == KC_UNLOCK) continue;   // dafuer gibt es das Schloss
+    String p = "{\"name\":\"" + String(en ? KC_BTN[i].en : KC_BTN[i].de) + "\",\"uniq_id\":\"" + id + "_" + KC_BTN[i].key +
+               "\",\"cmd_t\":\"" + set_topic(KC_BTN[i].key) + "\",\"pl_prs\":\"PRESS\",\"ic\":\"" + KC_BTN[i].icon + "\"," +
+               kcan_avail() + device_json() + "}";
+    s_mqtt.publish(disc_topic("button", KC_BTN[i].key).c_str(), p.c_str(), true);
+    s_mqtt.loop();
+  }
+  if (cfg.rc_mqtt) {
+    String p = "{\"name\":\"" + String(en ? "Central locking" : "Zentralverriegelung") + "\",\"uniq_id\":\"" + id + "_verriegelung\",\"stat_t\":\"" +
+               tp("verriegelung") + "\",\"cmd_t\":\"" + set_topic("verriegelung") + "\"," + kcan_avail() + device_json() + "}";
+    s_mqtt.publish(disc_topic("lock", "verriegelung").c_str(), p.c_str(), true);
+    s_mqtt.loop();
+  }
+}
+
+// nach dem Entkoppeln: alles wieder entfernen
+static void kcan_clear() {
+  for (const KcDef &d : KC_BIN) {
+    s_mqtt.publish(disc_topic("binary_sensor", d.key).c_str(), "", true);
+    s_mqtt.publish(tp(d.key).c_str(), "", true);
+    s_mqtt.loop();
+  }
+  for (int i = 0; i < KC_BTN_N; i++) {
+    s_mqtt.publish(disc_topic("button", KC_BTN[i].key).c_str(), "", true);
+    s_mqtt.publish(set_topic(KC_BTN[i].key).c_str(), "", true);
+    s_mqtt.loop();
+  }
+  s_mqtt.publish(disc_topic("sensor", "fernbefehl").c_str(), "", true);
+  s_mqtt.publish(tp("fernbefehl").c_str(), "", true);
+  s_mqtt.publish(disc_topic("lock", "verriegelung").c_str(), "", true);
+  s_mqtt.publish(tp("verriegelung").c_str(), "", true);
+  s_mqtt.publish(set_topic("verriegelung").c_str(), "", true);
+}
+
+static void kcan_publish() {
+  KcanInfo k;
+  kcan_info(k);
+  if (!k.paired) return;
+  pub(tp("kcan_modul"), k.online ? "ON" : "OFF");
+  if (k.st_valid) {
+    uint8_t l = k.st.lock;
+    pub(tp("verriegelung"), l == KL_LOCKED ? "LOCKED" : l == KL_UNKNOWN ? "None" : "UNLOCKED");
+    if (k.st.flags & KS_DOORS_VALID) {
+      static const struct { const char *key; uint8_t bit; } D[] = {
+        { "tuer_vl", KD_FL }, { "tuer_vr", KD_FR }, { "tuer_hl", KD_RL }, { "tuer_hr", KD_RR },
+        { "klappe_vorn", KD_HOOD }, { "klappe_hinten", KD_TRUNK },
+      };
+      for (const auto &d : D) pub(tp(d.key), k.st.doors & d.bit ? "ON" : "OFF");
+    }
+    if (k.st.flags & KS_CLIM_VALID) pub(tp("klimatisierung"), k.st.flags & KS_CLIM_ON ? "ON" : "OFF");
+  }
+  if (k.cmd && k.cmd <= KC_FLASH) pub(tp("fernbefehl"), String(kcan_cmd_name(k.cmd)) + ": " + kcan_result_text(k.result));
+}
+
+// --- Befehle empfangen ---
+// Ein Befehl darf nie von selbst noch einmal kommen. Sonst sperrt das Auto auf, nur weil der Adapter sich neu
+// verbindet: Mosquitto liefert "retained" Nachrichten beim Abonnieren erneut aus, der ioBroker-Broker je nach
+// Einstellung den letzten Wert jedes Datenpunkts. Deshalb dreifach:
+//   1. vor dem Abonnieren und nach jedem Befehl steht auf dem Topic wieder "OFF",
+//   2. Nachrichten mit Retain-Kennung gelten nie als Befehl,
+//   3. in den ersten Sekunden nach dem Abonnieren gilt gar nichts als Befehl.
+#define CMD_SETTLE_MS 5000
+static uint32_t s_sub_at = 0;
+static bool s_was_paired = false;
+static uint8_t s_rx_cmd = KC_NONE;
+static int s_rx_reset = 0;        // Bitmaske: Topic zuruecksetzen (Bit KC_BTN_N = verriegelung)
+static bool s_rx_old = false;
+
+static bool is_press(const char *s) {
+  return !strcasecmp(s, "PRESS") || !strcasecmp(s, "ON") || !strcasecmp(s, "TRUE") || !strcmp(s, "1");
+}
+
+// PubSubClient reicht die Retain-Kennung nicht durch. Das Paket liegt aber noch im Puffer: topic zeigt hinein, davor
+// stehen 2 Byte Laenge (um 1 verschoben), die Restlaenge (1-4 Byte) und das Kopfbyte mit dem Retain-Bit.
+static bool is_retained(const char *topic, unsigned int len) {
+  uint32_t rest = 2 + strlen(topic) + len;
+  int ll = rest < 128 ? 1 : rest < 16384 ? 2 : 3;
+  uint8_t h = ((const uint8_t *)topic)[-(ll + 2)];
+  return (h & 0xF0) == 0x30 && (h & 0x01);
+}
+
+static void on_message(char *topic, uint8_t *payload, unsigned int len) {
+  char v[12] = "";
+  if (len >= sizeof(v)) return;
+  memcpy(v, payload, len);
+  v[len] = 0;
+  uint8_t cmd = KC_NONE;
+  int reset = 0;
+  if (set_topic("verriegelung") == topic) {
+    if (!strcasecmp(v, "LOCK")) cmd = KC_LOCK;
+    else if (!strcasecmp(v, "UNLOCK")) cmd = KC_UNLOCK;
+    if (cmd) reset = 1 << KC_BTN_N;
+  } else {
+    for (int i = 0; i < KC_BTN_N; i++)
+      if (set_topic(KC_BTN[i].key) == topic && is_press(v)) { cmd = KC_BTN[i].cmd; reset = 1 << i; }
+  }
+  if (!cmd) return;
+  s_rx_reset |= reset;
+  if (is_retained(topic, len) || millis() - s_sub_at < CMD_SETTLE_MS) { s_rx_old = true; return; }
+  s_rx_cmd = cmd;
+}
+
+static void reset_topics(int mask) {
+  for (int i = 0; i < KC_BTN_N; i++)
+    if (mask & (1 << i)) pub(set_topic(KC_BTN[i].key), "OFF");
+  if (mask & (1 << KC_BTN_N)) pub(set_topic("verriegelung"), "OFF");
+}
+
+static void kcan_subscribe() {
+  if (!kcan_paired() || !cfg.rc_mqtt) return;
+  reset_topics((1 << (KC_BTN_N + 1)) - 1);
+  s_sub_at = millis();
+  for (int i = 0; i < KC_BTN_N; i++) s_mqtt.subscribe(set_topic(KC_BTN[i].key).c_str());
+  s_mqtt.subscribe(set_topic("verriegelung").c_str());
+}
+
+static void kcan_mqtt_loop() {
+  if (s_rx_reset) {
+    int m = s_rx_reset;
+    s_rx_reset = 0;
+    reset_topics(m);
+  }
+  if (s_rx_old) {
+    s_rx_old = false;
+    log_event(TXT("MQTT: alter Befehl vom Broker ignoriert", "MQTT: ignored an old command from the broker"));
+  }
+  if (s_rx_cmd) {
+    uint8_t c = s_rx_cmd;
+    s_rx_cmd = KC_NONE;
+    KcanErr e = kcan_command(c, "MQTT");
+    if (e != KE_OK) pub(tp("fernbefehl"), String(kcan_cmd_name(c)) + ": " + kcan_err_text(e));
+  }
+  static uint32_t seen = 0;
+  bool p = kcan_paired();
+  if (p != s_was_paired) {
+    if (p) {
+      if (cfg.ha_discovery) kcan_discovery();
+      kcan_subscribe();
+    } else {
+      kcan_clear();
+    }
+    s_was_paired = p;
+  }
+  uint32_t ch = kcan_changes();
+  if (ch != seen) {
+    seen = ch;
+    kcan_publish();
+  }
+}
+
 static void publish_discovery() {
   bool en = cfg.lang == 1;
   for (int i = 0; i < V_COUNT; i++) {
@@ -133,9 +322,10 @@ static void publish_discovery() {
   String id = mqtt_device_id();
   // Status kann online / sleep / offline sein -> per Template auf ON/OFF abbilden
   String p = "{\"name\":\"Adapter online\",\"uniq_id\":\"" + id + "_online\",\"stat_t\":\"" + status_topic() +
-             "\",\"val_tpl\":\"{{ 'ON' if value == 'online' else 'OFF' }}\",\"dev_cla\":\"connectivity\","
+             "\",\"val_tpl\":\"{{ 'ON' if value in ('online','standby') else 'OFF' }}\",\"dev_cla\":\"connectivity\","
              "\"ent_cat\":\"diagnostic\"," + device_json() + "}";
   s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), p.c_str(), true);
+  if (kcan_paired()) kcan_discovery();
   log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
@@ -163,6 +353,10 @@ static void clear_discovery() {
     s_mqtt.publish(disc_topic(I3_VALS[i].binary ? "binary_sensor" : "sensor", I3_VALS[i].key).c_str(), "", true);
   for (int i = 0; i < EXTRA_COUNT; i++) s_mqtt.publish(disc_topic(EXTRAS[i].comp, EXTRAS[i].key).c_str(), "", true);
   s_mqtt.publish(disc_topic("binary_sensor", "online").c_str(), "", true);
+  for (const KcDef &d : KC_BIN) s_mqtt.publish(disc_topic("binary_sensor", d.key).c_str(), "", true);
+  for (int i = 0; i < KC_BTN_N; i++) s_mqtt.publish(disc_topic("button", KC_BTN[i].key).c_str(), "", true);
+  s_mqtt.publish(disc_topic("lock", "verriegelung").c_str(), "", true);
+  s_mqtt.publish(disc_topic("sensor", "fernbefehl").c_str(), "", true);
 }
 
 // ---------------------------------------------------------------------
@@ -218,6 +412,7 @@ static bool try_connect() {
   s_mqtt.setServer(cfg.mqtt_host, cfg.mqtt_port);
   s_mqtt.setBufferSize(1200);
   s_mqtt.setKeepAlive(30);
+  s_mqtt.setCallback(on_message);
   String cid = mqtt_device_id();
   bool ok = s_mqtt.connect(cid.c_str(), cfg.mqtt_user[0] ? cfg.mqtt_user : nullptr,
                            cfg.mqtt_user[0] ? cfg.mqtt_pass : nullptr, status_topic().c_str(), 1, true, "offline");
@@ -230,7 +425,8 @@ static bool try_connect() {
   }
   s_state = MQ_CONNECTED;
   log_event(TXT("MQTT: verbunden mit %s:%u", "MQTT: connected to %s:%u"), cfg.mqtt_host, cfg.mqtt_port);
-  pub(status_topic(), "online");
+  s_last_standby = power_standby();
+  pub(status_topic(), s_last_standby ? "standby" : "online");
   clear_gone();
   if (cfg.ha_discovery) {
     publish_discovery();
@@ -240,6 +436,10 @@ static bool try_connect() {
   }
   publish_values(nullptr);
   publish_status();
+  if (s_was_paired && !kcan_paired()) kcan_clear();   // waehrend der Trennung entkoppelt
+  s_was_paired = kcan_paired();
+  kcan_publish();
+  kcan_subscribe();
   s_last_status = s_last_full = millis();
   return true;
 }
@@ -272,6 +472,11 @@ void mqtt_loop() {
   }
 
   s_mqtt.loop();
+  kcan_mqtt_loop();
+  if (power_standby() != s_last_standby) {
+    s_last_standby = power_standby();
+    pub(status_topic(), s_last_standby ? "standby" : "online");
+  }
 
   if (s_pending.any() && now - s_last_flush >= DIRTY_FLUSH_MS) {
     s_last_flush = now;
@@ -280,7 +485,7 @@ void mqtt_loop() {
     publish_values(&m);
   }
   if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || i3_responding() != s_last_can ||
-      i3_bus_code() != s_last_bus || now - s_last_status >= STATUS_MS) {
+      i3_bus_code() != s_last_bus || now - s_last_status >= (power_standby() ? 5 * STATUS_MS : STATUS_MS)) {
     s_last_status = now;
     publish_status();
   }
@@ -314,6 +519,7 @@ void mqtt_prepare_sleep() {
   pub(tp("can_aktiv"), "OFF");
   pub(tp("can_bus"), "off");
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
+  if (kcan_paired()) pub(tp("kcan_modul"), "OFF");
   pub(status_topic(), "sleep");
   s_mqtt.loop();
   delay(200);

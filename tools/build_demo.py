@@ -145,7 +145,7 @@ def build(en):
         elif path == "/mehr":
             body = wp.block("PAGE_MORE")
         elif path == "/config":
-            body = wp.CONFIG_FORM + wp.block("CONFIG_SCRIPT")
+            body = wp.CONFIG_FORM + wp.block("KCAN_CARD") + wp.block("CONFIG_SCRIPT")
         elif path == "/update":
             body = wp.block("PAGE_UPDATE")
         else:

@@ -4,6 +4,8 @@
  */
 #include <Arduino.h>
 
+#define AP_PASS_DEFAULT "i3dashboard"
+
 struct Config {
   char hostname[32];
 
@@ -37,6 +39,11 @@ struct Config {
   bool chg_keep;             // beim Laden Werte aktuell halten (Diagnosezugang wach halten)
   uint8_t batt_ah;           // Akku neu: 0 = automatisch, 60 / 94 / 120 Ah
   uint16_t sleep_delay_min;  // so lange unter awake_v, dann Schlafmodus
+
+  // Fernfunktionen (K-CAN-Modul unter der Ruecksitzbank)
+  bool rc_mqtt;              // Befehle ueber MQTT annehmen
+  bool rc_standby;           // im Schlaf erreichbar bleiben (nur mit gekoppeltem Modul)
+  float rc_min_v;            // darunter doch ganz schlafen (12-V-Batterie schonen)
 
   // Schutz
   char api_pin[11];          // fuer /api/data (Display), leer = aus

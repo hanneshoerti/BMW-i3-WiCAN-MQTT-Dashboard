@@ -1,0 +1,148 @@
+#pragma once
+/*
+ * kcan_proto.h - Funkprotokoll zwischen Haupt-Adapter (OBD) und K-CAN-Modul
+ * ------------------------------------------------------------------------
+ * ACHTUNG: kcan_proto.h/.cpp liegen gleich in BMW_i3_WiCAN und BMW_i3_KCAN
+ * (die Arduino-IDE kennt keine gemeinsamen Ordner). tools/test_kcan.sh prueft das.
+ *
+ * Uebertragung: ESP-NOW (direkt von ESP zu ESP, ohne Router und ohne IP).
+ * Das Modul fragt an (POLL: Zustand + neue Zufallszahl), der Haupt-Adapter
+ * antwortet (RSP: Befehl, gebunden an genau diese Zufallszahl). Beides ist mit
+ * HMAC-SHA256 unterschrieben. Folgen:
+ *   - ohne Schluessel laesst sich kein Befehl erzeugen,
+ *   - ein mitgeschnittener Befehl ist wertlos (gilt nur fuer eine Zufallszahl),
+ *   - ein Befehl kann nicht verspaetet ankommen.
+ * Der Schluessel entsteht beim Koppeln per Curve25519 (ECDH) und geht nie durch die Luft.
+ *
+ * Ohne Arduino-Abhaengigkeiten, damit es am PC testbar ist (tools/test_kcan.cpp).
+ */
+#include <stdint.h>
+#include <stddef.h>
+
+#define KP_VERSION  1
+#define KP_KEY_LEN  32
+#define KP_TAG_LEN  16
+#define KP_FW_LEN   12
+
+enum KpType : uint8_t { KP_PAIR_REQ = 1, KP_PAIR_RSP = 2, KP_POLL = 3, KP_RSP = 4 };
+
+enum KpCmd : uint8_t {
+  KC_NONE = 0,
+  KC_UNLOCK = 1,
+  KC_LOCK = 2,
+  KC_CLIMATE = 3,
+  KC_FLASH = 4,
+  KC_MAINT = 100,    // Wartungs-Hotspot des Moduls oeffnen (Firmware-Update)
+  KC_UNPAIR = 101,   // Schluessel im Modul loeschen
+};
+
+enum KpResult : uint8_t {
+  KR_NONE = 0,
+  KR_RUNNING = 1,
+  KR_CONFIRMED = 2,    // gesendet und Wirkung am Bus gesehen
+  KR_SENT = 3,         // gesendet und quittiert, Wirkung nicht erkannt
+  KR_NO_ACK = 4,       // niemand am Bus quittiert
+  KR_BUS_ERROR = 5,    // Verkehr da, aber nicht lesbar (Anschluss pruefen) -> nicht gesendet
+  KR_DRIVING = 6,      // Fahrstufe nicht P -> nicht gesendet
+  KR_UNSUPPORTED = 7,
+  // nur im Haupt-Adapter:
+  KR_UNREACHABLE = 50, // Modul hat sich nicht gemeldet
+  KR_LOST = 51,        // Befehl uebergeben, aber kein Ergebnis bekommen
+};
+
+// KpState.flags
+#define KS_BUS_AWAKE   0x01
+#define KS_DOORS_VALID 0x02
+#define KS_CLIM_VALID  0x04
+#define KS_CLIM_ON     0x08
+#define KS_NOT_PARKED  0x10
+#define KS_BUS_BAD     0x20   // Verkehr, aber keine lesbaren Frames
+
+// KpState.lock
+#define KL_UNKNOWN  0
+#define KL_LOCKED   1
+#define KL_UNLOCKED 2
+#define KL_DRIVER   3         // nur Fahrertuer entriegelt
+
+// KpState.doors
+#define KD_FL    0x01
+#define KD_FR    0x02
+#define KD_RL    0x04
+#define KD_RR    0x08
+#define KD_HOOD  0x10
+#define KD_TRUNK 0x20
+
+// KpRsp.flags
+#define KM_STANDBY 0x01       // Haupt-Adapter ist in Bereitschaft (hoert nur zeitweise zu)
+
+struct __attribute__((packed)) KpHead {
+  uint8_t magic[3];
+  uint8_t ver;
+  uint8_t type;
+};
+
+struct __attribute__((packed)) KpState {
+  uint8_t flags;
+  uint8_t lock;
+  uint8_t lock_raw;
+  uint8_t doors;
+  uint8_t reset_reason;
+  uint32_t frames;
+  uint32_t errors;
+  uint32_t uptime_s;
+};
+
+struct __attribute__((packed)) KpPairReq {
+  KpHead h;
+  uint8_t pub[32];
+  char fw[KP_FW_LEN];
+};
+
+struct __attribute__((packed)) KpPairRsp {
+  KpHead h;
+  uint8_t pub[32];
+  uint8_t tag[KP_TAG_LEN];
+};
+
+struct __attribute__((packed)) KpPoll {
+  KpHead h;
+  uint32_t boot;          // zaehlt jeden Start (im Flash), mit seq zusammen immer steigend
+  uint32_t seq;
+  uint8_t nonce[8];
+  KpState st;
+  uint32_t cmd_id;        // zuletzt uebernommener Befehl ...
+  uint8_t cmd;
+  uint8_t result;         // ... und sein Ergebnis
+  char fw[KP_FW_LEN];
+  uint8_t tag[KP_TAG_LEN];
+};
+
+struct __attribute__((packed)) KpRsp {
+  KpHead h;
+  uint8_t nonce[8];       // aus dem POLL
+  uint8_t flags;
+  uint8_t cmd;
+  uint32_t cmd_id;
+  uint8_t tag[KP_TAG_LEN];
+};
+
+void kp_head(KpHead &h, KpType t);
+// Paket pruefen (Laenge, Kennung, Version, Typ). 0 = kein gueltiges Paket
+uint8_t kp_type(const uint8_t *d, size_t len);
+
+// Unterschrift: alles vor den letzten KP_TAG_LEN Bytes
+void kp_sign(const uint8_t key[KP_KEY_LEN], void *pkt, size_t len);
+bool kp_verify(const uint8_t key[KP_KEY_LEN], const void *pkt, size_t len);
+
+// Steigende Reihenfolge der POLLs pruefen (Wiederholungen verwerfen)
+struct KpOrder { uint32_t boot = 0, seq = 0; bool any = false; };
+bool kp_order_ok(KpOrder &o, uint32_t boot, uint32_t seq);
+
+// Koppeln: Schluesselpaar, gemeinsamer Schluessel. rng wie bei mbedtls (0 = ok)
+typedef int (*kp_rng_t)(void *, unsigned char *, size_t);
+bool kp_keypair(uint8_t priv[32], uint8_t pub[32], kp_rng_t rng);
+bool kp_shared(const uint8_t priv[32], const uint8_t peer_pub[32], const uint8_t sat_pub[32], const uint8_t main_pub[32],
+               uint8_t key[KP_KEY_LEN], kp_rng_t rng);
+
+// Passwort des Wartungs-Hotspots, aus dem Schluessel abgeleitet (10 Zeichen + 0)
+void kp_maint_password(const uint8_t key[KP_KEY_LEN], char out[11]);

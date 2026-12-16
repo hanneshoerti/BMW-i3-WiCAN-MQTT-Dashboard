@@ -23,8 +23,8 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 > Das Flashen fremder Firmware kann den Adapter unbrauchbar machen („bricken“), Eingriffe über die
 > Diagnosebuchse können Fehlermeldungen im Fahrzeug auslösen oder die 12-V-Batterie belasten.
 > Es gibt **keine Gewährleistung und keine Haftung** für Schäden an Adapter, Fahrzeug, Batterie oder sonstigem
-> (siehe [Lizenz](LICENSE)). Die Firmware sendet ausschließlich **lesende** Diagnose-Anfragen (Service `0x22`)
-> und nur, wenn das Auto ohnehin wach ist.
+> (siehe [Lizenz](LICENSE)). Die Firmware am OBD-Stecker sendet ausschließlich **lesende** Diagnose-Anfragen (Service `0x22`)
+> und nur, wenn das Auto ohnehin wach ist. Nur das optionale [K-CAN-Modul](docs/fernfunktionen.md) löst etwas am Auto aus.
 
 > [!NOTE]
 > **Status: Beta.** Alle Anfragen und Umrechnungen sind am echten Auto geprüft (BMW i3 94 Ah, 2017) und gegen die
@@ -41,6 +41,7 @@ auto-discovery (works with ioBroker too). Includes a live web dashboard and an o
 - [Home Assistant & ioBroker](#home-assistant--iobroker)
 - [MQTT-Topics](#mqtt-topics)
 - [Energie: weckt das Auto nie](#energie-weckt-das-auto-nie)
+- [Fernfunktionen (optional)](#fernfunktionen-optional)
 - [Display im Auto (optional)](#display-im-auto-optional)
 - [Zurück zur Original-Firmware](#zurück-zur-original-firmware)
 - [Selbst bauen](#selbst-bauen)
@@ -149,6 +150,7 @@ Fertige Dateien hängen am neuesten [Release](../../releases/latest):
 |---|---|
 | `bmw_i3_wican_ota.bin` | Update über eine Weboberfläche (Original-Firmware oder diese) |
 | `bmw_i3_wican_full.bin` | Komplett-Image für USB, an Adresse `0x0` |
+| `bmw_i3_kcan_ota.bin`, `bmw_i3_kcan_full.bin` | [K-CAN-Modul](docs/fernfunktionen.md) für Fernfunktionen (optional, ab 1.12.0) |
 | `bmw_i3_dashboard_full.bin` | Display 1,8 Zoll (optional), Komplett-Image für USB, an Adresse `0x0` |
 | `bmw_i3_dashboard4_full.bin` | Display 4 Zoll (optional, ab 1.11.0), Komplett-Image für USB, an Adresse `0x0` |
 
@@ -214,7 +216,7 @@ Beispiel-Karte, Automation und Details: [docs/smarthome.md](docs/smarthome.md).
 
 | Topic | Inhalt |
 |---|---|
-| `bmw_i3/status` | `online`, `sleep` (Auto schläft, Adapter im Schlafmodus) oder `offline` (Last Will) |
+| `bmw_i3/status` | `online`, `standby` (Auto schläft, Adapter für Fernbefehle erreichbar), `sleep` (Auto schläft, Adapter im Schlafmodus) oder `offline` (Last Will) |
 | `bmw_i3/<schlüssel>/state` | Messwerte aus der Tabelle oben, z. B. `bmw_i3/soc/state` → `98.7` |
 | `bmw_i3/auto_wach/state` | `ON` / `OFF` |
 | `bmw_i3/can_aktiv/state` | `ON` / `OFF` |
@@ -241,6 +243,14 @@ Auto wird dadurch nie geweckt.
 - `0 V` als Schwelle schaltet die Prüfung ab (nur zum Testen).
 
 Tipp: Die 12-V-Spannung (`bordnetz`) in Home Assistant oder ioBroker aufzeichnen und die ersten Tage im Blick behalten.
+
+## Fernfunktionen (optional)
+
+Ein zweiter ESP32 (MeatPi **WiCAN-USB**) fest am Innenraum-Bus unter der Rücksitzbank bringt **Verriegeln, Entriegeln,
+Klimatisieren und Lichthupe** sowie den Zustand von Schloss, Türen und Klappen. Er redet nur per signiertem Funk mit dem Adapter am OBD-Stecker. Bedient wird
+alles wie gewohnt über dessen Weboberfläche, MQTT und Home Assistant, auch bei geparktem Auto.
+
+Anschluss, Einrichtung, Topics und Sicherheit: **[docs/fernfunktionen.md](docs/fernfunktionen.md)**
 
 ## Display im Auto (optional)
 
@@ -326,6 +336,7 @@ pip install platformio
 pio run -e wican                 # WiCAN-Firmware
 pio run -e wican -t upload       # per USB flashen
 ./tools/fetch_display_libs.sh    # einmalig: Bibliotheken für das Display
+pio run -e kcan                  # K-CAN-Modul (Fernfunktionen)
 pio run -e dashboard             # Display-Firmware 1,8 Zoll
 pio run -e dashboard4            # Display-Firmware 4 Zoll
 ./tools/make_bins.sh             # fertige Dateien nach bin/
@@ -342,6 +353,7 @@ Tests und Werkzeuge in [`tools/`](tools):
 | Datei | Zweck |
 |---|---|
 | `test_protocol.cpp` | prüft ISO-TP und Umrechnungen gegen den echten Mitschnitt |
+| `test_kcan.sh` | prüft Funkprotokoll und Befehlsablauf des K-CAN-Moduls |
 | `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots) |
 | `build_demo.py` | baut die Online-Demo (statische Seiten, GitHub Pages über `.github/workflows/pages.yml`) |
 | `meta_dump.cpp` | Beschreibung aller Werte wie `/api/meta` (für Vorschau und Demo) |
@@ -366,6 +378,8 @@ firmware/BMW_i3_WiCAN/
   net.*           Hotspot + Heim-WLAN, Captive Portal, mDNS, NTP
   mqtt_link.*     MQTT, Home-Assistant-Discovery
   web_ui.*        Weboberfläche und JSON-API (/api, /api/data)
+  kcan_link.*     Funk zum K-CAN-Modul (kcan_proto.*: gemeinsames Protokoll)
+firmware/BMW_i3_KCAN/               K-CAN-Modul unter der Rücksitzbank (Fernfunktionen)
 dashboard/BMW_i3_Dashboard/         Display 1,8 Zoll (LVGL 8, Aufbau wie das Surron-Combi-Dashboard)
 dashboard/BMW_i3_Dashboard_4Zoll/   Display 4 Zoll (nutzt WLAN-Anbindung und Sprache des 1,8-Zoll-Displays mit)
 ```
@@ -384,6 +398,7 @@ dashboard/BMW_i3_Dashboard_4Zoll/   Display 4 Zoll (nutzt WLAN-Anbindung und Spr
 - Die App **electrified** als Referenz für die Werte
 - [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für einen Teil der Kennungen (Quellenangabe in
   [docs/protocol.md](docs/protocol.md))
+- **AgentiMi** aus der BMW-i3-Community für die Grundlagen der [Fernfunktionen](docs/fernfunktionen.md#danke)
 - Schrift [Barlow](https://github.com/jpt/barlow) (SIL Open Font License) auf dem 4-Zoll-Display
 - [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
   [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
@@ -431,6 +446,11 @@ Flash `bmw_i3_dashboard4_full.bin` at `0x0`. The V3 backlight can only be switch
 via USB. Not yet tested on real hardware.
 
 <p align="center"><img src="docs/display4_drive_en.png" alt="4 inch display (English)" width="300"></p>
+
+**Remote functions (optional, since 1.12.0):** a second ESP32 (MeatPi WiCAN-USB, `bmw_i3_kcan_full.bin`) wired to the interior
+K-CAN4 bus adds lock, unlock, climate and light flash plus door and lock status. It only talks to the main adapter over signed ESP-NOW
+messages; you control everything through the main adapter's web interface, MQTT and Home Assistant, also while parked.
+Details (German): [docs/fernfunktionen.md](docs/fernfunktionen.md).
 
 **Battery safety:** the adapter only transmits when the 12 V system is above the wake threshold (default 13.2 V,
 i.e. DC/DC converter running), so it never wakes the car. Below the threshold it goes to sleep after 3 minutes.

@@ -129,6 +129,17 @@ section{--can:#4cc7b1}
 .ticks{grid-column:1/-1;position:relative;height:16px;font-size:11.5px;color:var(--faint)}
 .ticks span{position:absolute;transform:translateX(-50%)}
 .zones{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-top:-2px}
+/* Fernfunktionen */
+.rch{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.kv.rcs div b.txt{white-space:normal;overflow-wrap:anywhere}
+.rcb{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 12px}
+.rcb button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:13px 8px;min-height:48px}
+.rcb button:hover{background:var(--panel2);border-color:var(--blue-hi)}
+.rcb button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+.rcb button.run{border-color:var(--blue);opacity:1;animation:blink 1.2s ease-in-out infinite}
+.rcb button.ask{background:var(--warn);border-color:var(--warn);color:#16191d}
+#rc_r.bad{color:var(--warn)}
+@media(max-width:760px){.rcb{grid-template-columns:1fr 1fr}}
 /* Laden */
 .charge{display:none;border-color:color-mix(in srgb,var(--chg) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--chg) 16%,var(--panel)),var(--panel))}
 .charge h2{color:var(--chg-hi)}
@@ -214,6 +225,16 @@ details table{margin-top:10px}
   <div class='ticks' id='ticks'></div>
   <div class='zones'><span>{{zone_charge}}</span><span>{{zone_drive}}</span></div>
  </div>
+</section>
+<section class='card rc' id='rc' hidden>
+ <div class='rch'><h2>{{rc_title}}</h2><span class='chip' id='rcm'><i></i><span>--</span></span></div>
+ <div class='kv rcs'>
+  <div><span>{{rc_lock}}</span><b class='txt' id='rc_l'>--</b></div>
+  <div><span>{{rc_doors}}</span><b class='txt' id='rc_d'>--</b></div>
+  <div><span>{{rc_clim}}</span><b class='txt' id='rc_k'>--</b></div>
+ </div>
+ <div class='rcb'><button data-c='klimatisieren'>{{rc_b_clim}}</button><button data-c='verriegeln'>{{rc_b_lock}}</button><button data-c='entriegeln'>{{rc_b_unlock}}</button><button data-c='lichthupe'>{{rc_b_flash}}</button></div>
+ <div class='sub' id='rc_r' role='status'>&nbsp;</div>
 </section>
 <section class='card charge' id='chg'>
  <h2>{{ac_charging}}</h2>
@@ -366,6 +387,7 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
   $('c_ul').textContent=$('c_il').textContent=multi?'('+ph.map(k=>'L'+k).join('/')+')':'({{phase1}})';
   num('c_w',v.wallbox_strom>0?v.wallbox_strom:null,0);num('c_hz',v.netzfrequenz>0?v.netzfrequenz:null,2);
   $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
+ rcUpd(d.kc||{});
  // Innenraum, Motor, Kilometerstand
  num('itmp',v.innentemp,0);$('em1').textContent=f(v.motortemp_1,0);$('em2').textContent=f(v.motortemp_2,0);
  $('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG);
@@ -409,6 +431,30 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
  $('y_ap').textContent=d.apssid+', '+d.apip+', '+d.apn+' {{devices}}';$('y_m').textContent=d.mqtt+(d.mqhost?', '+d.mqhost:'');
  $('y_l').textContent=ago(d.lastresp);$('y_e').textContent='{{v12_short}} '+f(d.vbat,1)+' V, '+(d.sleepin?'{{sleep_in}}'.replace('%s',d.sleepin):d.sleep?'{{sleep_on}}':'{{sleep_off}}')+', {{awake_from}} '+f(d.awakev,1)+' V';
  $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up)}
+// Fernfunktionen ueber das K-CAN-Modul
+const RCN={1:'entriegeln',2:'verriegeln',3:'klimatisieren',4:'lichthupe'};let RCE='',RCA=null,RCT=0;
+function rcUpd(k){const box=$('rc');box.hidden=!k.p;if(!k.p)return;
+ chip('rcm',k.on?'{{rc_on}}':'{{rc_off}}',k.on?'ok':'bad');
+ $('rc_l').textContent=['{{rc_unk}}','{{rc_locked}}','{{rc_unlocked}}','{{rc_driver}}'][k.l||0];
+ const N=['{{rd_fl}}','{{rd_fr}}','{{rd_rl}}','{{rd_rr}}','{{rd_hood}}','{{rd_trunk}}'];
+ $('rc_d').textContent=k.d==null?'{{rc_unk}}':N.filter((x,i)=>k.d&1<<i).join(', ')||'{{rc_closed}}';
+ $('rc_k').textContent=k.k==null?'{{rc_unk}}':k.k?'{{rc_running}}':'{{off}}';
+ const run=k.r==1;if(run)RCE='';
+ document.querySelectorAll('.rcb button').forEach(b=>{const c=b.dataset.c,me=run&&RCN[k.c]==c;b.classList.toggle('run',me);
+  b.disabled=run||!k.ul});
+ const r=$('rc_r');let t='',bad=0;
+ if(RCE){t=RCE;bad=1}else if(k.c&&RCN[k.c]){t=k.ct+': '+k.rt+(run?' ...':', '+ago(k.a));bad=k.r>2}
+ else if(k.bad){t='{{rc_badbus}}';bad=1}
+ if(!k.ul&&!run)t=(t?t+'. ':'')+'{{rc_pw}}';
+ r.textContent=t||'\u00a0';r.className='sub'+(bad?' bad':'');
+ if(run){clearTimeout(RCT);RCT=setTimeout(poll,700)}}
+function rcReset(b){clearTimeout(b.t);RCA=null;b.classList.remove('ask');b.textContent='{{rc_b_unlock}}'}
+document.querySelectorAll('.rcb button').forEach(b=>b.onclick=async()=>{const c=b.dataset.c;
+ // Entriegeln: zweites Antippen innerhalb von 4 s
+ if(c=='entriegeln'&&RCA!=b){RCA=b;b.classList.add('ask');b.textContent='{{rc_sure}}';b.t=setTimeout(()=>rcReset(b),4000);return}
+ if(c=='entriegeln')rcReset(b);RCE='';document.querySelectorAll('.rcb button').forEach(x=>x.disabled=true);
+ try{const x=await fetch('/api/remote?cmd='+c,{method:'POST',headers:{'X-I3':'1'}}),j=await x.json();if(j.err)RCE=j.err}catch(e){RCE='{{rc_nocon}}'}
+ poll()});
 // Verlauf (letzte 2 h)
 function chart(h){const svg=$('chart'),W=1000,H=190,T=7200,P=h.p||[];
  // CAN-Bus aktiv: zusammenhaengende Bereiche (jeder Punkt steht fuer +-15 s)
@@ -553,6 +599,32 @@ function up(){const f=document.getElementById('fw').files[0],m=document.getEleme
  x.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total*100;m.textContent=Math.round(p.value)+' %'}};
  x.onload=()=>{m.textContent=x.status==200?'{{upd_done}}':'{{error}}: '+x.responseText;if(x.status==200)setTimeout(()=>location.href='/update',15000)};
  x.onerror=()=>{m.textContent='{{upd_abort}}'};x.open('POST','/update');x.send(fd)}
+</script>)HTML";
+
+// ---------------------------------------------------------------------
+// Einstellungen: K-CAN-Modul koppeln, Zustand, Wartung
+// ---------------------------------------------------------------------
+static const char KCAN_CARD[] PROGMEM = R"HTML(
+<div class='card' id='kc'><h2>{{kc_title}}</h2><p class='sub' id='kc_i'>{{kc_intro}}</p>
+<table id='kc_t' hidden><tbody></tbody></table><div class='info' id='kc_m' hidden></div>
+<div class='btns'><button type='button' id='kb_p' onclick="kdo('pair')">{{kc_pair}}</button><button type='button' class='sm' id='kb_s' onclick="kdo('stop')" hidden>{{kc_cancel}}</button>
+<button type='button' class='sm' id='kb_w' onclick="kdo('maint')" hidden>{{kc_maint}}</button><button type='button' class='sm' id='kb_u' onclick="if(confirm('{{kc_unpair_q}}'))kdo('unpair')" hidden>{{kc_unpair}}</button></div></div>
+<script>
+(()=>{const $=i=>document.getElementById(i);let was=null,msg='';
+const E=s=>String(s).replace(/[<&]/g,c=>c=='<'?'&lt;':'&amp;');
+const dur=s=>s<120?s+' s':s<7200?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' d';
+window.kdo=async d=>{msg='';try{const r=await(await fetch('/api/kcan?do='+d,{method:'POST',headers:{'X-I3':'1'}})).json();
+  if(r.err)msg=E(r.err);else if(r.pass)msg='{{kc_maint_t}}'.replace('%s','<b>'+E(r.ssid)+'</b>').replace('%p',"<b class='mono'>"+E(r.pass)+'</b>')}catch(e){msg='{{error}}'}load(1)};
+async function load(once){try{const k=(await(await fetch('/api',{cache:'no-store'})).json()).kc||{};
+ if(was===0&&k.p){location.reload();return}was=k.p?1:0;
+ $('kc_i').hidden=!!k.p;$('kc_t').hidden=!k.p;$('kb_p').hidden=!!k.p||k.pl>0;$('kb_s').hidden=!(k.pl>0);$('kb_w').hidden=$('kb_u').hidden=!k.p;
+ const m=k.pl>0?'{{kc_wait}}'.replace('%s',k.pl):msg;$('kc_m').hidden=!m;$('kc_m').innerHTML=m;
+ if(k.p){const R=[['{{kc_state}}',k.on?'{{rc_on}}':'{{rc_off}}'],['{{kc_last}}',k.age==null?'{{never}}':'{{ago}}'.replace('%s',dur(Math.round(k.age/1000)))],
+  ['Firmware',k.fw||'--'],['MAC',k.mac]];
+  if(k.fr!=null)R.push(['{{kc_bus}}',(k.bad?'{{rc_badbus}}':k.bus?'{{kc_awake}}':'{{kc_asleep}}')+', '+k.fr.toLocaleString(document.documentElement.lang)+' {{kc_frames}}, '+k.er+' {{kc_errs}}'],['{{uptime}}',dur(k.up)]);
+  $('kc_t').tBodies[0].innerHTML=R.map(r=>`<tr><td>${r[0]}</td><td>${E(r[1])}</td></tr>`).join('')}
+ }catch(e){}if(!once)setTimeout(load,2000)}
+load()})();
 </script>)HTML";
 
 // ---------------------------------------------------------------------

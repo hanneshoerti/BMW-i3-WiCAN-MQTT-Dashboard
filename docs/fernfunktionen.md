@@ -1,0 +1,114 @@
+# Fernfunktionen mit dem K-CAN-Modul
+
+Verriegeln, Entriegeln, Klimatisieren und Lichthupe über Weboberfläche, MQTT und Home Assistant, ohne BMW-Server und
+ohne App. Dafür sitzt ein zweiter ESP32 fest am Innenraum-Bus. Er redet **nur** mit dem Haupt-Adapter am OBD-Stecker,
+der bleibt die einzige Schnittstelle ins Netzwerk.
+
+```
+Handy / Home Assistant / ioBroker
+        │  WLAN, MQTT
+Haupt-Adapter (WiCAN-OBD, Firmware BMW_i3_WiCAN)  ── OBD-Buchse, Diagnose-CAN
+        │  ESP-NOW: direkter Funk, jede Nachricht unterschrieben
+K-CAN-Modul (WiCAN-USB, Firmware BMW_i3_KCAN)     ── K-CAN4 am Telematik-Stecker, unter der Rücksitzbank
+```
+
+> [!WARNING]
+> Das Modul **sendet** auf einem Fahrzeugbus. Nutzung auf eigene Gefahr. Befehle und Anschluss sind an einem i3 94 Ah
+> (2017) durch Senden bestätigt, andere Baujahre können abweichen.
+
+## Anschluss
+
+| WiCAN-USB | Telematik-Stecker (26-polig) | Farbe am Testfahrzeug |
+|---|---|---|
+| CANH | Pin 5 | grau |
+| CANL | Pin 6 | schwarz |
+| GND | Pin 14 oder Karosserie | |
+| TR | **frei lassen** | (schaltet sonst einen Abschlusswiderstand zu) |
+
+Das Original-Steuergerät bleibt eingesteckt, das Modul hängt parallel. Pins vor dem Anschließen im Schaltplan und mit
+dem Multimeter prüfen (Auto wach: CAN-High etwas über, CAN-Low etwas unter 2,5 V).
+
+**Versorgung:** Der WiCAN-USB braucht **5 V über USB, und zwar dauerhaft**, sonst gehen im Stand keine Befehle.
+Eine USB-Buchse, die mit dem Auto abschaltet, reicht nicht, und viele Powerbanks schalten bei so wenig Strom ab. Für den festen
+Einbau also ein Spannungswandler 12 V auf 5 V mit kleinem Eigenverbrauch an Dauerplus (Telematik-Stecker Pin 1), mit eigener
+Sicherung (1 A) nahe am Abgriff.
+
+## Einrichten
+
+1. **Haupt-Adapter** auf 1.12.0 oder neuer aktualisieren (*Update*, `bmw_i3_wican_ota.bin`).
+2. Empfohlen: **eigenes Hotspot-Passwort** (*Einstellungen → Hotspot*, im Display dann auch). Das Standard-Passwort ist öffentlich bekannt.
+   Solange es gilt, zeigt die Weboberfläche am Hotspot `BMW-i3` nur Werte an: Fernbefehle, Einstellungen und Update gehen dann nur aus dem
+   Heim-WLAN. Notausgang ohne Heim-WLAN: Adapter kurz abziehen, dann ist am Hotspot 10 Minuten lang alles frei.
+3. **K-CAN-Modul** flashen: `bmw_i3_kcan_full.bin` per USB an Adresse `0x0`, oder `bmw_i3_kcan_ota.bin` über die Update-Seite der
+   Firmware, die gerade drauf ist.
+4. **Am besten vor dem Einbau koppeln:** Modul mit Strom versorgen, im Haupt-Adapter *Einstellungen → K-CAN-Modul → Koppeln*. Das Modul ist 10 Minuten
+   nach dem Einschalten koppelbar.
+5. Einbauen. Auf der Statusseite erscheint die Karte **Fernfunktionen**. Bei offener Tür muss sie dort stehen, dann stimmt der
+   Anschluss.
+
+## Bedienen
+
+<img src="web_fernfunktionen.png" alt="Karte Fernfunktionen auf der Statusseite" width="640">
+
+**MQTT** (Präfix wie eingestellt, Standard `bmw_i3`):
+
+| Topic | Wert |
+|---|---|
+| `bmw_i3/klimatisieren/set`, `lichthupe/set`, `verriegeln/set`, `entriegeln/set` | `PRESS`, `ON`, `true` oder `1` |
+| `bmw_i3/verriegelung/set` | `LOCK` oder `UNLOCK` |
+| `bmw_i3/verriegelung/state` | `LOCKED`, `UNLOCKED` (auch wenn nur die Fahrertür offen ist), `None` = noch unbekannt |
+| `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr`, `klappe_vorn`, `klappe_hinten` | `ON` = offen |
+| `bmw_i3/klimatisierung/state` | `ON` = läuft |
+| `bmw_i3/kcan_modul/state` | `ON` = Modul erreichbar |
+| `bmw_i3/fernbefehl/state` | letzter Befehl mit Ergebnis, z. B. `Verriegeln: erledigt` |
+
+Home Assistant legt Schloss, Knöpfe und Sensoren per Discovery an. Im ioBroker heißen die Datenpunkte z. B.
+`mqtt.0.bmw_i3.klimatisieren.set`: auf `true` setzen. Nach jedem Befehl setzt der Adapter ihn auf `OFF` zurück.
+
+**Ergebnis:** *erledigt* heißt, die Wirkung war am Bus zu sehen (Schloss, Licht, Klimatisierung). *gesendet, Wirkung nicht erkannt*
+heißt, ein Steuergerät hat den Befehl quittiert, aber es kam keine passende Rückmeldung.
+
+Alle vier Befehle sind am i3 94 Ah (2017) über das Dashboard getestet. Noch nicht bekannt sind Hupe, Klimatisierung aus und „alle Türen entriegeln“ (der Befehl öffnet die Fahrertür).
+
+## Im Stand erreichbar
+
+Ohne Modul schläft der Haupt-Adapter bei geparktem Auto ganz (WLAN aus). Mit Modul geht er stattdessen in **Bereitschaft**: Hotspot
+und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht alle 2 Sekunden kurz auf und fragt nach. Ein
+Befehl braucht so einige Sekunden.
+
+- Unter 12,2 V (einstellbar) schläft der Adapter wieder ganz, um die 12-V-Batterie zu schonen. Ebenso nach 30 Minuten ohne Heim-WLAN.
+  Befehle gehen dann erst wieder, wenn das Auto einmal wach war.
+- Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `bordnetz` im Blick behalten.
+- Abschaltbar unter *Einstellungen → Fernfunktionen → Im Schlaf erreichbar*.
+
+## Sicherheit
+
+- Jede Nachricht ist mit HMAC-SHA256 unterschrieben. Ein Befehl gilt nur für die eine Anfrage des Moduls, auf die er antwortet: Mitschneiden
+  und später noch einmal senden wirkt nicht. Den Schlüssel handeln beide beim Koppeln aus (Curve25519).
+- Alte MQTT-Befehle werden nie nachgeholt (Retain, ioBroker nach einem Neustart).
+- Ist die Fahrstufe nicht P, sendet das Modul nichts.
+- Außer für einen Befehl hört das Modul nur mit (Listen-Only) und kann den Bus nicht stören.
+- Wer Zugriff auf den MQTT-Server oder das Heimnetz hat, kann das Auto entriegeln: MQTT-Server mit Benutzer und Passwort schützen und ein Passwort
+  für die Weboberfläche setzen.
+
+## Wenn etwas nicht geht
+
+| Anzeige | Bedeutung |
+|---|---|
+| Modul nicht erreichbar | Kein Strom, oder der Haupt-Adapter schläft ganz |
+| Auto reagiert nicht | Niemand am Bus quittiert: Kontakt an CANH/CANL prüfen |
+| Bus nicht lesbar | Verkehr, aber keine gültigen Nachrichten: Anschluss prüfen |
+| gesperrt, Fahrstufe nicht P | Befehle gehen nur in P |
+
+**Update des Moduls ohne Ausbau:** *Einstellungen → K-CAN-Modul → Modul aktualisieren*. Es öffnet für 10 Minuten ein eigenes WLAN, das Passwort
+steht daneben. Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.
+
+**Haupt-Adapter getauscht oder komplett neu geflasht:** Modul kurz vom Strom trennen. 30 Sekunden nach dem Einschalten ist es für
+einige Minuten neu koppelbar.
+
+**Am PC:** Serieller Monitor (115200), Befehle `status` und `entkoppeln`.
+
+## Danke
+
+An **AgentiMi** aus der BMW-i3-Community: Er hat die Fernbefehle am K-CAN4 als Erster entschlüsselt und seine Erkenntnisse geteilt (Befehle für
+Verriegeln, Entriegeln und Klimatisieren, Bedeutung der Statusmeldungen, Steckerbelegung).
