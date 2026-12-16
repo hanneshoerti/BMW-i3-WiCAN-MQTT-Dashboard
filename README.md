@@ -3,7 +3,7 @@
 **Eigene Firmware für den [MeatPi WiCAN-OBD](https://www.crowdsupply.com/meatpi-electronics/wican) (ESP32-C3),
 die den BMW i3 ins Smart Home bringt.** Einstecken, einrichten, fertig: Ladezustand, Reichweite, Leistung,
 Batteriegesundheit (SOH), Temperaturen und Zellspannungen landen per MQTT in **Home Assistant** (automatisch per
-Discovery) oder **ioBroker**. Dazu gibt es eine Weboberfläche mit Live-Dashboard und optional ein AMOLED-Display
+Discovery) oder **ioBroker**. Dazu gibt es eine Weboberfläche mit Live-Dashboard und optional ein Display (AMOLED 1,8" oder Touch 4")
 als Zusatzinstrument im Auto. **Deutsch und Englisch**, umschaltbar in den Einstellungen.
 
 **[Live-Demo der Weboberfläche](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** mit Beispieldaten:
@@ -11,7 +11,7 @@ Standheizung, Fahrt, Laden ein- und dreiphasig, ohne Adapter und ohne Auto.
 
 *English: Custom firmware for the MeatPi WiCAN-OBD (ESP32-C3, not Pro) that reads the BMW i3 (I01) high-voltage
 battery and publishes SOC, range, power, SOH, temperatures and cell voltages via MQTT with Home Assistant
-auto-discovery (works with ioBroker too). Includes a live web dashboard and an optional AMOLED display.
+auto-discovery (works with ioBroker too). Includes a live web dashboard and an optional in-car display (1.8" AMOLED or 4" touch).
 **German and English**, switchable in the settings.
 [Live demo of the web interface](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/) with sample data.
 [English summary below](#english).*
@@ -136,17 +136,21 @@ Bis 1.5.1 war es der Tachowert; der heißt jetzt `reichweite_kombi`.
 - BMW i3 / i3s (I01) mit 60 Ah (2013–2016), 94 Ah (2016–2018) oder 120 Ah (2018–2022). Getestet: i3 94 Ah,
   Baujahr 2017. Die Akkugröße erkennt die Firmware selbst (gemessene Kapazität und SOH), unter *Einstellungen → Akku*
   lässt sie sich auch fest einstellen. Rückmeldungen zu 60 Ah und 120 Ah sind sehr willkommen.
-- Optional: **Waveshare ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2).
+- Optional ein Display im Auto:
+  - **Waveshare ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2), oder
+  - **Waveshare ESP32-S3-Touch-LCD-4** (4 Zoll, 480 × 480), V3 oder V4. Die V4 ist die bessere Wahl, ihr Backlight ist
+    dimmbar ([Vergleich](#display-4-zoll-480--480)).
 
 ## Installation
 
-Fertige Dateien liegen im Ordner [`bin/`](bin):
+Fertige Dateien hängen am neuesten [Release](../../releases/latest):
 
 | Datei | Wofür |
 |---|---|
 | `bmw_i3_wican_ota.bin` | Update über eine Weboberfläche (Original-Firmware oder diese) |
 | `bmw_i3_wican_full.bin` | Komplett-Image für USB, an Adresse `0x0` |
-| `bmw_i3_dashboard_full.bin` | Display (optional), Komplett-Image für USB, an Adresse `0x0` |
+| `bmw_i3_dashboard_full.bin` | Display 1,8 Zoll (optional), Komplett-Image für USB, an Adresse `0x0` |
+| `bmw_i3_dashboard4_full.bin` | Display 4 Zoll (optional, ab 1.11.0), Komplett-Image für USB, an Adresse `0x0` |
 
 Die Dateien baut GitHub bei jedem Release automatisch neu und hängt sie an (siehe *Releases* rechts).
 
@@ -270,6 +274,40 @@ Oder mit der Arduino-IDE, Sketch-Ordner [`dashboard/BMW_i3_Dashboard`](dashboard
 
 Optional: In der WiCAN-Weboberfläche eine **API-PIN** setzen und dieselbe auf der Detailseite des Displays eintragen.
 
+### Display 4 Zoll (480 × 480)
+
+| Fahren | Laden | Fahrt | Akku | Reifen |
+|---|---|---|---|---|
+| <img src="docs/display4_drive.png" width="150"> | <img src="docs/display4_charging.png" width="150"> | <img src="docs/display4_trip.png" width="150"> | <img src="docs/display4_battery.png" width="150"> | <img src="docs/display4_tires.png" width="150"> |
+
+*Am PC mit LVGL gerendert, Beispielwerte.*
+
+Für den **Waveshare ESP32-S3-Touch-LCD-4**, Version **V3 und V4** (wird beim Start automatisch erkannt). Verbindung zum
+WiCAN wie beim 1,8-Zoll-Display, der CAN-Anschluss am Display bleibt frei.
+
+- **Wischen** wechselt die Seite: Fahren, Fahrt, Akku, Reifen. Beim Laden zeigt die erste Seite Ladezustand,
+  Ladeleistung und Restzeit.
+- **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Sie ist nicht
+  linear, der Bereich bis 25 kW hat mehr Auflösung.
+- **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
+- **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen.
+- **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht (geht auch ohne Touch).
+- Schläft das Auto oder fehlt der WiCAN, geht das Backlight nach 5 Minuten aus. Antippen schaltet es wieder ein.
+
+| | V3 | V4 |
+|---|---|---|
+| Helligkeit | Backlight nur an/aus, gedimmt wird der Bildinhalt | Backlight per PWM dimmbar |
+| Versorgung | **USB 5 V.** Am 7–36-V-Eingang fallen laut Waveshare ohne Akku die I²C-Geräte aus (Touch) | USB 5 V oder Schraubklemme |
+
+**Fertig flashen:** `bmw_i3_dashboard4_full.bin` mit dem [Espressif Web-Flasher](https://espressif.github.io/esptool-js/)
+an Adresse `0x0` schreiben. Das passt, solange der Hotspot `BMW-i3` mit dem Passwort `i3dashboard` heißt.
+
+**Selbst bauen** mit PlatformIO: `./tools/fetch_display_libs.sh`, dann `pio run -e dashboard4 -t upload`. Hotspot-Name und
+-Passwort stehen in [`dashboard_config.h`](dashboard/BMW_i3_Dashboard/dashboard_config.h) (gilt für beide Displays).
+
+> [!NOTE]
+> Das 4-Zoll-Display ist noch nicht auf echter Hardware getestet.
+
 ## Zurück zur Original-Firmware
 
 Die Partitionstabelle ist dieselbe wie bei der Original-Firmware, deshalb geht es in beide Richtungen über die
@@ -288,7 +326,8 @@ pip install platformio
 pio run -e wican                 # WiCAN-Firmware
 pio run -e wican -t upload       # per USB flashen
 ./tools/fetch_display_libs.sh    # einmalig: Bibliotheken für das Display
-pio run -e dashboard             # Display-Firmware
+pio run -e dashboard             # Display-Firmware 1,8 Zoll
+pio run -e dashboard4            # Display-Firmware 4 Zoll
 ./tools/make_bins.sh             # fertige Dateien nach bin/
 ```
 
@@ -307,6 +346,7 @@ Tests und Werkzeuge in [`tools/`](tools):
 | `build_demo.py` | baut die Online-Demo (statische Seiten, GitHub Pages über `.github/workflows/pages.yml`) |
 | `meta_dump.cpp` | Beschreibung aller Werte wie `/api/meta` (für Vorschau und Demo) |
 | `render_dashboard.sh` | rendert die Display-Ansichten mit LVGL am PC |
+| `render_dashboard4.sh` | dasselbe für das 4-Zoll-Display |
 | `fetch_display_libs.sh` | holt die Display-Bibliotheken (Waveshare-Paket, ArduinoJson) |
 | `make_bins.sh` | erzeugt die Dateien in `bin/` aus den Builds |
 
@@ -326,7 +366,8 @@ firmware/BMW_i3_WiCAN/
   net.*           Hotspot + Heim-WLAN, Captive Portal, mDNS, NTP
   mqtt_link.*     MQTT, Home-Assistant-Discovery
   web_ui.*        Weboberfläche und JSON-API (/api, /api/data)
-dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashboard)
+dashboard/BMW_i3_Dashboard/         Display 1,8 Zoll (LVGL 8, Aufbau wie das Surron-Combi-Dashboard)
+dashboard/BMW_i3_Dashboard_4Zoll/   Display 4 Zoll (nutzt WLAN-Anbindung und Sprache des 1,8-Zoll-Displays mit)
 ```
 
 ## Mitmachen
@@ -343,6 +384,7 @@ dashboard/BMW_i3_Dashboard/   Display (LVGL 8, Aufbau wie das Surron-Combi-Dashb
 - Die App **electrified** als Referenz für die Werte
 - [OBDb](https://github.com/OBDb/BMW-i3) (CC-BY-SA-4.0) für einen Teil der Kennungen (Quellenangabe in
   [docs/protocol.md](docs/protocol.md))
+- Schrift [Barlow](https://github.com/jpt/barlow) (SIL Open Font License) auf dem 4-Zoll-Display
 - [LVGL](https://lvgl.io), [Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8),
   [PubSubClient](https://github.com/knolleary/pubsubclient), [ArduinoJson](https://arduinojson.org)
 
@@ -382,6 +424,13 @@ log, the Home Assistant entity names and the display (it picks up the language f
 | Display (English) | Details |
 |---|---|
 | <img src="docs/display_drive_en.png" width="230"> | <img src="docs/display_details_en.png" width="230"> |
+
+**4" touch display (since 1.11.0):** firmware for the Waveshare **ESP32-S3-Touch-LCD-4** (480 × 480), V3 and V4, detected at
+startup. Swipe between driving, trip, battery and tires; the first page turns into a charging view while charging.
+Flash `bmw_i3_dashboard4_full.bin` at `0x0`. The V3 backlight can only be switched on or off, and the V3 should be powered
+via USB. Not yet tested on real hardware.
+
+<p align="center"><img src="docs/display4_drive_en.png" alt="4 inch display (English)" width="300"></p>
 
 **Battery safety:** the adapter only transmits when the 12 V system is above the wake threshold (default 13.2 V,
 i.e. DC/DC converter running), so it never wakes the car. Below the threshold it goes to sleep after 3 minutes.

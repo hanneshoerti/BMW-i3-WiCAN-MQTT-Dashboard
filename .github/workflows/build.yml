@@ -1,6 +1,6 @@
 name: Build
 
-# Baut bei jedem Push beide Firmwares und prueft das Protokoll.
+# Baut bei jedem Push alle Firmwares und prueft das Protokoll.
 # Beim Veroeffentlichen eines Releases werden die fertigen Dateien automatisch angehaengt.
 on:
   push:
@@ -44,6 +44,9 @@ jobs:
 
       - name: Display-Firmware bauen
         run: pio run -e dashboard
+
+      - name: Display-Firmware 4 Zoll bauen
+        run: pio run -e dashboard4
 
       - name: Fertige Dateien erzeugen
         run: ./tools/make_bins.sh
