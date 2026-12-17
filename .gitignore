@@ -7,3 +7,6 @@ __pycache__/
 lib_display/
 lib_display4/
 site/
+
+# fertige Dateien: haengen am Release, hier nur lokal (tools/make_bins.sh)
+bin/

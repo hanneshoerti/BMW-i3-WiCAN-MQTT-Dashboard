@@ -1,5 +1,7 @@
 # BMW i3 (I01): Diagnose-Kennungen
 
+[English](en/protocol.md) · **Deutsch** · [Zurück zur Übersicht](../README.de.md)
+
 Ermittelt aus einem Bluetooth-Mitschnitt der Android-App **electrified** (BMW i3 94 Ah, Baujahr 2017, vLinker BM+)
 und Wert für Wert mit deren Anzeige abgeglichen. Danach auf einem WiCAN-OBD mit rohen CAN-Frames nachgeprüft.
 Der Test `tools/test_protocol.cpp` spielt die echten Antworten durch die Firmware-Dekodierung.
@@ -8,8 +10,9 @@ Einige Kennungen stammen aus [OBDb](https://github.com/OBDb/BMW-i3); die daraus 
 [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). Was am eigenen Auto geprüft ist, steht jeweils dabei,
 alles andere ist als *ungeprüft* markiert.
 
-*English: diagnostic identifiers (UDS ReadDataByIdentifier, service 0x22) of the BMW i3 high-voltage battery,
-instrument cluster, charger, tires and climate control, verified against the electrified app where noted.*
+Die Rohantworten des eigenen Autos zeigt die Seite *Diagnose* der Weboberfläche:
+
+<img src="web_diagnose.png" alt="Seite Diagnose mit den Rohantworten" width="640">
 
 ## Grundlagen
 
@@ -98,7 +101,7 @@ Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
 
 ## Kombiinstrument: weitere Kennungen
 
-Verbrauch, Nebenverbraucher und Bordcomputer am Auto des Besitzers geprüft (Dez. 2026), Geschwindigkeit noch nicht.
+Verbrauch, Nebenverbraucher und Bordcomputer am Testfahrzeug geprüft (Dez. 2026), Geschwindigkeit noch nicht.
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|
@@ -109,7 +112,7 @@ Verbrauch, Nebenverbraucher und Bordcomputer am Auto des Besitzers geprüft (Dez
 
 ## Akku: weitere Werte aus `DFA0`
 
-An unserem Mitschnitt und am Auto des Besitzers geprüft (Dez. 2026; `FF FF` = nicht verfügbar, wird ignoriert):
+An unserem Mitschnitt und am Testfahrzeug geprüft (Dez. 2026; `FF FF` = nicht verfügbar, wird ignoriert):
 
 | Byte | Wert | Umrechnung | Eigener Mitschnitt |
 |---|---|---|---|
@@ -123,7 +126,7 @@ nicht belegt, die Werte sind aber stabil und plausibel.
 
 ## Reifen, Adresse `29`, Antwort `0x629`
 
-Am Auto des Besitzers nach einer Fahrt mit der iDrive-Anzeige verglichen: Druck, Solldruck und Temperatur stimmen.
+Am Testfahrzeug nach einer Fahrt mit der iDrive-Anzeige verglichen: Druck, Solldruck und Temperatur stimmen.
 Im Stand ohne aktuellen Messwert kommen Platzhalter (6,30 bar, 127 °C), die verworfen werden.
 
 `DC98` / `DC99` / `DC9A` / `DC9B` = vorne links / vorne rechts / hinten links / hinten rechts, je 32 Bytes.
@@ -157,7 +160,7 @@ Im Stand ohne aktuellen Messwert kommen Platzhalter (6,30 bar, 127 °C), die ver
 
 ## Karosserie, Adresse `56` (entfernt)
 
-`DCDD` (Türen, Klappen, Zentralverriegelung, Format aus einem anderen i3) liefert am i3 des Besitzers nie einen Wert.
+`DCDD` (Türen, Klappen, Zentralverriegelung, Format aus einem anderen i3) liefert am Testfahrzeug nie einen Wert.
 Seit 1.9.0 wird die Kennung nicht mehr abgefragt.
 
 ## Klimaautomatik, Adresse `78`, Antwort `0x678`

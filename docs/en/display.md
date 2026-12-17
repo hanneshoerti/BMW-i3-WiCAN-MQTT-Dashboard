@@ -1,0 +1,63 @@
+# In-car display
+
+**English** · [Deutsch](../display.md) · [Back to the overview](../../README.md)
+
+A small display shows the values live in the car. It joins the WiCAN's hotspot and needs no other Wi-Fi. It takes over the language setting from the
+WiCAN.
+
+| | 1.8 inch | 4 inch |
+|---|---|---|
+| Device | Waveshare **ESP32-S3-Touch-AMOLED-1.8**, original revision with SH8601 (not the V2) | Waveshare **ESP32-S3-Touch-LCD-4**, V3 or V4 |
+| Resolution | 368 × 448 | 480 × 480 |
+| File | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+
+> [!NOTE]
+> The firmware for the 4 inch display has not been tested on real hardware yet.
+
+## Flashing
+
+Download the file from the [latest release](../../../../releases/latest) and write it to address `0x0` with the
+[Espressif web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge.
+
+The ready-made files expect the hotspot `BMW-i3` with the password `i3dashboard`. If you changed the name or the password, enter both in
+[`dashboard_config.h`](../../dashboard/BMW_i3_Dashboard/dashboard_config.h) (used by both displays) and build the display yourself, see
+[building.md](building.md#displays).
+
+If you set an **API PIN** in the web interface, enter the same PIN on the display.
+
+## 4 inch
+
+| Driving | Charging | Trip |
+|---|---|---|
+| <img src="../display4_drive_en.png" width="240" alt="Driving"> | <img src="../display4_charging_en.png" width="240" alt="Charging"> | <img src="../display4_trip_en.png" width="240" alt="Trip"> |
+| **Battery** | **Tires** | **Settings** |
+| <img src="../display4_battery_en.png" width="240" alt="Battery"> | <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
+
+- **Swipe** to change the page. While charging, the first page shows the state of charge, charging power and time remaining.
+- **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
+  resolution.
+- **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
+- **Sun/moon** switches between day and night brightness, the **gear** opens the settings.
+- **BOOT button:** short press = next page, long press = day/night.
+- If the car is asleep or the WiCAN is missing, the display turns off after 5 minutes. Tap to turn it back on.
+
+The firmware detects the version (V3 or V4) at startup. **The V4 is the better choice:**
+
+| | V3 | V4 |
+|---|---|---|
+| Brightness | Backlight only on or off, the picture itself is darkened | Dimmable backlight |
+| Power | **USB 5 V.** According to Waveshare, touch fails on the 7–36 V input without a battery | USB 5 V or screw terminal |
+
+## 1.8 inch
+
+| Preconditioning | Driving | Charging | Details |
+|---|---|---|---|
+| <img src="../display_parked_en.png" width="180" alt="Preconditioning"> | <img src="../display_drive_en.png" width="180" alt="Driving"> | <img src="../display_charging_en.png" width="180" alt="Charging"> | <img src="../display_details_en.png" width="180" alt="Details"> |
+
+- Power with a bar (red = drawing power, green = charging and regeneration), 4 times per second
+- State of charge, range, battery temperature with a traffic-light color, outside temperature, 12 V system
+- While charging: time remaining and charging power
+- **BOOT button:** details page with SOH, capacity, cells, Wi-Fi, API PIN, brightness and power-off delay
+- **Power-off delay:** when USB power goes away, the display turns itself off after 0 to 5 minutes
+
+*All pictures were rendered on a PC with sample values.*

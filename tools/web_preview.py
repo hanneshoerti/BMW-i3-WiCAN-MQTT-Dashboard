@@ -134,7 +134,9 @@ DP = {
             "00:01:00  Firmware bestätigt (kein Rollback mehr)", "00:00:00  Start: BMW i3 WiCAN 1.0.0, Bordnetz 12.4 V"],
 }
 
-CONFIG_FORM = """<form><div class='card'><h2>Heim-WLAN</h2>
+CONFIG_FORM = """<form><div class='card'><h2>Sprache / Language</h2>
+<div class='row'><label>Sprache / Language</label><select><option>Deutsch</option></select><div class='h'>Weboberfläche, Home Assistant und Display</div></div></div>
+<div class='card'><h2>Heim-WLAN</h2>
 <div class='row'><label>WLAN-Name</label><div style='display:flex;gap:8px'><input id='ssid' value='Garage'><button type='button' class='sm' id='sb' onclick='scan()'>Suchen</button></div><div id='nets' class='nets'></div></div>
 <div class='row'><label>Passwort</label><input id='pass' type='password' placeholder='gespeichert – leer lassen = unverändert'></div>
 <div class='row'><label>2. WLAN (optional)</label><input value='Zuhause'><div class='h'>z. B. Garage und Haus</div></div>
@@ -148,13 +150,28 @@ CONFIG_FORM = """<form><div class='card'><h2>Heim-WLAN</h2>
 <div class='row'><label>Server</label><input value='192.168.1.10'><div class='h'>IP oder Name des Brokers (ioBroker, Mosquitto, Home Assistant)</div></div>
 <div class='row'><label>Port</label><input value='1883'></div>
 <div class='row'><label>Topic-Präfix</label><input value='bmw_i3'><div class='h'>Topics: präfix/soc/state usw.</div></div>
-<div class='row'><label>Home-Assistant-Discovery</label><div><input type='checkbox' checked></div><div class='h'>legt alle Sensoren in Home Assistant automatisch an</div></div>
-<div class='row'><label>Namen in Home Assistant</label><select><option>Deutsch</option></select></div></div>
+<div class='row'><label>Home-Assistant-Discovery</label><div><input type='checkbox' checked></div><div class='h'>legt alle Sensoren in Home Assistant automatisch an</div></div></div>
 <div class='card'><h2>Energie</h2><div class='info'>Der Adapter sendet nur, wenn das Bordnetz über der Wach-Schwelle liegt (DC/DC-Wandler aktiv: Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.</div>
 <div class='row'><label>Auto wach ab (V)</label><input value='13.2'><div class='h'>Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)</div></div>
 <div class='row'><label>Schlafmodus</label><div><input type='checkbox' checked></div><div class='h'>WLAN und CAN aus, wenn das Auto schläft (gleiches Verfahren wie die Original-Firmware)</div></div>
 <div class='row'><label>Schlafen nach (min)</label><input value='3'></div></div>
 <div class='btns'><input type='submit' value='Speichern &amp; neu starten'></div></form>"""
+
+
+def config_form(en):
+    """Beispiel-Einstellungen, auf Englisch mit den Texten aus web_ui.cpp: TXT("deutsch", "englisch")"""
+    if not en:
+        return CONFIG_FORM
+    src = (ROOT / "firmware/BMW_i3_WiCAN/web_ui.cpp").read_text(encoding="utf-8")
+    lit = r'((?:"(?:[^"\\]|\\.)*"\s*)+)'
+    join = lambda s: "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', s))
+    pairs = {join(a): join(b) for a, b in re.findall(r"TXT\(\s*" + lit + r",\s*" + lit + r"\)", src)}
+    pairs.update({"gespeichert – leer lassen = unverändert": "saved – leave empty to keep", "Zuhause": "Home", ">Deutsch<": ">English<"})
+    f = CONFIG_FORM
+    for de in sorted(pairs, key=len, reverse=True):
+        if len(de) > 4:
+            f = f.replace(de, pairs[de])
+    return f
 
 
 class H(BaseHTTPRequestHandler):
@@ -198,7 +215,7 @@ class H(BaseHTTPRequestHandler):
         elif p == "/update":
             self.send(page("Firmware-Update", "/update", block("PAGE_UPDATE")))
         elif p == "/config":
-            self.send(page(("Einstellungen", "Settings"), "/config", CONFIG_FORM + block("KCAN_CARD") + block("CONFIG_SCRIPT")))
+            self.send(page(("Einstellungen", "Settings"), "/config", config_form(LANG) + block("KCAN_CARD") + block("CONFIG_SCRIPT")))
         elif p == "/scan":
             self.send(json.dumps([{"s": "Garage", "r": -52, "e": 1}, {"s": "Zuhause", "r": -71, "e": 1},
                                   {"s": "Nachbar-5G", "r": -84, "e": 1}, {"s": "Garage", "r": -60, "e": 1},
@@ -270,17 +287,24 @@ def main():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path="/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
-        sfx = ("_en" if LANG else "") + ("_charging" if CHARGING else "")
-        shots = [("/", "web_status", 1000, True)] if (LANG or CHARGING) else [("/", "web_status", 1000, True), ("/", "web_mobile", 400, True),
-                 ("/config", "web_config", 1000, False), ("/dp", "web_diagnose", 1000, False), ("/mehr", "web_more", 1000, True)]
-        for path, name, w, full in shots:
+        sfx = ("_charging" if CHARGING else "") + ("_en" if LANG else "")
+        # Pfad, Name, Breite, Hoehe, Ausschnitt: True = ganze Seite, False = Fenster, "#id" = nur dieses Element
+        shots = [("/", "web_status", 1000, 900, True), ("/", "web_top", 1000, 760, False)]
+        if not CHARGING:
+            shots += [("/", "web_mobile", 400, 860, False), ("/config", "web_config", 1000, 900, False),
+                      ("/dp", "web_diagnose", 1000, 900, False), ("/mehr", "web_more", 1000, 900, False),
+                      ("/", "web_remote", 1000, 900, "#rc"), ("/config", "web_kcan", 1000, 900, "#kc")]
+        for path, name, w, h, full in shots:
             name += sfx
-            pg = br.new_page(viewport={"width": w, "height": 900}, device_scale_factor=1 if w > 500 else 2)
+            pg = br.new_page(viewport={"width": w, "height": h}, device_scale_factor=1 if w > 500 else 2)
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))   # JavaScript-Fehler = Seite kaputt
             pg.goto("http://127.0.0.1:8080" + path)
             pg.wait_for_timeout(2500)
-            pg.screenshot(path=str(ROOT / f"docs/{name}.png"), full_page=full)
+            if isinstance(full, str):
+                pg.locator(full).screenshot(path=str(ROOT / f"docs/{name}.png"))
+            else:
+                pg.screenshot(path=str(ROOT / f"docs/{name}.png"), full_page=full)
             print(f"docs/{name}.png")
             if errors:
                 print(f"FEHLER in {path}: {errors}")

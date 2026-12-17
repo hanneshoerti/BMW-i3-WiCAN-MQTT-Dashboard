@@ -31,7 +31,7 @@ done
 g++ -std=c++17 -O1 -DLV_CONF_INCLUDE_SIMPLE -I"$B" -I"$LVGL" -I"$LVGL/src" -include "$B/Arduino.h" \
   tools/render_dashboard.cpp $D/dashboard_ui.cpp $D/settings_ui.cpp $D/battery_widget.cpp $D/ui_lang.cpp $OBJ -o "$B/render"
 "$B/render" "$B"
-for n in parked drive charging details drive_en details_en; do
+for n in parked drive charging details parked_en drive_en charging_en details_en; do
   python3 - "$B/display_$n.raw" "docs/display_$n.png" <<'EOF'
 import sys
 from PIL import Image
