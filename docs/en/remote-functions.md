@@ -1,0 +1,121 @@
+# Remote functions with the K-CAN module
+
+**English** · [Deutsch](../fernfunktionen.md) · [Back to the overview](../../README.md)
+
+Lock, unlock, precondition and flash the lights from the web interface, MQTT and Home Assistant, without BMW's servers and without the app. This needs a second
+ESP32, permanently connected to the interior bus. It talks **only** to the main adapter on the OBD port, which stays the single interface to your
+network.
+
+<p align="center"><img src="../overview_en.svg" alt="Overview with the main adapter and the K-CAN module" width="820"></p>
+
+> [!WARNING]
+> The module **sends** on a vehicle bus. Use it at your own risk. The commands and the wiring were confirmed on a 2017 i3 94 Ah by actually sending
+> them. Other model years may differ.
+
+## Wiring
+
+The telematics unit sits under the rear seat. The interior CAN bus (K-CAN4) is available there too.
+
+<p align="center"><img src="../wiring_en.svg" alt="Wiring diagram: telematics plug, buck converter and WiCAN-USB" width="820"></p>
+
+| WiCAN-USB | Telematics plug (26 pins) | Wire color on the test car |
+|---|---|---|
+| CANH | Pin 5 | grey |
+| CANL | Pin 6 | black |
+| GND | Pin 14 or body ground | |
+| TR | **leave open** | (would add a termination resistor) |
+
+The original control unit stays plugged in, the module is connected in parallel. Check the pins in the wiring diagram and with a multimeter before connecting
+anything (car awake: CAN high slightly above 2.5 V, CAN low slightly below).
+
+**Power:** the WiCAN-USB needs **5 V over USB, permanently**, otherwise commands do not work while the car is parked. A USB socket that turns off with the car is
+not enough, and many power banks switch off at such a low current. For a permanent installation, use a 12 V to 5 V converter with a low idle current on permanent
+12 V (telematics plug pin 1), with its own fuse (1 A) close to the tap. This supply is a suggestion and has not been tested in long-term use yet.
+
+## Setup
+
+1. Update the **main adapter** to 1.12.2 or newer (*Update*, `bmw_i3_wican_ota.bin`).
+2. Recommended: set **your own hotspot password** (*Settings → Hotspot*, and on the display too). The default password is public. As long as it is in use, the web
+   interface only shows values on the `BMW-i3` hotspot. Remote commands, settings and updates then only work from your home Wi-Fi. Way out without home Wi-Fi:
+   briefly unplug the adapter, then everything is available on the hotspot for 10 minutes.
+3. Flash the **K-CAN module**: `bmw_i3_kcan_full.bin` over USB at address `0x0`, or `bmw_i3_kcan_ota.bin` through the update page of the firmware that is currently
+   on it.
+4. **Best paired before installing it:** power the module, then choose *Settings → K-CAN module → Pair* on the main adapter. The module can be paired for
+   10 minutes after it is switched on.
+
+   <img src="../web_kcan_en.png" alt="K-CAN module card in the settings" width="560">
+
+5. Install it. The status page now shows the **Remote functions** card. Open a door: if it shows up there, the wiring is correct.
+
+## Using it
+
+**Web interface:** the *Remote functions* card on the status page. *Unlock* has to be tapped twice.
+
+<img src="../web_remote_en.png" alt="Remote functions card on the status page" width="640">
+
+**MQTT** (prefix as configured, default `bmw_i3`). The topic names are German in both languages:
+
+| Topic | Meaning | Value |
+|---|---|---|
+| `bmw_i3/klimatisieren/set` | Start climate | `PRESS`, `ON`, `true` or `1` |
+| `bmw_i3/lichthupe/set` | Flash lights | same |
+| `bmw_i3/verriegeln/set` | Lock | same |
+| `bmw_i3/entriegeln/set` | Unlock | same |
+| `bmw_i3/verriegelung/set` | Lock or unlock | `LOCK` or `UNLOCK` |
+| `bmw_i3/verriegelung/state` | Lock state | `LOCKED`, `UNLOCKED` (also if only the driver door is unlocked), `None` = not known yet |
+| `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr` | Doors: front left, front right, rear left, rear right | `ON` = open |
+| `bmw_i3/klappe_vorn/state`, `klappe_hinten` | Front hood, tailgate | `ON` = open |
+| `bmw_i3/klimatisierung/state` | Preconditioning | `ON` = running |
+| `bmw_i3/kcan_modul/state` | Module | `ON` = reachable |
+| `bmw_i3/fernbefehl/state` | Last command and its result | e.g. `Lock: done` |
+
+Home Assistant creates the lock, the buttons and the sensors through discovery. In ioBroker, set for example `mqtt.0.bmw_i3.klimatisieren.set` to `true`. The adapter
+sets it back to `OFF` after every command.
+
+**Result:** *done* means the effect was seen on the bus (lock, lights, climate). *sent, effect not seen* means a control unit acknowledged the command, but no
+matching feedback came.
+
+All four commands were tested on a 2017 i3 94 Ah through the dashboard. Still unknown: the horn, switching the climate off, and unlocking all doors (the command
+unlocks the driver door).
+
+## Reachable while parked
+
+Without the module, the main adapter goes fully to sleep when the car is parked (Wi-Fi off). With the module it goes into **standby** instead: hotspot and CAN off, home
+Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly every 2 seconds and asks for commands, so a command takes a few seconds.
+
+- Below 12.2 V (adjustable) the adapter goes fully to sleep to protect the 12 V battery. The same happens after 30 minutes without home Wi-Fi. Commands then only
+  work again after the car has been awake once.
+- The standby current of the two devices has not been measured yet. Please keep an eye on `bordnetz` (12 V) for the first few days.
+- You can turn this off under *Settings → Remote functions → Reachable while asleep*.
+
+## Security
+
+- Every message is signed with HMAC-SHA256. A command is only valid for the one request from the module that it answers, so recording it and sending it again later
+  does nothing. The two devices agree on the key while pairing (Curve25519).
+- Old MQTT commands are never carried out later (retained messages, ioBroker after a restart).
+- The module sends nothing unless the car is in P.
+- Except for a command, the module only listens and cannot disturb the bus.
+- Anyone with access to your MQTT broker or home network can unlock the car. Protect the broker with a user and password, and set a password for the web
+  interface.
+
+## Troubleshooting
+
+| Message | Meaning |
+|---|---|
+| Module not reachable | No power, or the main adapter is fully asleep |
+| no reaction from the car | Nobody on the bus acknowledges: check the contact on CANH and CANL |
+| bus not readable | Traffic, but no valid messages: check the wiring |
+| blocked, not in P | Commands only work in P |
+
+**Updating the module without removing it:** *Settings → K-CAN module → Update module*. It opens its own Wi-Fi for 10 minutes, the password is shown next to it. If new
+firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.
+
+**Main adapter replaced or completely reflashed:** briefly disconnect the module from power. 30 seconds after switching it on, it can be paired again for a few
+minutes.
+
+**On a PC:** serial monitor (115200 baud), commands `status` and `entkoppeln` (unpair).
+
+## Thanks
+
+To **AgentiMi** from the BMW i3 community, who was the first to decode the remote commands on K-CAN4 and shared what he found: the commands for lock, unlock and climate,
+the meaning of the status messages and the plug pinout.

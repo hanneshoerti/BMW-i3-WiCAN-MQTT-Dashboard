@@ -10,7 +10,8 @@ OUT="${1:-}"
 B="${BUILD:-$(mktemp -d)}"
 D=dashboard/BMW_i3_Dashboard_4Zoll
 mkdir -p "$B/lv"
-sed -E 's/(#define LV_MEM_SIZE ).*/\1(512U * 1024U)/' "$LV_CONF" > "$B/lv_conf.h"   # 64-Bit-Zeiger brauchen mehr
+# 64-Bit-Zeiger brauchen mehr Speicher, und am PC gibt es kein PSRAM
+sed -E -e 's/(#define LV_MEM_SIZE ).*/\1(512U * 1024U)/' -e '/#define LV_MEM_POOL_(INCLUDE|ALLOC)/d' "$LV_CONF" > "$B/lv_conf.h"
 cat > "$B/Arduino.h" <<'EOF'
 #pragma once
 #include <string>
@@ -31,7 +32,8 @@ python3 - "$B" "$OUT" <<'EOF'
 import glob, os, sys
 from PIL import Image
 b, out = sys.argv[1], sys.argv[2]
-docs = "drive charging trip battery tires settings drive_en".split()
+docs = "drive charging trip battery tires settings".split()
+docs += [n + "_en" for n in docs]
 for f in sorted(glob.glob(b + "/*.raw")):
     n = os.path.basename(f)[:-4]
     if not out and n not in docs:

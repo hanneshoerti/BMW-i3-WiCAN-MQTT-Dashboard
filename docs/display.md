@@ -1,0 +1,62 @@
+# Display im Auto
+
+[English](en/display.md) · **Deutsch** · [Zurück zur Übersicht](../README.de.md)
+
+Ein kleines Display zeigt die Werte live im Auto. Es verbindet sich mit dem Hotspot des WiCAN und braucht sonst kein WLAN. Die Sprache übernimmt es vom
+WiCAN.
+
+| | 1,8 Zoll | 4 Zoll |
+|---|---|---|
+| Gerät | Waveshare **ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2) | Waveshare **ESP32-S3-Touch-LCD-4**, V3 oder V4 |
+| Auflösung | 368 × 448 | 480 × 480 |
+| Datei | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+
+> [!NOTE]
+> Die Firmware für das 4-Zoll-Display ist noch nicht auf echter Hardware getestet.
+
+## Flashen
+
+Die Datei aus dem neuesten [Release](../../../releases/latest) laden und in Chrome oder Edge mit dem
+[Espressif Web-Flasher](https://espressif.github.io/esptool-js/) an Adresse `0x0` schreiben.
+
+Die fertigen Dateien erwarten den Hotspot `BMW-i3` mit dem Passwort `i3dashboard`. Wer Name oder Passwort geändert hat, trägt beides in
+[`dashboard_config.h`](../dashboard/BMW_i3_Dashboard/dashboard_config.h) ein (gilt für beide Displays) und baut das Display selbst, siehe
+[bauen.md](bauen.md#displays).
+
+Wer in der Weboberfläche eine **API-PIN** setzt, trägt dieselbe PIN am Display ein.
+
+## 4 Zoll
+
+| Fahren | Laden | Fahrt |
+|---|---|---|
+| <img src="display4_drive.png" width="240" alt="Fahren"> | <img src="display4_charging.png" width="240" alt="Laden"> | <img src="display4_trip.png" width="240" alt="Fahrt"> |
+| **Akku** | **Reifen** | **Einstellungen** |
+| <img src="display4_battery.png" width="240" alt="Akku"> | <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
+
+- **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung und Restzeit.
+- **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.
+- **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
+- **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen.
+- **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht.
+- Schläft das Auto oder fehlt der WiCAN, geht das Display nach 5 Minuten aus. Antippen schaltet es wieder ein.
+
+Die Version (V3 oder V4) erkennt die Firmware beim Start. **Die V4 ist die bessere Wahl:**
+
+| | V3 | V4 |
+|---|---|---|
+| Helligkeit | Backlight nur an/aus, gedimmt wird der Bildinhalt | Backlight dimmbar |
+| Versorgung | **USB 5 V.** Am 7–36-V-Eingang fällt laut Waveshare ohne Akku der Touch aus | USB 5 V oder Schraubklemme |
+
+## 1,8 Zoll
+
+| Standheizung | Fahrt | Laden | Details |
+|---|---|---|---|
+| <img src="display_parked.png" width="180" alt="Standheizung"> | <img src="display_drive.png" width="180" alt="Fahrt"> | <img src="display_charging.png" width="180" alt="Laden"> | <img src="display_details.png" width="180" alt="Details"> |
+
+- Leistung mit Balken (rot = Entnahme, grün = Laden und Rekuperation), 4× pro Sekunde
+- Ladezustand, Reichweite, Batterietemperatur mit Ampel, Außentemperatur, 12-V-Bordnetz
+- Beim Laden: Restzeit und Ladeleistung
+- **BOOT-Taster:** Detailseite mit SOH, Kapazität, Zellen, WLAN, API-PIN, Helligkeit und Nachlaufzeit
+- **Nachlaufzeit:** Fällt die USB-Versorgung weg, schaltet sich das Display nach 0 bis 5 Minuten ab
+
+*Alle Bilder wurden am PC mit Beispielwerten erzeugt.*

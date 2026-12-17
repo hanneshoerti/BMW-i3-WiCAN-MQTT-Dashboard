@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" role="img">
+<title>Wiring of the K-CAN module to the telematics plug</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa4b1"/></marker></defs>
+<rect width="960" height="420" rx="16" fill="#16191d"/>
+<rect x="24" y="24" width="250" height="372" rx="12" fill="#1d2126" stroke="#3a424d" stroke-width="1.5"/>
+<text x="149" y="54" fill="#e9edf2" font-size="16" text-anchor="middle" font-weight="700">Telematics plug</text>
+<text x="149" y="74" fill="#9aa4b1" font-size="12.5" text-anchor="middle">26 pins, stays plugged in</text>
+<circle cx="238" cy="112" r="17" fill="#16191d" stroke="#e5534b" stroke-width="2.5"/>
+<text x="238" y="117" fill="#e9edf2" font-size="14" text-anchor="middle" font-weight="700">1</text>
+<text x="210" y="117" fill="#e9edf2" font-size="13" text-anchor="end">12 V permanent</text>
+<circle cx="238" cy="176" r="17" fill="#16191d" stroke="#b08968" stroke-width="2.5"/>
+<text x="238" y="181" fill="#e9edf2" font-size="14" text-anchor="middle" font-weight="700">14</text>
+<text x="210" y="181" fill="#e9edf2" font-size="13" text-anchor="end">Ground</text>
+<circle cx="238" cy="262" r="17" fill="#16191d" stroke="#b9c0c9" stroke-width="2.5"/>
+<text x="238" y="267" fill="#e9edf2" font-size="14" text-anchor="middle" font-weight="700">5</text>
+<text x="210" y="267" fill="#e9edf2" font-size="13" text-anchor="end">K-CAN4 High</text>
+<circle cx="238" cy="320" r="17" fill="#16191d" stroke="#6d7785" stroke-width="2.5"/>
+<text x="238" y="325" fill="#e9edf2" font-size="14" text-anchor="middle" font-weight="700">6</text>
+<text x="210" y="325" fill="#e9edf2" font-size="13" text-anchor="end">K-CAN4 Low</text>
+<text x="149" y="374" fill="#9aa4b1" font-size="12" text-anchor="middle">Verify the pins first</text>
+<rect x="440" y="88" width="180" height="112" rx="12" fill="#1d2126" stroke="#3a424d" stroke-width="1.5"/>
+<text x="530" y="116" fill="#e9edf2" font-size="14.5" text-anchor="middle" font-weight="700">Buck converter</text>
+<text x="530" y="137" fill="#e9edf2" font-size="13" text-anchor="middle">12 V to 5 V</text>
+<text x="530" y="159" fill="#9aa4b1" font-size="12.5" text-anchor="middle">low idle current</text>
+<rect x="700" y="88" width="236" height="308" rx="12" fill="#1d2126" stroke="#57d98a" stroke-width="2"/>
+<text x="818" y="120" fill="#57d98a" font-size="16" text-anchor="middle" font-weight="700">MeatPi WiCAN-USB</text>
+<text x="818" y="140" fill="#9aa4b1" font-size="12.5" text-anchor="middle">BMW_i3_KCAN firmware</text>
+<rect x="692" y="154" width="58" height="26" rx="6" fill="#16191d" stroke="#9aa4b1"/>
+<text x="721" y="172" fill="#e9edf2" font-size="12.5" text-anchor="middle">USB-C</text>
+<rect x="692" y="206" width="58" height="28" rx="6" fill="#16191d" stroke="#9aa4b1"/>
+<text x="721" y="225" fill="#e9edf2" font-size="13" text-anchor="middle" font-weight="700">GND</text>
+<rect x="692" y="248" width="58" height="28" rx="6" fill="#16191d" stroke="#9aa4b1"/>
+<text x="721" y="267" fill="#e9edf2" font-size="13" text-anchor="middle" font-weight="700">CANH</text>
+<rect x="692" y="306" width="58" height="28" rx="6" fill="#16191d" stroke="#9aa4b1"/>
+<text x="721" y="325" fill="#e9edf2" font-size="13" text-anchor="middle" font-weight="700">CANL</text>
+<rect x="692" y="348" width="58" height="28" rx="6" fill="#16191d" stroke="#f0a03c"/>
+<text x="721" y="367" fill="#e9edf2" font-size="13" text-anchor="middle" font-weight="700">TR</text>
+<text x="764" y="367" fill="#f0a03c" font-size="13" text-anchor="start">leave open</text>
+<path d="M255,112 H440" fill="none" stroke="#e5534b" stroke-width="3"/>
+<rect x="318" y="101" width="58" height="22" rx="4" fill="#16191d" stroke="#e5534b" stroke-width="2"/>
+<text x="347" y="117" fill="#e9edf2" font-size="12.5" text-anchor="middle" font-weight="700">1 A</text>
+<text x="347" y="92" fill="#9aa4b1" font-size="12.5" text-anchor="middle">Fuse</text>
+<path d="M255,176 H440" fill="none" stroke="#b08968" stroke-width="3"/>
+<circle cx="400" cy="176" r="4.5" fill="#b08968"/>
+<path d="M400,176 V220 H692" fill="none" stroke="#b08968" stroke-width="3"/>
+<path d="M620,167 H692" fill="none" stroke="#4d94ff" stroke-width="3"/>
+<text x="656" y="157" fill="#9aa4b1" font-size="12.5" text-anchor="middle">5 V</text>
+<path d="M255,262 H692" fill="none" stroke="#b9c0c9" stroke-width="3"/>
+<path d="M255,320 H692" fill="none" stroke="#6d7785" stroke-width="3"/>
+<text x="480" y="254" fill="#9aa4b1" font-size="12.5" text-anchor="middle">grey on the test car</text>
+<text x="480" y="312" fill="#9aa4b1" font-size="12.5" text-anchor="middle">black on the test car</text>
+<text x="480" y="354" fill="#9aa4b1" font-size="12.5" text-anchor="middle">tap in parallel, do not cut anything</text>
+</svg>

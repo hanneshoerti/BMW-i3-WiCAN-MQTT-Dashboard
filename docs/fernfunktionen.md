@@ -1,22 +1,22 @@
 # Fernfunktionen mit dem K-CAN-Modul
 
+[English](en/remote-functions.md) · **Deutsch** · [Zurück zur Übersicht](../README.de.md)
+
 Verriegeln, Entriegeln, Klimatisieren und Lichthupe über Weboberfläche, MQTT und Home Assistant, ohne BMW-Server und
 ohne App. Dafür sitzt ein zweiter ESP32 fest am Innenraum-Bus. Er redet **nur** mit dem Haupt-Adapter am OBD-Stecker,
 der bleibt die einzige Schnittstelle ins Netzwerk.
 
-```
-Handy / Home Assistant / ioBroker
-        │  WLAN, MQTT
-Haupt-Adapter (WiCAN-OBD, Firmware BMW_i3_WiCAN)  ── OBD-Buchse, Diagnose-CAN
-        │  ESP-NOW: direkter Funk, jede Nachricht unterschrieben
-K-CAN-Modul (WiCAN-USB, Firmware BMW_i3_KCAN)     ── K-CAN4 am Telematik-Stecker, unter der Rücksitzbank
-```
+<p align="center"><img src="overview.svg" alt="Aufbau mit Haupt-Adapter und K-CAN-Modul" width="820"></p>
 
 > [!WARNING]
 > Das Modul **sendet** auf einem Fahrzeugbus. Nutzung auf eigene Gefahr. Befehle und Anschluss sind an einem i3 94 Ah
 > (2017) durch Senden bestätigt, andere Baujahre können abweichen.
 
 ## Anschluss
+
+Die Telematik-Einheit sitzt unter der Rücksitzbank. Dort liegt auch der CAN-Bus des Innenraums (K-CAN4).
+
+<p align="center"><img src="wiring.svg" alt="Anschlussplan: Telematik-Stecker, Spannungswandler und WiCAN-USB" width="820"></p>
 
 | WiCAN-USB | Telematik-Stecker (26-polig) | Farbe am Testfahrzeug |
 |---|---|---|
@@ -31,7 +31,7 @@ dem Multimeter prüfen (Auto wach: CAN-High etwas über, CAN-Low etwas unter 2,5
 **Versorgung:** Der WiCAN-USB braucht **5 V über USB, und zwar dauerhaft**, sonst gehen im Stand keine Befehle.
 Eine USB-Buchse, die mit dem Auto abschaltet, reicht nicht, und viele Powerbanks schalten bei so wenig Strom ab. Für den festen
 Einbau also ein Spannungswandler 12 V auf 5 V mit kleinem Eigenverbrauch an Dauerplus (Telematik-Stecker Pin 1), mit eigener
-Sicherung (1 A) nahe am Abgriff.
+Sicherung (1 A) nahe am Abgriff. Diese Versorgung ist ein Vorschlag und im Dauerbetrieb noch nicht erprobt.
 
 ## Einrichten
 
@@ -43,12 +43,16 @@ Sicherung (1 A) nahe am Abgriff.
    Firmware, die gerade drauf ist.
 4. **Am besten vor dem Einbau koppeln:** Modul mit Strom versorgen, im Haupt-Adapter *Einstellungen → K-CAN-Modul → Koppeln*. Das Modul ist 10 Minuten
    nach dem Einschalten koppelbar.
+   <img src="web_kcan.png" alt="Karte K-CAN-Modul in den Einstellungen" width="560">
+
 5. Einbauen. Auf der Statusseite erscheint die Karte **Fernfunktionen**. Bei offener Tür muss sie dort stehen, dann stimmt der
    Anschluss.
 
 ## Bedienen
 
-<img src="web_fernfunktionen.png" alt="Karte Fernfunktionen auf der Statusseite" width="640">
+**Weboberfläche:** Karte *Fernfunktionen* auf der Statusseite. *Entriegeln* muss man zweimal antippen.
+
+<img src="web_remote.png" alt="Karte Fernfunktionen auf der Statusseite" width="640">
 
 **MQTT** (Präfix wie eingestellt, Standard `bmw_i3`):
 

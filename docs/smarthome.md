@@ -1,5 +1,7 @@
 # Home Assistant und ioBroker
 
+[English](en/smart-home.md) · **Deutsch** · [Zurück zur Übersicht](../README.de.md)
+
 ## Home Assistant
 
 Voraussetzung: MQTT-Integration mit einem Broker (z. B. das Add-on „Mosquitto broker“).
@@ -30,7 +32,7 @@ cards:
     severity: { green: 50, yellow: 20, red: 0 }
   - type: entities
     entities:
-      - entity: sensor.bmw_i3_reichweite
+      - entity: sensor.bmw_i3_reichweite_max_eco_pro
       - entity: binary_sensor.bmw_i3_ladt
       - entity: sensor.bmw_i3_ac_ladeleistung
       - entity: sensor.bmw_i3_ladeende
@@ -59,6 +61,29 @@ actions:
       message: "BMW i3 hat 80 % erreicht"
 ```
 
+### Beispiel-Automation: morgens vorheizen
+
+Braucht das [K-CAN-Modul](fernfunktionen.md).
+
+```yaml
+alias: i3 vorheizen
+triggers:
+  - trigger: time
+    at: "06:45:00"
+conditions:
+  - condition: time
+    weekday: [mon, tue, wed, thu, fri]
+  - condition: numeric_state
+    entity_id: sensor.bmw_i3_aussentemperatur
+    below: 5
+actions:
+  - action: button.press
+    target:
+      entity_id: button.bmw_i3_klimatisieren
+```
+
+Die Außentemperatur ist der letzte Wert vom Auto. Nach einer langen Standzeit ist ein eigener Außensensor genauer.
+
 ## ioBroker
 
 1. Adapter **MQTT Broker/Client** (`mqtt.0`) installieren:
@@ -78,5 +103,5 @@ actions:
 | `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
 | `mqtt.0.bmw_i3.klimatisieren.set` | auf `true` setzen = Klimatisieren (nur mit K-CAN-Modul, siehe [fernfunktionen.md](fernfunktionen.md)) |
 
-Alle Topics: siehe README, Abschnitt „MQTT-Topics“. Die Schlüssel sind dieselben wie im früheren
+Alle Topics: siehe [messwerte.md](messwerte.md). Die Schlüssel sind dieselben wie im früheren
 ioBroker-Skript (`soc`, `spannung`, `strom`, `soh`, …), Visualisierungen lassen sich also leicht umstellen.

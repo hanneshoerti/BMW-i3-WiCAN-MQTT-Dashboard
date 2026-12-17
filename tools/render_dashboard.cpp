@@ -118,10 +118,14 @@ int main(int argc, char **argv) {
   ui_set_lang(1);
   dashboard_refresh_lang();
   settings_ui_refresh_lang();
+  settings_ui_set_data(&d);
   render((out + "/display_details_en.raw").c_str());
   settings_ui_toggle();
-  f.out_t = V(-18.5f);   // breitester Fall fuer die Fusszeile
   dashboard_set_data(&f);
   render((out + "/display_drive_en.raw").c_str());
+  dashboard_set_data(&c);
+  render((out + "/display_charging_en.raw").c_str());
+  dashboard_set_data(&d);
+  render((out + "/display_parked_en.raw").c_str());
   return 0;
 }
