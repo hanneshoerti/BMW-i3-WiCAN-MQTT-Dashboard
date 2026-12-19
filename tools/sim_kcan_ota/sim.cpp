@@ -78,6 +78,7 @@ bool modul_command(uint8_t cmd, uint32_t id) {
   return true;
 }
 void modul_fill(KpPoll &p) { p.cmd_id = m_id; p.cmd = m_cmd; p.result = m_res; }
+void modul_fill_clock(KpClock &c) { c.dlc = 8; const uint8_t r[8] = { 21, 16, 5, 19, 0xC2, 0xEA, 0x07, 0 }; memcpy(c.raw, r, 8); c.age_s = 1; }
 void modul_result_seen(uint32_t) {}
 void modul_idle() {}
 bool modul_active() { return true; }
@@ -179,6 +180,11 @@ int main() {
   printf("Dauer %u ms, Fehler: %s\n", millis() - t0, err.c_str());
   check(ok == 1 && g_restarts == 2, "Update nach Abbruch, 20 % Verlust: eingespielt");
 
+  {
+    KcanInfo k;
+    kcan_info(k);
+    check(k.clk_have && k.clk.dlc == 8 && k.clk.raw[0] == 21 && k.clk_age_ms != UINT32_MAX, "Uhrzeit 0x2F8 kommt beim Haupt-Adapter an");
+  }
   printf("%d Fehler\n", fails);
   g_stop = true;
   fflush(stdout);

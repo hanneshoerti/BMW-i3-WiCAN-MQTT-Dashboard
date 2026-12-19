@@ -665,6 +665,30 @@ static String kcan_json() {
     j += ",\"c\":" + String(k.cmd) + ",\"r\":" + String(k.result) + ",\"a\":" + String(k.cmd_age_ms);
     j += ",\"ct\":\"" + String(kcan_cmd_name(k.cmd)) + "\",\"rt\":\"" + String(kcan_result_text(k.result)) + "\"";
   }
+  // Uhrzeit des Autos (0x2F8), zum Pruefen: ck = Datum/Zeit oder 0 (unplausibel), cr = Rohbytes, ca = Alter in s
+  // Fehlt ck ganz, schickt das Modul noch keine Uhrzeit (vor 1.12.11). cr leer = 0x2F8 noch nie gesehen.
+  if (k.clk_have) {
+    char raw[25] = "";
+    for (int i = 0; i < k.clk.dlc && i < 8; i++) snprintf(raw + strlen(raw), sizeof(raw) - strlen(raw), i ? " %02X" : "%02X", k.clk.raw[i]);
+    KpTime t;
+    if (kp_clock_decode(k.clk.raw, k.clk.dlc, t)) {
+      char b[24];
+      snprintf(b, sizeof(b), "[%u,%u,%u,%u,%u,%u]", t.year, t.mon, t.day, t.hour, t.min, t.sec);
+      j += ",\"ck\":" + String(b);
+    } else {
+      j += ",\"ck\":0";
+    }
+    j += ",\"cr\":\"" + String(raw) + "\"";
+    j += ",\"ca\":" + (k.clk_age_ms == UINT32_MAX ? String("null") : String(k.clk_age_ms / 1000));
+  }
+  if (net_time_valid()) {
+    time_t now = time(nullptr);
+    struct tm lt;
+    localtime_r(&now, &lt);
+    char b[24];
+    snprintf(b, sizeof(b), "[%d,%d,%d,%d,%d,%d]", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec);
+    j += ",\"nt\":" + String(b);
+  }
   j += "}";
   return j;
 }

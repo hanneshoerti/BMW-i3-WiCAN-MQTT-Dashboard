@@ -46,6 +46,18 @@ static void test_proto() {
   // Ein Paket laesst sich nicht als anderer Typ verwenden, und alles passt in ein ESP-NOW-Paket
   CHECK(sizeof(KpPoll) != sizeof(KpRsp) && sizeof(KpPairReq) != sizeof(KpPairRsp));
   CHECK(sizeof(KpPoll) <= 250 && sizeof(KpPairReq) <= 250 && sizeof(KpPairRsp) <= 250);
+  {
+    // POLL mit Uhrzeit (ab 1.12.11): beide Laengen gueltig, gemeinsamer Teil gleich
+    KpPollClk pc = {};
+    kp_head(pc.h, KP_POLL);
+    pc.seq = 7;
+    pc.clk.dlc = 8;
+    kp_sign(k1, &pc, sizeof(pc));
+    CHECK(kp_type((uint8_t *)&pc, sizeof(pc)) == KP_POLL && kp_verify(k1, &pc, sizeof(pc)));
+    CHECK(((KpPoll *)&pc)->seq == 7);
+    CHECK(kp_type((uint8_t *)&pc, sizeof(pc) - 1) == 0);
+    CHECK(sizeof(KpPollClk) != sizeof(KpRsp) && sizeof(KpPollClk) != sizeof(KpOtaReq) && sizeof(KpPollClk) != sizeof(KpPairReq));
+  }
 
   // Update ueber Funk: Pakete passen, sind eindeutig und unterschrieben
   {
@@ -220,6 +232,17 @@ static void test_car() {
   const uint8_t fl[8] = { 0x60, 0xF1, 0x01, 0x02, 0x00, 0xFF, 0xFF, 0xFF };
   CHECK(car_command_frame(KC_FLASH, f) && f.id == 0x5E1 && f.dlc == 8 && !memcmp(f.data, fl, 8));
   CHECK(!car_command_frame(KC_NONE, f));
+
+  // Uhrzeit (0x2F8): roh merken, 19.12.2026 21:16:05
+  Car u;
+  CHECK(!u.clk_ms);
+  CHECK(!car_on_frame(u, { 0x2F8, 8, { 21, 16, 5, 19, 0xC2, 0xEA, 0x07, 0xF2 } }, 70) && u.clk_ms == 70 && u.clk_dlc == 8);
+  KpTime t;
+  CHECK(kp_clock_decode(u.clk, u.clk_dlc, t) && t.year == 2026 && t.mon == 12 && t.day == 19 && t.hour == 21 && t.min == 16 && t.sec == 5);
+  CHECK(!kp_clock_decode(u.clk, 6, t));                                                    // zu kurz
+  const uint8_t bad1[8] = { 25, 0, 0, 1, 0x10, 0xEA, 0x07 }, bad2[8] = { 1, 2, 3, 1, 0x00, 0xEA, 0x07 },
+                bad3[8] = { 1, 2, 3, 1, 0x10, 0xFF, 0xFF };
+  CHECK(!kp_clock_decode(bad1, 8, t) && !kp_clock_decode(bad2, 8, t) && !kp_clock_decode(bad3, 8, t));
 }
 
 int main() {

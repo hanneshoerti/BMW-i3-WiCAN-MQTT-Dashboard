@@ -14,6 +14,7 @@
 #define ID_LIGHTS    0x21A   // Aussenlicht
 #define ID_GEAR      0x3F9   // Fahrstufe
 #define ID_CLIM_ST   0x2F0   // Status der Standklimatisierung (aus eigenem Mitschnitt, vermutet)
+#define ID_CLOCK     0x2F8   // Uhrzeit und Datum (aus eigenem Mitschnitt, vermutet)
 
 bool car_command_frame(uint8_t cmd, CarFrame &f) {
   static const struct { uint8_t cmd; CarFrame f; } CMDS[] = {
@@ -71,6 +72,11 @@ bool car_on_frame(Car &c, const CarFrame &f, uint32_t now) {
       if (f.dlc < 1) return false;
       c.lights_on = f.data[0] & 0x05;
       c.lights_ms = now;
+      return false;
+    case ID_CLOCK:
+      c.clk_dlc = f.dlc > 8 ? 8 : f.dlc;
+      for (int i = 0; i < 8; i++) c.clk[i] = i < c.clk_dlc ? f.data[i] : 0;
+      c.clk_ms = now;
       return false;
     case ID_GEAR:
       if (f.dlc < 7) return false;

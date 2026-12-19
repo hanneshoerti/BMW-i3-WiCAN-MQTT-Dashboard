@@ -25,7 +25,7 @@ uint8_t kp_type(const uint8_t *d, size_t len) {
   switch (d[4]) {
     case KP_PAIR_REQ: return len == sizeof(KpPairReq) ? KP_PAIR_REQ : 0;
     case KP_PAIR_RSP: return len == sizeof(KpPairRsp) ? KP_PAIR_RSP : 0;
-    case KP_POLL:     return len == sizeof(KpPoll) ? KP_POLL : 0;
+    case KP_POLL:     return len == sizeof(KpPoll) || len == sizeof(KpPollClk) ? KP_POLL : 0;
     case KP_RSP:      return len == sizeof(KpRsp) ? KP_RSP : 0;
     case KP_OTA_REQ:  return len == sizeof(KpOtaReq) ? KP_OTA_REQ : 0;
     case KP_OTA_DATA: return len == sizeof(KpOtaData) && ((const KpOtaData *)d)->len <= KP_OTA_CHUNK ? KP_OTA_DATA : 0;
@@ -136,4 +136,16 @@ void kp_maint_password(const uint8_t key[KP_KEY_LEN], char out[11]) {
   hmac(key, KP_KEY_LEN, (const uint8_t *)"wartung", 7, t);
   for (int i = 0; i < 10; i++) out[i] = AB[t[i] % (sizeof(AB) - 1)];
   out[10] = 0;
+}
+
+bool kp_clock_decode(const uint8_t *raw, uint8_t dlc, KpTime &t) {
+  if (dlc < 7) return false;
+  t.hour = raw[0];
+  t.min = raw[1];
+  t.sec = raw[2];
+  t.day = raw[3];
+  t.mon = raw[4] >> 4;
+  t.year = (uint16_t)(raw[5] | (raw[6] << 8));
+  return t.hour < 24 && t.min < 60 && t.sec < 60 && t.day >= 1 && t.day <= 31 && t.mon >= 1 && t.mon <= 12 &&
+         t.year >= 2000 && t.year <= 2099;
 }

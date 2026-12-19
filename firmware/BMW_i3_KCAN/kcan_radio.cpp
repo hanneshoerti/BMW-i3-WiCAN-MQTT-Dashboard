@@ -36,6 +36,7 @@ static uint32_t s_boot = 0, s_seq = 0;
 static uint32_t s_last_ok = 0, s_last_poll = 0, s_last_sweep = 0, s_last_pair = 0;
 static bool s_soon = false;
 static uint8_t s_react_s = 2;
+static bool s_clock_ok = false;   // Haupt-Adapter versteht KpPollClk (KM_CLOCK in seiner Antwort)
 
 // Koppeln: neuer Schluessel gilt erst, wenn eine damit unterschriebene Antwort kam
 static uint8_t s_priv[32], s_pub[32];
@@ -177,18 +178,22 @@ static void set_channel(uint8_t ch) {
 static bool poll_once(uint8_t ch, const uint8_t *mac, const uint8_t *key) {
   set_channel(ch);
   set_peer(mac);
-  KpPoll p = {};
+  // Mit Uhrzeit nur, wenn der Haupt-Adapter das laengere Paket kennt. Bis dahin wie bisher.
+  uint8_t pb[sizeof(KpPollClk)] = {};
+  KpPoll &p = *(KpPoll *)pb;
+  const size_t plen = s_clock_ok ? sizeof(KpPollClk) : sizeof(KpPoll);
   kp_head(p.h, KP_POLL);
   p.boot = s_boot;
   p.seq = ++s_seq;
   esp_fill_random(p.nonce, sizeof(p.nonce));
   modul_fill(p);
   strlcpy(p.fw, FW_VERSION, sizeof(p.fw));
-  kp_sign(key, &p, sizeof(p));
+  if (s_clock_ok) modul_fill_clock(((KpPollClk *)pb)->clk);
+  kp_sign(key, pb, plen);
 
   s_rx_new = false;
   s_tx_state = 0;
-  if (esp_now_send(mac, (const uint8_t *)&p, sizeof(p)) != ESP_OK) return false;
+  if (esp_now_send(mac, pb, plen) != ESP_OK) return false;
   uint32_t t0 = millis();
   while (s_tx_state == 0 && millis() - t0 < 40) { modul_idle(); delay(1); }
   if (s_tx_state != 1) return false;
@@ -203,6 +208,7 @@ static bool poll_once(uint8_t ch, const uint8_t *mac, const uint8_t *key) {
         if (p.result > KR_RUNNING) modul_result_seen(p.cmd_id);
         if (r.cmd != KC_NONE) modul_command(r.cmd, r.cmd_id);
         set_react(kp_react_s(r.flags));
+        s_clock_ok = (r.flags & KM_CLOCK) != 0;
         return true;
       }
     }

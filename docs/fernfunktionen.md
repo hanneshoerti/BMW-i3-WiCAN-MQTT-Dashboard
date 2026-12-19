@@ -131,8 +131,13 @@ Zugriff darauf (Gruppe `dialout`). Kommt trotzdem keine Verbindung zustande: Die
 **Haupt-Adapter getauscht oder komplett neu geflasht:** Modul kurz vom Strom trennen. 30 Sekunden nach dem Einschalten ist es für
 einige Minuten neu koppelbar.
 
+**Uhrzeit des Autos (Test, ab 1.12.11):** Das Modul liest die Uhrzeit mit, die das Auto am K-CAN verschickt (Nachricht 0x2F8), und
+meldet sie dem Haupt-Adapter. Unter *Einstellungen → K-CAN-Modul* stehen sie entschlüsselt, als Rohbytes und daneben die Uhr des
+Haupt-Adapters (NTP). Bisher wird damit nur geprüft, ob die Zuordnung der Bytes stimmt. Die Uhr des Adapters wird damit noch nicht gestellt.
+Braucht Haupt-Adapter und Modul ab 1.12.11 und ein waches Auto.
+
 **Am PC:** Serieller Monitor (115200 Baud) am USB-C des Moduls. Ab Modul-Firmware 1.12.8 erscheint dort das Protokoll (vorher war es über
-diesen Anschluss nicht zu sehen). Befehle: `status`, `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste
+diesen Anschluss nicht zu sehen). Befehle: `status` (auch mit der Uhrzeit aus 0x2F8), `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste
 Eingabe, den Befehl dann noch einmal schicken. Danach bleibt es 2 Minuten wach. Beim Öffnen des Monitors kann das Modul neu starten.
 
 ## Danke

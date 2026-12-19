@@ -275,6 +275,13 @@ static const TrEntry TR[] = {
   { "kc_asleep",    "schläft",                    "asleep" },
   { "kc_frames",    "Nachrichten",                "messages" },
   { "kc_errs",      "Fehler",                     "errors" },
+  { "kc_clk",       "Uhr des Autos (0x2F8)",      "Car clock (0x2F8)" },
+  { "kc_clk_raw",   "0x2F8 roh",                  "0x2F8 raw" },
+  { "kc_clk_own",   "Uhr des Adapters (NTP)",     "Adapter clock (NTP)" },
+  { "kc_clk_old",   "erst ab Modul-Firmware 1.12.11", "from module firmware 1.12.11" },
+  { "kc_clk_none",  "noch nicht gesehen (Auto wecken)", "not seen yet (wake the car)" },
+  { "kc_clk_bad",   "nicht plausibel",            "not plausible" },
+  { "kc_clk_unk",   "unbekannt",                  "unknown" },
 };
 
 static const char *lookup(const char *key, size_t len) {

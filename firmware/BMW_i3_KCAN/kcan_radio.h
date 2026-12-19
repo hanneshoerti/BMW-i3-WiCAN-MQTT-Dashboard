@@ -26,6 +26,7 @@ void radio_maint_password(char out[11]);
 // vom Hauptprogramm
 bool modul_command(uint8_t cmd, uint32_t id);   // neuer Befehl
 void modul_fill(KpPoll &p);                     // Zustand + Ergebnis eintragen
+void modul_fill_clock(KpClock &c);              // Uhrzeit des Autos (0x2F8) eintragen
 void modul_result_seen(uint32_t id);            // Haupt-Adapter hat das Ergebnis bekommen
 void modul_idle();                              // beim Warten weiterarbeiten (CAN leeren)
 bool modul_active();                            // Auto wach oder Befehl laeuft -> schnell melden
