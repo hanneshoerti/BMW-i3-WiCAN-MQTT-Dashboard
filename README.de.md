@@ -67,6 +67,10 @@ Die Dateien hängen am neuesten [Release](../../releases/latest):
 Faustregel: **`_full.bin` per USB, `_ota.bin` über eine Weboberfläche.** Eine `_ota.bin` per USB lässt das Gerät neu starten, bis die `_full.bin`
 nachgeflasht ist.
 
+> [!WARNING]
+> Eine `_full.bin` löscht alle Einstellungen des Geräts: beim Haupt-Adapter WLAN, MQTT, Passwörter und die Kopplung mit dem K-CAN-Modul, beim
+> K-CAN-Modul die Kopplung (danach neu koppeln), beim Display Helligkeit und PIN. Ein Update über die Weboberfläche behält alles.
+
 ### Variante A: über die Weboberfläche (empfohlen)
 
 1. Mit dem WiCAN verbinden und seine Weboberfläche öffnen.

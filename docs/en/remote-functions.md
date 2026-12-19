@@ -39,7 +39,7 @@ not enough, and many power banks switch off at such a low current. For a permane
    interface only shows values on the `BMW-i3` hotspot. Remote commands, settings and updates then only work from your home Wi-Fi. Way out without home Wi-Fi:
    briefly unplug the adapter, then everything is available on the hotspot for 10 minutes.
 3. Flash the **K-CAN module**: `bmw_i3_kcan_full.bin` over USB at address `0x0`, or `bmw_i3_kcan_ota.bin` through the update page of the firmware that is currently
-   on it.
+   on it. The `_full.bin` erases an existing pairing, so pair it again afterwards (step 4).
 4. **Best paired before installing it:** power the module, then choose *Settings → K-CAN module → Pair* on the main adapter. The module can be paired for
    10 minutes after it is switched on.
 
@@ -117,21 +117,25 @@ check them, briefly disconnect the module from power.
 main adapter sends it to the module by radio. This takes one to two minutes and also works while the car is parked. Every piece is signed with the pairing key. The
 module only switches to the new firmware once it is complete, the checksum is right and it is marked as firmware for the K-CAN module. Otherwise the old one stays.
 
-- This works from module firmware 1.12.5. Flash older modules once over USB with `bmw_i3_kcan_full.bin` at address `0x0` (see below).
+- This works from module firmware 1.12.5. Flash older modules once over USB with `bmw_i3_kcan_full.bin` at address `0x0` (see below) and pair them
+  again afterwards.
 - Fallback: *Settings → K-CAN module → Open maintenance Wi-Fi*. The module then opens its own Wi-Fi for 10 minutes, the password is shown next to it. This
   only works from module firmware 1.12.7, before that the Wi-Fi never came up.
 
-**Flashing the module over USB:** the module sleeps as soon as the bus is quiet, and then USB cannot reach it. So flash within the first 60 seconds after plugging
-it in, or force download mode: short the contacts that MeatPi shows for the WiCAN-USB in its
-[update guide](https://meatpihq.github.io/wican-fw/config/firmware-update) while plugging in the USB cable. On Linux, your user needs access to `/dev/ttyACM0`
-(group `dialout`).
+**Flashing the module over USB:** the WiCAN-USB has its own USB-to-serial chip (WCH CH343) on the USB-C port. Through it, the
+[Espressif web flasher](https://espressif.github.io/esptool-js/) puts the module into download mode by itself, even while it is asleep. Write
+`bmw_i3_kcan_full.bin` to address `0x0`, then briefly unplug the module (the web flasher does not restart it) and **pair it again**, because the `_full.bin`
+erases the pairing. On Linux the port is usually `/dev/ttyACM0`, and your user needs access to it (group `dialout`). If the flasher still cannot connect: short
+the contacts that MeatPi shows for the WiCAN-USB in its [update guide](https://meatpihq.github.io/wican-fw/config/firmware-update) while plugging in the USB cable.
 - If new firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.
 - While the transfer runs, the web interface does not respond and the display briefly shows "Waiting for WiCAN".
 
 **Main adapter replaced or completely reflashed:** briefly disconnect the module from power. 30 seconds after switching it on, it can be paired again for a few
 minutes.
 
-**On a PC:** serial monitor (115200 baud), commands `status` and `entkoppeln` (unpair).
+**On a PC:** serial monitor (115200 baud) on the module's USB-C port. From module firmware 1.12.8 the log shows up there (before, it was not visible through
+this port). Commands: `status`, `log` (the last 40 entries) and `entkoppeln` (unpair). If the module is asleep, the first input wakes it up, so send the command
+again. It then stays awake for 2 minutes. Opening the monitor may restart the module.
 
 ## Thanks
 

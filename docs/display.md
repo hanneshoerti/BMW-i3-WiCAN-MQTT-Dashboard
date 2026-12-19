@@ -23,6 +23,7 @@ Die Datei aus dem neuesten [Release](../../../releases/latest) laden und in Chro
 > [!WARNING]
 > Per USB **immer die `_full.bin`**. Die `_ota.bin` enthält keinen Bootloader: An `0x0` geschrieben, startet das Display in einer Schleife neu.
 > Kaputt ist es dann nicht, einfach die `_full.bin` nachflashen. Kommt keine Verbindung zustande, beim Einstecken die BOOT-Taste gedrückt halten.
+> Die `_full.bin` setzt Helligkeit und PIN zurück. Ein Update über die Weboberfläche des WiCAN behält sie.
 
 Die fertigen Dateien erwarten den Hotspot `BMW-i3` mit dem Passwort `i3dashboard`. Wer Name oder Passwort geändert hat, trägt beides in
 [`dashboard_config.h`](../dashboard/BMW_i3_Dashboard/dashboard_config.h) ein (gilt für beide Displays) und baut das Display selbst, siehe

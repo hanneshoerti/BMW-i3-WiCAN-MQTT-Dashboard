@@ -195,10 +195,10 @@ static const TrEntry TR[] = {
   { "ku_btn",       "Auf das Modul übertragen",   "Send to the module" },
   { "ku_conn",      "Modul erreichbar, Firmware", "Module reachable, firmware" },
   { "ku_off",       "Modul meldet sich gerade nicht", "Module is not reporting right now" },
-  { "ku_old",       "Die Firmware des Moduls ist älter als 1.12.5. Einmal per USB mit bmw_i3_kcan_full.bin flashen (Adresse 0x0), "
-                    "danach geht es hier.",
-                    "The module firmware is older than 1.12.5. Flash it once over USB with bmw_i3_kcan_full.bin (address 0x0), "
-                    "after that it works here." },
+  { "ku_old",       "Die Firmware des Moduls ist älter als 1.12.5. Einmal per USB mit bmw_i3_kcan_full.bin flashen (Adresse 0x0) "
+                    "und neu koppeln, danach geht es hier.",
+                    "The module firmware is older than 1.12.5. Flash it once over USB with bmw_i3_kcan_full.bin (address 0x0) "
+                    "and pair it again, after that it works here." },
   { "ku_confirm",   "\"%s\" per Funk auf das K-CAN-Modul übertragen? Auf eigene Gefahr.", "Send \"%s\" to the K-CAN module by radio? At your own risk." },
   { "ku_wait",      "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
   { "ku_send",      "Übertrage per Funk:",        "Sending by radio:" },

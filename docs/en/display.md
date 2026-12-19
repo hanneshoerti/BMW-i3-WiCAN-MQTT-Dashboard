@@ -23,6 +23,7 @@ Download the file from the [latest release](../../../../releases/latest) and wri
 > [!WARNING]
 > Over USB, **always use the `_full.bin`**. The `_ota.bin` has no bootloader: written to `0x0`, the display keeps restarting. It is not broken, just flash
 > the `_full.bin` again. If the flasher cannot connect, hold the BOOT button while plugging in the USB cable.
+> The `_full.bin` resets brightness and PIN. An update through the WiCAN web interface keeps them.
 
 The ready-made files expect the hotspot `BMW-i3` with the password `i3dashboard`. If you changed the name or the password, enter both in
 [`dashboard_config.h`](../../dashboard/BMW_i3_Dashboard/dashboard_config.h) (used by both displays) and build the display yourself, see
