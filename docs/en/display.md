@@ -52,7 +52,8 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 - **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
   resolution.
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
-- **Sun/moon** switches between day and night brightness, the **gear** opens the settings.
+- **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
+  and the firmware of the display and the WiCAN.
 - **BOOT button:** short press = next page, long press = day/night.
 - If the car is asleep or the WiCAN is missing, the display turns off after 5 minutes. Tap to turn it back on.
 

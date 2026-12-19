@@ -51,7 +51,8 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
 - **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.
 - **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
-- **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen.
+- **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen. Ganz unten stehen dort Board-Version
+  (V3 oder V4) und die Firmware von Display und WiCAN.
 - **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht.
 - Schläft das Auto oder fehlt der WiCAN, geht das Display nach 5 Minuten aus. Antippen schaltet es wieder ein.
 
