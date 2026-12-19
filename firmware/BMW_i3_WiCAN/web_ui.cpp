@@ -562,6 +562,58 @@ static void h_dupd_upload() {
   }
 }
 
+// K-CAN-Modul ueber Funk aktualisieren (siehe kcan_link.h)
+static bool s_kupd_run = false, s_kupd_ok = false;
+static String s_kupd_err;
+
+static void h_kupd_get() {
+  if (!auth()) return;
+  KcanInfo k;
+  kcan_info(k);
+  uint8_t pct = 0;
+  KcanOta st = kcan_ota_state(&pct);
+  static const char *const N[] = { "idle", "armed", "ready", "run", "done", "fail" };
+  String j = String("{\"paired\":") + (k.paired ? 1 : 0) + ",\"online\":" + (k.online ? 1 : 0) + ",\"fw\":\"" + jesc(k.fw) +
+             "\",\"st\":\"" + N[st] + "\",\"pct\":" + pct;
+  if (st == KOS_FAIL) j += ",\"err\":\"" + jesc(kcan_ota_error()) + "\"";
+  server.send(200, "application/json", j + "}");
+}
+
+static void h_kupd_post() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  if (server.hasArg("do")) {
+    if (kcan_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
+    else send_err(409, kcan_paired() ? TXT("Gerade läuft ein anderer Befehl, bitte gleich noch einmal.", "Another command is running, please try again shortly.")
+                                     : kcan_err_text(KE_NOT_PAIRED));
+    return;
+  }
+  server.sendHeader("Connection", "close");
+  server.send(s_kupd_ok ? 200 : 500, "text/plain", s_kupd_ok ? "OK" : (s_kupd_err.length() ? s_kupd_err : String(TXT("keine gültige Datei", "no valid file"))));
+}
+
+static void h_kupd_upload() {
+  if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
+  if (view_only() || server.header("X-I3") != "1") return;
+  HTTPUpload &u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    s_kupd_ok = false;
+    s_kupd_err = "";
+    power_keep_awake();
+    s_kupd_run = kcan_ota_begin(server.arg("size").toInt(), s_kupd_err);
+    log_event(TXT("K-CAN-Modul-Update: %s", "K-CAN module update: %s"), u.filename.c_str());
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    power_keep_awake();
+    if (s_kupd_run && !kcan_ota_write(u.buf, u.currentSize, s_kupd_err)) s_kupd_run = false;
+  } else if (u.status == UPLOAD_FILE_END) {
+    if (s_kupd_run) s_kupd_ok = kcan_ota_end(s_kupd_err);
+    s_kupd_run = false;
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    kcan_ota_abort();
+    s_kupd_run = false;
+  }
+}
+
 static void h_diag() {
   if (!auth()) return;
   send_page(TXT("Diagnose", "Diagnostics"), "/dp", PAGE_DIAG);
@@ -873,6 +925,8 @@ void web_begin() {
   server.on("/api/remote", HTTP_POST, h_remote);
   server.on("/api/kcan", HTTP_POST, h_kcan);
   server.on("/api/dispupd", HTTP_GET, h_dupd_get);
+  server.on("/api/kcanupd", HTTP_GET, h_kupd_get);
+  server.on("/api/kcanupd", HTTP_POST, h_kupd_post, h_kupd_upload);
   server.on("/api/dispupd", HTTP_POST, h_dupd_post, h_dupd_upload);
   static const char *HDR[] = { "X-I3" };
   server.collectHeaders(HDR, 1);

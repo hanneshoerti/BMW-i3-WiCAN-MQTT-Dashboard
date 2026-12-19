@@ -180,6 +180,24 @@ static const TrEntry TR[] = {
   { "upd_confirm",  "Firmware \"%s\" einspielen? Auf eigene Gefahr.", "Install firmware \"%s\"? At your own risk." },
   { "upd_done",     "Fertig – Adapter startet neu ...", "Done – adapter is restarting ..." },
   { "upd_abort",    "Übertragung abgebrochen",    "Upload aborted" },
+  { "ku_title",     "K-CAN-Modul aktualisieren",  "Update the K-CAN module" },
+  { "ku_text",      "Datei <span class='mono'>bmw_i3_kcan_ota.bin</span>. Der Adapter schickt sie per Funk ans Modul, das dauert etwa "
+                    "eine bis zwei Minuten und geht auch bei geparktem Auto. Das Modul übernimmt die neue Firmware erst, wenn sie vollständig "
+                    "und geprüft ist. Geht ab Modul-Firmware 1.12.5, davor einmal über Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen.",
+                    "File <span class='mono'>bmw_i3_kcan_ota.bin</span>. The adapter sends it to the module by radio. This takes one to two "
+                    "minutes and also works while the car is parked. The module only switches to the new firmware once it is complete and "
+                    "checked. Works from module firmware 1.12.5, before that once through Settings → K-CAN module → Open maintenance Wi-Fi." },
+  { "ku_btn",       "Auf das Modul übertragen",   "Send to the module" },
+  { "ku_conn",      "Modul erreichbar, Firmware", "Module reachable, firmware" },
+  { "ku_off",       "Modul meldet sich gerade nicht", "Module is not reporting right now" },
+  { "ku_old",       "Die Firmware des Moduls ist älter als 1.12.5. Einmal über Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen "
+                    "einspielen, danach geht es hier.",
+                    "The module firmware is older than 1.12.5. Install it once through Settings → K-CAN module → Open maintenance Wi-Fi, "
+                    "after that it works here." },
+  { "ku_confirm",   "\"%s\" per Funk auf das K-CAN-Modul übertragen? Auf eigene Gefahr.", "Send \"%s\" to the K-CAN module by radio? At your own risk." },
+  { "ku_wait",      "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
+  { "ku_send",      "Übertrage per Funk:",        "Sending by radio:" },
+  { "ku_done",      "Fertig – Modul prüft die Datei und startet neu ...", "Done – the module checked the file and is restarting ..." },
   { "du_title",     "Display aktualisieren",      "Update the display" },
   { "du_text",      "Für das 4-Zoll-Display <span class='mono'>bmw_i3_dashboard4_ota.bin</span>, für das 1,8-Zoll-Display "
                     "<span class='mono'>bmw_i3_dashboard_ota.bin</span>. Der Adapter reicht die Datei direkt ans Display weiter, "
@@ -239,7 +257,7 @@ static const TrEntry TR[] = {
   { "kc_pair",      "Koppeln",                    "Pair" },
   { "kc_cancel",    "Abbrechen",                  "Cancel" },
   { "kc_wait",      "Suche das Modul, noch %s s ...", "Looking for the module, %s s left ..." },
-  { "kc_maint",     "Modul aktualisieren",        "Update module" },
+  { "kc_maint",     "Wartungs-WLAN öffnen",       "Open maintenance Wi-Fi" },
   { "kc_maint_t",   "Das Modul öffnet gleich für 10 Minuten das WLAN %s, Passwort %p. Damit verbinden und http://192.168.4.1 öffnen. So lange gehen keine Fernbefehle.",
                     "The module is about to open the Wi-Fi %s for 10 minutes, password %p. Join it and open http://192.168.4.1. Remote commands are paused meanwhile." },
   { "kc_unpair",    "Entkoppeln",                 "Unpair" },

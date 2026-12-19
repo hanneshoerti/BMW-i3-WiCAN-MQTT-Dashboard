@@ -39,6 +39,8 @@ static Exec ex;
 static bool s_result_seen = true;
 static uint32_t s_last_id = 0;
 static uint8_t s_pending_sys = KC_NONE;
+static bool s_ota = false;                       // Update ueber Funk angefordert
+extern const char I3_FW_ID[] = "I3FW-ID:kcan";  // Update ueber Funk nimmt nur Dateien mit dieser Kennung
 static bool s_confirmed = false;
 
 // Wie beim Haupt-Adapter: Eine neue Firmware gilt erst als gut, wenn sie laeuft UND den
@@ -79,7 +81,13 @@ bool modul_command(uint8_t cmd, uint32_t id) {
   if (exec_running(ex)) return false;
   s_last_id = id;
   s_result_seen = false;
-  if (cmd == KC_MAINT || cmd == KC_UNPAIR) {
+  if (cmd == KC_OTA) {                           // gleich anfangen, der Haupt-Adapter wartet schon
+    ex.cmd = cmd;
+    ex.id = id;
+    ex.result = KR_CONFIRMED;
+    s_ota = true;
+    mlog("Update ueber Funk angefordert");
+  } else if (cmd == KC_MAINT || cmd == KC_UNPAIR) {
     ex.cmd = cmd;
     ex.id = id;
     ex.result = KR_CONFIRMED;
@@ -228,6 +236,10 @@ void loop() {
   }
   if (bus_changed()) radio_poll_soon();
   radio_loop();
+  if (s_ota) {
+    s_ota = false;
+    radio_ota_run();                             // kommt nur bei Fehler/Abbruch zurueck
+  }
   confirm_loop();
 
   if (s_pending_sys && s_result_seen) {

@@ -109,8 +109,15 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 **LEDs am Modul:** Sie zeigen Strom, Kontakt zum Haupt-Adapter und Verkehr am Bus, aber nur in den ersten 10 Minuten nach dem
 Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen.
 
-**Update des Moduls ohne Ausbau:** *Einstellungen → K-CAN-Modul → Modul aktualisieren*. Es öffnet für 10 Minuten ein eigenes WLAN, das Passwort
-steht daneben. Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.
+**Update des Moduls ohne Ausbau:** In der Weboberfläche des Haupt-Adapters unter *Update → K-CAN-Modul aktualisieren* die Datei
+`bmw_i3_kcan_ota.bin` auswählen. Der Haupt-Adapter schickt sie per Funk ans Modul, das dauert ein bis zwei Minuten und geht auch bei geparktem
+Auto. Jedes Stück ist mit dem Kopplungsschlüssel unterschrieben. Das Modul übernimmt die neue Firmware erst, wenn sie vollständig ist, die
+Prüfsumme stimmt und sie als Firmware für das K-CAN-Modul gekennzeichnet ist. Sonst bleibt die alte.
+
+- Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal über *Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen* aktualisieren: Das Modul
+  öffnet dann für 10 Minuten ein eigenes WLAN, das Passwort steht daneben.
+- Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.
+- Während der Übertragung antwortet die Weboberfläche nicht, und das Display zeigt kurz „Warte auf WiCAN“.
 
 **Haupt-Adapter getauscht oder komplett neu geflasht:** Modul kurz vom Strom trennen. 30 Sekunden nach dem Einschalten ist es für
 einige Minuten neu koppelbar.
