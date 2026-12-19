@@ -687,7 +687,7 @@ static String kcan_json() {
     localtime_r(&now, &lt);
     char b[24];
     snprintf(b, sizeof(b), "[%d,%d,%d,%d,%d,%d]", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec);
-    j += ",\"nt\":" + String(b);
+    j += ",\"nt\":" + String(b) + ",\"ns\":\"" + String(net_time_source()) + "\"";
   }
   j += "}";
   return j;
@@ -790,7 +790,7 @@ static void h_api_data() {
   disp_ota_seen(server.client().remoteIP(), server.arg("dupd"), server.arg("dv"));
   String j = "{\"ok\":1,\"v\":" + values_json();
   if (disp_ota_token()[0]) j += ",\"dupd\":\"" + String(disp_ota_token()) + "\"";
-  if (net_time_valid()) {               // Uhrzeit fuers Display (NTP, laeuft im Schlaf weiter)
+  if (net_time_valid()) {               // Uhrzeit fuers Display (vom Auto oder NTP, laeuft im Schlaf weiter)
     time_t t = time(nullptr);
     struct tm tm;
     localtime_r(&t, &tm);

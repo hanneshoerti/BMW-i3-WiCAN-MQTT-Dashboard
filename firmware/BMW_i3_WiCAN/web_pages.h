@@ -665,7 +665,7 @@ async function load(once){try{const k=(await(await fetch('/api',{cache:'no-store
   const P=n=>String(n).padStart(2,'0'),T=a=>P(a[3])+':'+P(a[4])+':'+P(a[5])+', '+P(a[2])+'.'+P(a[1])+'.'+a[0];
   R.push(['{{kc_clk}}',k.ck===undefined?'{{kc_clk_old}}':!k.cr?'{{kc_clk_none}}':(k.ck?T(k.ck):'{{kc_clk_bad}}')+(k.ca!=null?' ({{ago}})'.replace('%s',dur(k.ca)):'')]);
   if(k.cr)R.push(['{{kc_clk_raw}}',k.cr]);
-  if(k.ck!==undefined)R.push(['{{kc_clk_own}}',k.nt?T(k.nt):'{{kc_clk_unk}}']);
+  if(k.ck!==undefined)R.push(['{{kc_clk_own}}',k.nt?T(k.nt)+(k.ns=='car'?' ({{kc_src_car}})':k.ns=='ntp'?' ({{kc_src_ntp}})':''):'{{kc_clk_unk}}']);
   $('kc_t').tBodies[0].innerHTML=R.map(r=>`<tr><td>${r[0]}</td><td>${E(r[1])}</td></tr>`).join('')}
  }catch(e){}if(!once)setTimeout(load,2000)}
 load()})();

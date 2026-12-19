@@ -17,7 +17,11 @@ int net_rssi();
 int net_ap_clients();
 String net_ap_ip();
 bool net_setup_mode();       // kein Heim-WLAN eingerichtet
-bool net_time_valid();       // Uhrzeit per NTP bekannt
+bool net_time_valid();       // Uhrzeit bekannt (vom Auto oder per NTP)
+// Uhrzeit vom Auto (0x2F8 ueber das K-CAN-Modul, Ortszeit). Hat Vorrang: NTP wird dann abgeschaltet.
+// age_ms = so alt ist die Angabe schon. Liefert true, wenn die Uhr gestellt wurde.
+bool net_car_time(int year, int mon, int day, int hour, int min, int sec, uint32_t age_ms);
+const char *net_time_source();   // "car", "ntp" oder "" (unbekannt)
 
 // Bereitschaft: Auto schlaeft, nur das Heim-WLAN bleibt an (Hotspot aus, Funk schlaeft zwischen den Beacons).
 // So kommen Fernbefehle ueber MQTT auch beim geparkten Auto an.
