@@ -14,6 +14,7 @@
 #include <WebServer.h>
 #include <Update.h>
 #include "esp_task_wdt.h"
+#include "esp_wifi.h"
 
 #define MAINT_MS 600000
 
@@ -94,6 +95,10 @@ void maint_run() {
   radio_off();
   WiFi.mode(WIFI_AP);
   WiFi.softAP("BMW-i3-KCAN", pw);
+  // radio_off() stoppt das WLAN direkt (esp_wifi_stop). Davon weiss der Arduino-Teil nichts und startet es
+  // in WiFi.mode() nicht wieder: Der Hotspot war bis 1.12.5 eingerichtet, aber nie an. Darum hier selbst starten.
+  esp_wifi_start();
+  mlog("Hotspot %s", WiFi.softAPIP().toString().c_str());
   srv.on("/", HTTP_GET, h_root);
   srv.on("/update", HTTP_POST, h_update_done, h_upload);
   srv.on("/ende", HTTP_POST, []() { srv.send(200, "text/plain", "OK"); s_restart = millis() + 800; });
