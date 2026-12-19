@@ -44,6 +44,7 @@ struct Config {
   bool rc_mqtt;              // Befehle ueber MQTT annehmen
   bool rc_standby;           // im Schlaf erreichbar bleiben (nur mit gekoppeltem Modul)
   float rc_min_v;            // darunter doch ganz schlafen (12-V-Batterie schonen)
+  uint8_t rc_react_s;        // Modul meldet sich bei schlafendem Auto alle 2, 5 oder 10 s
 
   // Schutz
   char api_pin[11];          // fuer /api/data (Display), leer = aus

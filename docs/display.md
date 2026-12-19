@@ -34,6 +34,9 @@ Wer in der Weboberfläche eine **API-PIN** setzt, trägt dieselbe PIN am Display
 | <img src="display4_battery.png" width="240" alt="Akku"> | <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
 
 - **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung und Restzeit.
+- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum.
+- **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN. Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht links daneben ein Auto:
+  grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
 - **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.
 - **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
 - **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen.

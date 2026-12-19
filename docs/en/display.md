@@ -34,6 +34,9 @@ If you set an **API PIN** in the web interface, enter the same PIN on the displa
 | <img src="../display4_battery_en.png" width="240" alt="Battery"> | <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
 
 - **Swipe** to change the page. While charging, the first page shows the state of charge, charging power and time remaining.
+- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale.
+- **Header:** the Wi-Fi icon shows the connection to the WiCAN. With a paired [K-CAN module](remote-functions.md) a car icon appears to its left: green = the module
+  reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
 - **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
   resolution.
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.

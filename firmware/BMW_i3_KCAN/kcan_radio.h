@@ -17,6 +17,7 @@ void radio_poll_soon();              // Zustand hat sich geaendert: gleich melde
 
 void radio_off();                    // vor dem Schlafen
 uint32_t radio_sleep_due_ms();       // naechste Meldung faellig in ...
+uint32_t radio_react_ms();           // Reaktionszeit im Stand (vom Haupt-Adapter eingestellt)
 
 void radio_forget();                 // Schluessel loeschen
 void radio_maint_password(char out[11]);

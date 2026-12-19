@@ -18,7 +18,7 @@
 #define ONLINE_MS       40000     // Modul meldet sich im Schlaf alle 2-10 s
 #define ONLINE_STBY_MS  (13UL * 60000UL)   // in Bereitschaft hoert der Adapter nur alle 5 min zu
 #define EAR_EVERY_MS    (5UL * 60000UL)
-#define EAR_OPEN_MS     4000
+#define EAR_OPEN_MS     11500     // laenger als die laengste Reaktionszeit des Moduls (10 s); schliesst, sobald es sich meldet
 
 struct Rx { uint8_t mac[6]; uint8_t len; uint8_t d[250]; };
 
@@ -172,7 +172,7 @@ static void on_poll(const Rx &r) {
   }
   kp_head(a.h, KP_RSP);
   memcpy(a.nonce, p.nonce, sizeof(a.nonce));
-  a.flags = net_in_standby() ? KM_STANDBY : 0;
+  a.flags = (net_in_standby() ? KM_STANDBY : 0) | kp_react_flags(cfg.rc_react_s);
   kp_sign(s_key, &a, sizeof(a));
   send_to(s_mac, &a, sizeof(a));
 }

@@ -56,6 +56,14 @@ static void test_proto() {
   kp_maint_password(k1, pw);
   kp_maint_password(k3, pw2);
   CHECK(strlen(pw) == 10 && strcmp(pw, pw2));
+
+  // Reaktionszeit im Stand: hin und zurueck, Bereitschafts-Bit bleibt unberuehrt
+  for (uint8_t s : { 2, 5, 10 }) {
+    uint8_t f = kp_react_flags(s);
+    CHECK(!(f & KM_STANDBY) && !(f & ~KM_REACT) && kp_react_s(f | KM_STANDBY) == s);
+  }
+  CHECK(kp_react_flags(7) == 0 && kp_react_s(0) == 2 && kp_react_s(KM_STANDBY) == 2);   // alter Haupt-Adapter: 2 s
+  CHECK(kp_react_s(KM_REACT) == 2);                                                    // unbekannter Wert: 2 s
 }
 
 // --- Auto simulieren --------------------------------------------------------

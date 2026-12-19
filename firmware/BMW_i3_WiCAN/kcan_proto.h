@@ -74,6 +74,8 @@ enum KpResult : uint8_t {
 
 // KpRsp.flags
 #define KM_STANDBY 0x01       // Haupt-Adapter ist in Bereitschaft (hoert nur zeitweise zu)
+#define KM_REACT   0x06       // Bit 1-2: so oft meldet sich das Modul, solange das Auto schlaeft (ab 1.12.3)
+                              // 0 = 2 s, 1 = 5 s, 2 = 10 s. Aeltere Haupt-Adapter senden 0, aeltere Module ignorieren es.
 
 struct __attribute__((packed)) KpHead {
   uint8_t magic[3];
@@ -143,6 +145,10 @@ typedef int (*kp_rng_t)(void *, unsigned char *, size_t);
 bool kp_keypair(uint8_t priv[32], uint8_t pub[32], kp_rng_t rng);
 bool kp_shared(const uint8_t priv[32], const uint8_t peer_pub[32], const uint8_t sat_pub[32], const uint8_t main_pub[32],
                uint8_t key[KP_KEY_LEN], kp_rng_t rng);
+
+// Reaktionszeit im Stand (Sekunden) <-> KpRsp.flags. Erlaubt: 2, 5, 10 (anderes wird 2)
+uint8_t kp_react_flags(uint8_t seconds);
+uint8_t kp_react_s(uint8_t flags);
 
 // Passwort des Wartungs-Hotspots, aus dem Schluessel abgeleitet (10 Zeichen + 0)
 void kp_maint_password(const uint8_t key[KP_KEY_LEN], char out[11]);

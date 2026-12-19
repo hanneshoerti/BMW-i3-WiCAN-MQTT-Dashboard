@@ -23,6 +23,7 @@ static void set_defaults() {
   cfg.rc_mqtt = true;
   cfg.rc_standby = true;
   cfg.rc_min_v = 12.2f;
+  cfg.rc_react_s = 2;
 }
 
 static void get_str(Preferences &p, const char *key, char *dst, size_t len) {
@@ -58,6 +59,7 @@ void config_load() {
   cfg.rc_mqtt = p.getBool("rcmqtt", cfg.rc_mqtt);
   cfg.rc_standby = p.getBool("rcstby", cfg.rc_standby);
   cfg.rc_min_v = p.getFloat("rcminv", cfg.rc_min_v);
+  cfg.rc_react_s = p.getUChar("rcreact", cfg.rc_react_s);
   if (cfg.batt_ah != 60 && cfg.batt_ah != 94 && cfg.batt_ah != 120) cfg.batt_ah = 0;
   get_str(p, "apipin", cfg.api_pin, sizeof(cfg.api_pin));
   get_str(p, "webpass", cfg.web_pass, sizeof(cfg.web_pass));
@@ -68,6 +70,7 @@ void config_load() {
   if (cfg.poll_slow_s < 30) cfg.poll_slow_s = 30;
   if (cfg.awake_v < 0.0f || cfg.awake_v > 15.0f) cfg.awake_v = 13.2f;
   if (!(cfg.rc_min_v >= 11.5f && cfg.rc_min_v <= 13.0f)) cfg.rc_min_v = 12.2f;
+  if (cfg.rc_react_s != 5 && cfg.rc_react_s != 10) cfg.rc_react_s = 2;
   if (cfg.sleep_delay_min < 1) cfg.sleep_delay_min = 1;
   if (strlen(cfg.ap_pass) > 0 && strlen(cfg.ap_pass) < 8) strlcpy(cfg.ap_pass, AP_PASS_DEFAULT, sizeof(cfg.ap_pass));
   if (!cfg.ap_ssid[0]) strlcpy(cfg.ap_ssid, "BMW-i3", sizeof(cfg.ap_ssid));
@@ -103,6 +106,7 @@ void config_save() {
   p.putBool("rcmqtt", cfg.rc_mqtt);
   p.putBool("rcstby", cfg.rc_standby);
   p.putFloat("rcminv", cfg.rc_min_v);
+  p.putUChar("rcreact", cfg.rc_react_s);
   p.putString("apipin", cfg.api_pin);
   p.putString("webpass", cfg.web_pass);
   p.end();

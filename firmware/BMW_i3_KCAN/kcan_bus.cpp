@@ -139,7 +139,7 @@ bool bus_probe() {
   int edges = 0;
   int last = digitalRead(PIN_CAN_RX);
   uint32_t t0 = micros();
-  while (micros() - t0 < 25000 && edges < 20) {
+  while (micros() - t0 < 10000 && edges < 20) {     // wacher K-CAN sendet laufend, 10 ms reichen
     int v = digitalRead(PIN_CAN_RX);
     if (v != last) { edges++; last = v; }
   }

@@ -77,12 +77,14 @@ Alle vier Befehle sind am i3 94 Ah (2017) über das Dashboard getestet. Noch nic
 ## Im Stand erreichbar
 
 Ohne Modul schläft der Haupt-Adapter bei geparktem Auto ganz (WLAN aus). Mit Modul geht er stattdessen in **Bereitschaft**: Hotspot
-und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht alle 2 Sekunden kurz auf und fragt nach. Ein
-Befehl braucht so einige Sekunden.
+und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelmäßig kurz auf und fragt nach, standardmäßig alle
+2 Sekunden. Ein Befehl braucht so einige Sekunden.
 
 - Unter 12,2 V (einstellbar) schläft der Adapter wieder ganz, um die 12-V-Batterie zu schonen. Ebenso nach 30 Minuten ohne Heim-WLAN.
   Befehle gehen dann erst wieder, wenn das Auto einmal wach war.
 - Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `bordnetz` im Blick behalten.
+- *Einstellungen → Fernfunktionen → Reaktionszeit im Stand:* 2, 5 oder 10 Sekunden. Je länger, desto weniger Strom braucht das Modul.
+  Ein Befehl kommt dafür entsprechend später an.
 - Abschaltbar unter *Einstellungen → Fernfunktionen → Im Schlaf erreichbar*.
 
 ## Sicherheit
@@ -103,6 +105,9 @@ Befehl braucht so einige Sekunden.
 | Auto reagiert nicht | Niemand am Bus quittiert: Kontakt an CANH/CANL prüfen |
 | Bus nicht lesbar | Verkehr, aber keine gültigen Nachrichten: Anschluss prüfen |
 | gesperrt, Fahrstufe nicht P | Befehle gehen nur in P |
+
+**LEDs am Modul:** Sie zeigen Strom, Kontakt zum Haupt-Adapter und Verkehr am Bus, aber nur in den ersten 10 Minuten nach dem
+Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen.
 
 **Update des Moduls ohne Ausbau:** *Einstellungen → K-CAN-Modul → Modul aktualisieren*. Es öffnet für 10 Minuten ein eigenes WLAN, das Passwort
 steht daneben. Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.

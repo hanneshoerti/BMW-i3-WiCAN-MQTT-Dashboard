@@ -31,7 +31,7 @@
 
 #define BOOT_AWAKE_MS     60000     // nach dem Start mindestens so lange wach
 #define BUS_QUIET_MS      10000     // Bus so lange still = Auto schlaeft
-#define SLEEP_STEP_MS     2000      // im Schlaf: alle 2 s kurz auf den Bus schauen und melden
+#define LED_MS            600000    // LEDs nur so lange nach dem Einstecken (Einbau, Fehlersuche)
 #define CONFIRM_MS        60000
 #define CONFIRM_LIMIT_MS  900000    // neue Firmware ohne Kontakt zum Haupt-Adapter: zurueck zur alten
 
@@ -163,8 +163,9 @@ static void sleep_step() {
   digitalWrite(PIN_LED_PWR, LOW);
   digitalWrite(PIN_LED_CONNECTED, HIGH);
   digitalWrite(PIN_LED_ACTIVE, HIGH);
+  // so oft kurz auf den Bus schauen wie melden: Reaktionszeit im Stand (2, 5 oder 10 s)
   uint32_t ms = radio_sleep_due_ms();
-  if (ms > SLEEP_STEP_MS) ms = SLEEP_STEP_MS;
+  if (ms > radio_react_ms()) ms = radio_react_ms();
   if (ms >= 20) {
     esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
     esp_light_sleep_start();
@@ -182,13 +183,17 @@ static void sleep_step() {
   }
 }
 
+// Unter der Sitzbank sieht sie niemand: nur in den ersten 10 Minuten nach dem Start.
+// Zum Nachsehen das Modul kurz vom Strom trennen.
 static void leds() {
-  digitalWrite(PIN_LED_PWR, HIGH);
-  digitalWrite(PIN_LED_CONNECTED, radio_contact(5000) ? LOW : HIGH);
-  digitalWrite(PIN_LED_ACTIVE, bus_awake() && (millis() / 100) % 5 == 0 ? LOW : HIGH);
+  bool on = millis() < LED_MS;
+  digitalWrite(PIN_LED_PWR, on ? HIGH : LOW);
+  digitalWrite(PIN_LED_CONNECTED, on && radio_contact(5000) ? LOW : HIGH);
+  digitalWrite(PIN_LED_ACTIVE, on && bus_awake() && (millis() / 100) % 5 == 0 ? LOW : HIGH);
 }
 
 void setup() {
+  setCpuFrequencyMhz(80);        // reicht fuer CAN und Funk, braucht weniger Strom als 160 MHz
   pinMode(PIN_LED_PWR, OUTPUT);
   pinMode(PIN_LED_CONNECTED, OUTPUT);
   pinMode(PIN_LED_ACTIVE, OUTPUT);

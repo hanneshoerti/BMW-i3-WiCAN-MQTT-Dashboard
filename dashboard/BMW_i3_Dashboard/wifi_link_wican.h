@@ -39,7 +39,8 @@ struct i3_data_t {
   i3_value_t tire[4], tire_soll[4], tire_t[4];
   i3_value_t aux;                      // Nebenverbraucher (kW)
   i3_value_t cons_trip, cons_reset;    // kWh/100 km, Bordcomputer
-  i3_value_t motor_t, cabin_t;
+  i3_value_t motor_t, cabin_t;        // Motor: hoeherer der beiden Messpunkte
+  int kcan;            // K-CAN-Modul: -1 = keins gekoppelt, 0 = meldet sich nicht, 1 = verbunden
 };
 
 typedef void (*wican_state_cb_t)(bool connected);
