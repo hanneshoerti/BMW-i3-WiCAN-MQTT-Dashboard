@@ -45,6 +45,8 @@ bool disp_ota_arm() {
   return true;
 }
 
+bool disp_ota_busy() { return disp_ota_token()[0] != 0; }
+
 const char *disp_ota_state() {
   disp_ota_token();
   return !s_tok[0] ? "idle" : s_ready ? "ready" : "wait";

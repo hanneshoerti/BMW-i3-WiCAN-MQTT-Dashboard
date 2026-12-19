@@ -23,6 +23,7 @@ const char *disp_ota_version();                              // Firmware des Dis
 const char *disp_ota_token();                                 // "" = kein Update angefordert
 bool disp_ota_arm();                                          // false = kein Display verbunden
 const char *disp_ota_state();                                 // "idle", "wait", "ready"
+bool disp_ota_busy();                                         // angefordert oder laeuft: WLAN nicht schlafen lassen
 
 bool disp_ota_begin(uint32_t size, String &err);
 bool disp_ota_write(const uint8_t *buf, size_t len, String &err);
