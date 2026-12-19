@@ -9,6 +9,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <HWCDC.h>
+#include <Update.h>
 
 extern HWCDC USBSerial;
 
@@ -30,6 +31,14 @@ static volatile bool s_ever = false;
 static volatile bool s_pin_rejected = false;
 static char s_pin[12] = "";
 static TaskHandle_t s_task = nullptr;
+
+// Update ueber WLAN (Gegenstueck: firmware/BMW_i3_WiCAN/disp_ota.h)
+#define UPD_PORT    8267
+#define UPD_WAIT_MS 60000
+static char s_upd_token[17] = "";
+static WiFiServer *s_upd_srv = nullptr;
+static uint32_t s_upd_until = 0;
+static volatile int s_upd_progress = -1;
 
 // Ergebnis der letzten WLAN-Suche (fuer die Detailseite und den seriellen Monitor)
 static volatile int s_scan_count = -1;    // -1 = noch nicht gesucht
@@ -169,7 +178,9 @@ static void poll_once() {
   } else {
     url = String(WICAN_API_URL);
   }
-  if (pin[0]) url += String("?pin=") + pin;
+  url += String("?dv=" DISP_FW_VERSION);
+  if (pin[0]) url += String("&pin=") + pin;
+  if (s_upd_srv) url += String("&dupd=") + s_upd_token;   // bereit fuer das Update
 
   if (!http.begin(url.c_str())) return;
   int code = http.GET();
@@ -244,6 +255,17 @@ static void poll_once() {
   d.sta = (doc["sta"] | 0) != 0;
   d.mqtt = (doc["mqtt"] | 0) != 0;
   d.kcan = doc["kcan"] | -1;   // aeltere WiCAN-Firmware ohne Feld: wie kein Modul
+  strlcpy(d.hm, doc["hm"] | "", sizeof(d.hm));
+  const char *tok = doc["dupd"] | "";
+  if (tok[0] && strcmp(tok, s_upd_token)) {          // neues Update angefordert: zuhoeren
+    strlcpy(s_upd_token, tok, sizeof(s_upd_token));
+    if (!s_upd_srv) {
+      s_upd_srv = new WiFiServer(UPD_PORT);
+      s_upd_srv->begin();
+    }
+    s_upd_until = millis() + UPD_WAIT_MS;
+    USBSerial.println("[Update] WiCAN kuendigt ein Update an, warte auf die Datei");
+  }
   strlcpy(d.fw, doc["fw"] | "", sizeof(d.fw));
   d.lang = doc["lang"] | -1;   // -1 = aeltere WiCAN-Firmware ohne Sprachfeld
   d.nom_ah = doc["nom"] | 0;
@@ -298,11 +320,117 @@ static void scan_and_connect() {
   s_last_attempt = millis();
 }
 
+static bool read_line(WiFiClient &c, char *out, size_t n, uint32_t timeout_ms) {
+  size_t i = 0;
+  uint32_t t0 = millis();
+  while (millis() - t0 < timeout_ms && c.connected()) {
+    while (c.available()) {
+      char ch = c.read();
+      if (ch == '\n') { out[i] = 0; return true; }
+      if (ch != '\r' && i + 1 < n) out[i++] = ch;
+    }
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  return false;
+}
+
+static void upd_close() {
+  if (!s_upd_srv) return;
+  s_upd_srv->end();
+  delete s_upd_srv;
+  s_upd_srv = nullptr;
+}
+
+// Nimmt die Datei vom WiCAN an. Laeuft im WLAN-Task, die Oberflaeche zeigt den Fortschritt.
+static void upd_receive(WiFiClient &c) {
+  IPAddress want = s_net == 1 ? s_home_ip : IPAddress(192, 168, 4, 1);
+  if (c.remoteIP() != want) { c.stop(); return; }              // nur vom WiCAN
+  char line[64], tok[17] = "";
+  unsigned long size = 0;
+  if (!read_line(c, line, sizeof(line), 3000) || sscanf(line, "I3UPD %16s %lu", tok, &size) != 2 || strcmp(tok, s_upd_token)) {
+    c.print("ERR token\n");
+    c.stop();
+    return;
+  }
+  upd_close();
+  if (!Update.begin(size)) {
+    c.printf("ERR %s\n", Update.errorString());
+    c.stop();
+    return;
+  }
+  USBSerial.printf("[Update] empfange %lu Bytes\n", size);
+  s_upd_progress = 0;
+  c.print("GO\n");
+
+  static uint8_t buf[4096];
+  const size_t id_len = strlen(I3_FW_ID) + 1;                 // mit Nullbyte: "dashboard" passt nicht auf "dashboard4"
+  size_t got = 0, id_pos = 0;
+  bool id_ok = false, write_ok = true;
+  uint32_t last = millis();
+  while (got < size && write_ok) {
+    int a = c.available();
+    if (a <= 0) {
+      if (!c.connected() || millis() - last > 10000) break;
+      vTaskDelay(pdMS_TO_TICKS(2));
+      continue;
+    }
+    size_t want_n = size - got < sizeof(buf) ? size - got : sizeof(buf);
+    int n = c.read(buf, want_n);
+    if (n <= 0) continue;
+    last = millis();
+    for (int i = 0; i < n && !id_ok; i++) {
+      if (buf[i] == (uint8_t)I3_FW_ID[id_pos]) { if (++id_pos == id_len) id_ok = true; }
+      else id_pos = buf[i] == (uint8_t)I3_FW_ID[0] ? 1 : 0;
+    }
+    write_ok = Update.write(buf, n) == (size_t)n;
+    got += n;
+    int p = got * 100 / size;
+    s_upd_progress = p > 99 ? 99 : p;
+  }
+
+  const char *err = nullptr;
+  if (!write_ok) err = Update.errorString();
+  else if (got < size) err = "short";
+  else if (!id_ok) err = "file";
+  if (err) {
+    Update.abort();
+    USBSerial.printf("[Update] abgebrochen: %s\n", err);
+    c.printf("ERR %s\n", err);
+    c.stop();
+    s_upd_progress = -1;
+    return;
+  }
+  if (!Update.end(true)) {
+    USBSerial.printf("[Update] Pruefung fehlgeschlagen: %s\n", Update.errorString());
+    c.printf("ERR %s\n", Update.errorString());
+    c.stop();
+    s_upd_progress = -1;
+    return;
+  }
+  c.print("OK\n");
+  vTaskDelay(pdMS_TO_TICKS(300));
+  c.stop();
+  USBSerial.println("[Update] fertig, Neustart");
+  s_upd_progress = 101;
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  ESP.restart();
+}
+
+static void upd_service() {
+  if (!s_upd_srv) return;
+  WiFiClient c = s_upd_srv->accept();
+  if (c) upd_receive(c);
+  else if ((int32_t)(millis() - s_upd_until) > 0) upd_close();
+}
+
+int wican_update_progress() { return s_upd_progress; }
+
 static void wifi_task(void *arg) {
   (void)arg;
   for (;;) {
     if (WiFi.status() == WL_CONNECTED) {
       poll_once();
+      upd_service();
       vTaskDelay(pdMS_TO_TICKS(WICAN_POLL_MS));
       continue;
     }

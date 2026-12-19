@@ -592,7 +592,24 @@ static const char PAGE_UPDATE[] PROGMEM = R"HTML(
 <input type='file' id='fw' accept='.bin'><div class='btns'><button onclick='up()'>{{upload}}</button></div>
 <progress id='pr' value='0' max='100' style='display:none'></progress><div id='msg' class='sub'></div></div>
 <div class='info'>{{upd_safety}}</div>
+<div class='card' id='du'><h2>{{du_title}}</h2><p>{{du_text}}</p><p class='sub' id='du_s'></p>
+<input type='file' id='dfw' accept='.bin'><div class='btns'><button onclick='dup()'>{{du_btn}}</button></div>
+<progress id='dpr' value='0' max='100' style='display:none'></progress><div id='dmsg' class='sub'></div></div>
 <script>
+const D=i=>document.getElementById(i),SL=t=>new Promise(z=>setTimeout(z,t));
+async function dst(){try{const r=await(await fetch('/api/dispupd')).json();D('du_s').textContent=!r.disp?'{{du_noconn}}':r.ver?'{{du_conn}} '+r.ver:'{{du_old}}';return r}catch(e){return{}}}
+dst();setInterval(dst,5000);
+async function dup(){const f=D('dfw').files[0],m=D('dmsg'),p=D('dpr');if(!f){m.textContent='{{choose_file}}';return}
+ if(!confirm('{{du_confirm}}'.replace('%s',f.name)))return;
+ m.textContent='{{du_wait}}';let r=await dst();if(r.disp&&!r.ver){m.textContent='{{du_old}}';return}
+ try{r=await(await fetch('/api/dispupd?do=arm',{method:'POST',headers:{'X-I3':'1'}})).json()}catch(e){r={err:'{{error}}'}}
+ if(r.err){m.textContent=r.err;return}
+ for(let i=0;i<30&&r.st!='ready';i++){await SL(500);r=await dst()}
+ if(r.st!='ready'){m.textContent='{{du_noack}}';return}
+ const x=new XMLHttpRequest(),fd=new FormData();fd.append('update',f,f.name);p.style.display='block';
+ x.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total*100;m.textContent=Math.round(p.value)+' %'}};
+ x.onload=()=>{m.textContent=x.status==200?'{{du_done}}':'{{error}}: '+x.responseText};
+ x.onerror=()=>{m.textContent='{{upd_abort}}'};x.open('POST','/api/dispupd?size='+f.size);x.setRequestHeader('X-I3','1');x.send(fd)}
 function up(){const f=document.getElementById('fw').files[0],m=document.getElementById('msg'),p=document.getElementById('pr');if(!f){m.textContent='{{choose_file}}';return}
  if(!confirm('{{upd_confirm}}'.replace('%s',f.name)))return;
  const x=new XMLHttpRequest(),fd=new FormData();fd.append('update',f,f.name);p.style.display='block';

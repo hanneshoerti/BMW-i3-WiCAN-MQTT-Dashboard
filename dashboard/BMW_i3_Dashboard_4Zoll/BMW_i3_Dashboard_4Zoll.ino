@@ -25,11 +25,12 @@
 #include "ui4.h"
 #include "board4.h"
 
-#define DASH4_BUILD 1
+#define DASH4_BUILD 2
 #define BOOT_BTN_PIN 0
 #define SCREEN_OFF_MS (5UL * 60UL * 1000UL)   // Auto schlaeft oder WiCAN weg: Backlight nach 5 min aus
 
 HWCDC USBSerial;
+extern const char I3_FW_ID[] = "I3FW-ID:dashboard4";   // Update ueber WLAN nimmt nur Dateien mit dieser Kennung
 
 static ui4_settings_t cfg;
 static bool carActive = false;                // frische Daten und Auto wach
@@ -134,7 +135,13 @@ void loop() {
       ui4_set_waiting(true);
       carActive = false;
     }
-    if (carActive || now - board_last_touch_ms() < 1000) lastActive = now;
+    static int lastUpd = -1;
+    int upd = wican_update_progress();
+    if (upd != lastUpd) {
+      lastUpd = upd;
+      ui4_show_update(upd);
+    }
+    if (carActive || upd >= 0 || now - board_last_touch_ms() < 1000) lastActive = now;
     board_set_backlight(now - lastActive < SCREEN_OFF_MS);
     static bool half = false;
     half = !half;

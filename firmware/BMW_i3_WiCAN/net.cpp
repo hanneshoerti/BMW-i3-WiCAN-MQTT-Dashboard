@@ -113,6 +113,9 @@ static void log_ap_events() {
 }
 
 void net_begin() {
+  // Zeitzone gleich beim Start: Die Uhr laeuft im Tiefschlaf weiter, auch ohne Heim-WLAN nach dem Aufwachen
+  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+  tzset();
   pinMode(PIN_LED_CONNECTED, OUTPUT);
   digitalWrite(PIN_LED_CONNECTED, HIGH);
 

@@ -9,7 +9,8 @@ WiCAN.
 |---|---|---|
 | Gerät | Waveshare **ESP32-S3-Touch-AMOLED-1.8**, Original-Revision mit SH8601 (nicht die V2) | Waveshare **ESP32-S3-Touch-LCD-4**, V3 oder V4 |
 | Auflösung | 368 × 448 | 480 × 480 |
-| Datei | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+| Datei (USB) | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+| Datei (Update über WLAN) | `bmw_i3_dashboard_ota.bin` | `bmw_i3_dashboard4_ota.bin` |
 
 > [!NOTE]
 > Die Firmware für das 4-Zoll-Display ist noch nicht auf echter Hardware getestet.
@@ -25,6 +26,16 @@ Die fertigen Dateien erwarten den Hotspot `BMW-i3` mit dem Passwort `i3dashboard
 
 Wer in der Weboberfläche eine **API-PIN** setzt, trägt dieselbe PIN am Display ein.
 
+## Aktualisieren
+
+Ab Version 1.12.4 geht das ohne USB: In der Weboberfläche des WiCAN unter *Update → Display aktualisieren* die `_ota.bin`-Datei des Displays
+auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt den Fortschritt und startet danach neu.
+
+- Das Display muss eingeschaltet und mit dem WiCAN verbunden sein, also bei wachem Auto. Das geht auch aus dem Heim-WLAN.
+- Das Display nimmt nur eine Datei an, die zu ihm passt. Bei falscher oder unvollständiger Datei bleibt die alte Firmware.
+- Displays mit älterer Firmware einmal per USB flashen (siehe oben), danach geht es über WLAN.
+- Wer das Display selbst baut, nimmt `.pio/build/dashboard4/firmware.bin` bzw. `.pio/build/dashboard/firmware.bin`.
+
 ## 4 Zoll
 
 | Fahren | Laden | Fahrt |
@@ -34,7 +45,8 @@ Wer in der Weboberfläche eine **API-PIN** setzt, trägt dieselbe PIN am Display
 | <img src="display4_battery.png" width="240" alt="Akku"> | <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
 
 - **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung und Restzeit.
-- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum.
+- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum. Links oben
+  steht die Uhrzeit, sobald der WiCAN sie kennt (über das Heim-WLAN, die Uhr läuft danach weiter), sonst „BMW i3“.
 - **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN. Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht links daneben ein Auto:
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
 - **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.

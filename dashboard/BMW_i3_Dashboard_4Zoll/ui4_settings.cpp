@@ -293,7 +293,7 @@ void ui4_refresh_settings() {
   else snprintf(b, sizeof(b), "%s", ui_t("Noch keine Daten vom WiCAN", "No data from the WiCAN yet"));
   ui4_set_text(s_links, b);
 
-  snprintf(b, sizeof(b), ui_t("Board %s, WiCAN-Firmware %s", "Board %s, WiCAN firmware %s"), s_set->board,
+  snprintf(b, sizeof(b), ui_t("Board %s, Display %s, WiCAN %s", "Board %s, display %s, WiCAN %s"), s_set->board, DISP_FW_VERSION,
            s_have && s_d.fw[0] ? s_d.fw : "--");
   ui4_set_text(s_info, b);
 }

@@ -61,8 +61,8 @@ Download the files from the [latest release](../../releases/latest):
 | `bmw_i3_wican_ota.bin` | Main adapter, update through a web interface (MeatPi's or this one) |
 | `bmw_i3_wican_full.bin` | Main adapter, complete image for USB |
 | `bmw_i3_kcan_ota.bin`, `bmw_i3_kcan_full.bin` | K-CAN module for remote functions |
-| `bmw_i3_dashboard_full.bin` | 1.8" display |
-| `bmw_i3_dashboard4_full.bin` | 4" display |
+| `bmw_i3_dashboard_full.bin`, `bmw_i3_dashboard_ota.bin` | 1.8" display: USB, or later updates through the WiCAN web interface |
+| `bmw_i3_dashboard4_full.bin`, `bmw_i3_dashboard4_ota.bin` | 4" display: USB, or later updates through the WiCAN web interface |
 
 ### Option A: through the web interface (recommended)
 
