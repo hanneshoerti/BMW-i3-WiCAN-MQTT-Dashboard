@@ -114,8 +114,14 @@ Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen.
 Auto. Jedes Stück ist mit dem Kopplungsschlüssel unterschrieben. Das Modul übernimmt die neue Firmware erst, wenn sie vollständig ist, die
 Prüfsumme stimmt und sie als Firmware für das K-CAN-Modul gekennzeichnet ist. Sonst bleibt die alte.
 
-- Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal über *Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen* aktualisieren: Das Modul
-  öffnet dann für 10 Minuten ein eigenes WLAN, das Passwort steht daneben.
+- Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal per USB mit `bmw_i3_kcan_full.bin` an Adresse `0x0` flashen (Abschnitt unten).
+- Notweg: *Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen*. Das Modul öffnet dann für 10 Minuten ein eigenes WLAN, das Passwort steht
+  daneben. Das klappt erst ab Modul-Firmware 1.12.7, davor ging dieses WLAN nicht auf.
+
+**Modul per USB flashen:** Das Modul schläft, sobald der Bus ruhig ist, und ist dann über USB nicht erreichbar. Zum Flashen deshalb in die
+ersten 60 Sekunden nach dem Einstecken gehen, oder den Download-Modus erzwingen: Die Kontakte kurzschließen, die MeatPi in der
+[Update-Anleitung](https://meatpihq.github.io/wican-fw/config/firmware-update) für den WiCAN-USB zeigt, und dabei USB einstecken. Unter Linux
+braucht der Benutzer Zugriff auf `/dev/ttyACM0` (Gruppe `dialout`).
 - Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.
 - Während der Übertragung antwortet die Weboberfläche nicht, und das Display zeigt kurz „Warte auf WiCAN“.
 

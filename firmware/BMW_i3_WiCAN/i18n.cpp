@@ -188,16 +188,16 @@ static const TrEntry TR[] = {
   { "ku_title",     "K-CAN-Modul aktualisieren",  "Update the K-CAN module" },
   { "ku_text",      "Datei <span class='mono'>bmw_i3_kcan_ota.bin</span>. Der Adapter schickt sie per Funk ans Modul, das dauert etwa "
                     "eine bis zwei Minuten und geht auch bei geparktem Auto. Das Modul übernimmt die neue Firmware erst, wenn sie vollständig "
-                    "und geprüft ist. Geht ab Modul-Firmware 1.12.5, davor einmal über Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen.",
+                    "und geprüft ist. Geht ab Modul-Firmware 1.12.5, ältere Module einmal per USB mit bmw_i3_kcan_full.bin.",
                     "File <span class='mono'>bmw_i3_kcan_ota.bin</span>. The adapter sends it to the module by radio. This takes one to two "
                     "minutes and also works while the car is parked. The module only switches to the new firmware once it is complete and "
-                    "checked. Works from module firmware 1.12.5, before that once through Settings → K-CAN module → Open maintenance Wi-Fi." },
+                    "checked. Works from module firmware 1.12.5, flash older modules once over USB with bmw_i3_kcan_full.bin." },
   { "ku_btn",       "Auf das Modul übertragen",   "Send to the module" },
   { "ku_conn",      "Modul erreichbar, Firmware", "Module reachable, firmware" },
   { "ku_off",       "Modul meldet sich gerade nicht", "Module is not reporting right now" },
-  { "ku_old",       "Die Firmware des Moduls ist älter als 1.12.5. Einmal über Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen "
-                    "einspielen, danach geht es hier.",
-                    "The module firmware is older than 1.12.5. Install it once through Settings → K-CAN module → Open maintenance Wi-Fi, "
+  { "ku_old",       "Die Firmware des Moduls ist älter als 1.12.5. Einmal per USB mit bmw_i3_kcan_full.bin flashen (Adresse 0x0), "
+                    "danach geht es hier.",
+                    "The module firmware is older than 1.12.5. Flash it once over USB with bmw_i3_kcan_full.bin (address 0x0), "
                     "after that it works here." },
   { "ku_confirm",   "\"%s\" per Funk auf das K-CAN-Modul übertragen? Auf eigene Gefahr.", "Send \"%s\" to the K-CAN module by radio? At your own risk." },
   { "ku_wait",      "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
