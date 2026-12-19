@@ -592,6 +592,9 @@ static const char PAGE_UPDATE[] PROGMEM = R"HTML(
 <input type='file' id='fw' accept='.bin'><div class='btns'><button onclick='up()'>{{upload}}</button></div>
 <progress id='pr' value='0' max='100' style='display:none'></progress><div id='msg' class='sub'></div></div>
 <div class='info'>{{upd_safety}}</div>
+<div class='card' id='ku' hidden><h2>{{ku_title}}</h2><p>{{ku_text}}</p><p class='sub' id='ku_s'></p>
+<input type='file' id='kfw' accept='.bin'><div class='btns'><button onclick='kup()'>{{ku_btn}}</button></div>
+<progress id='kpr' value='0' max='100' style='display:none'></progress><div id='kmsg' class='sub'></div></div>
 <div class='card' id='du'><h2>{{du_title}}</h2><p>{{du_text}}</p><p class='sub' id='du_s'></p>
 <input type='file' id='dfw' accept='.bin'><div class='btns'><button onclick='dup()'>{{du_btn}}</button></div>
 <progress id='dpr' value='0' max='100' style='display:none'></progress><div id='dmsg' class='sub'></div></div>
@@ -599,6 +602,22 @@ static const char PAGE_UPDATE[] PROGMEM = R"HTML(
 const D=i=>document.getElementById(i),SL=t=>new Promise(z=>setTimeout(z,t));
 async function dst(){try{const r=await(await fetch('/api/dispupd')).json();D('du_s').textContent=!r.disp?'{{du_noconn}}':r.ver?'{{du_conn}} '+r.ver:'{{du_old}}';return r}catch(e){return{}}}
 dst();setInterval(dst,5000);
+const VN=v=>(v||'0').split('.').reduce((a,x)=>a*1000+(+x||0),0),KOK=v=>VN(v)>=VN('1.12.5');
+async function kst(){try{const r=await(await fetch('/api/kcanupd')).json();D('ku').hidden=!r.paired;
+ D('ku_s').textContent=!r.online?'{{ku_off}}':KOK(r.fw)?'{{ku_conn}} '+r.fw:'{{ku_old}}';return r}catch(e){return{}}}
+kst();setInterval(kst,5000);
+async function kup(){const f=D('kfw').files[0],m=D('kmsg'),p=D('kpr');if(!f){m.textContent='{{choose_file}}';return}
+ let r=await kst();if(r.fw&&!KOK(r.fw)){m.textContent='{{ku_old}}';return}
+ if(!confirm('{{ku_confirm}}'.replace('%s',f.name)))return;
+ m.textContent='{{ku_wait}}';
+ try{r=await(await fetch('/api/kcanupd?do=arm',{method:'POST',headers:{'X-I3':'1'}})).json()}catch(e){r={err:'{{error}}'}}
+ if(r.err){m.textContent=r.err;return}
+ for(let i=0;i<100&&r.st!='ready'&&r.st!='fail';i++){await SL(500);r=await kst()}
+ if(r.st!='ready'){m.textContent=r.err||'{{ku_off}}';return}
+ const x=new XMLHttpRequest(),fd=new FormData();fd.append('update',f,f.name);p.style.display='block';
+ x.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total*100;m.textContent='{{ku_send}} '+Math.round(p.value)+' %'}};
+ x.onload=()=>{m.textContent=x.status==200?'{{ku_done}}':'{{error}}: '+x.responseText};
+ x.onerror=()=>{m.textContent='{{upd_abort}}'};x.open('POST','/api/kcanupd?size='+f.size);x.setRequestHeader('X-I3','1');x.send(fd)}
 async function dup(){const f=D('dfw').files[0],m=D('dmsg'),p=D('dpr');if(!f){m.textContent='{{choose_file}}';return}
  if(!confirm('{{du_confirm}}'.replace('%s',f.name)))return;
  m.textContent='{{du_wait}}';let r=await dst();if(r.disp&&!r.ver){m.textContent='{{du_old}}';return}

@@ -27,7 +27,20 @@ uint8_t kp_type(const uint8_t *d, size_t len) {
     case KP_PAIR_RSP: return len == sizeof(KpPairRsp) ? KP_PAIR_RSP : 0;
     case KP_POLL:     return len == sizeof(KpPoll) ? KP_POLL : 0;
     case KP_RSP:      return len == sizeof(KpRsp) ? KP_RSP : 0;
+    case KP_OTA_REQ:  return len == sizeof(KpOtaReq) ? KP_OTA_REQ : 0;
+    case KP_OTA_DATA: return len == sizeof(KpOtaData) && ((const KpOtaData *)d)->len <= KP_OTA_CHUNK ? KP_OTA_DATA : 0;
     default:          return 0;
+  }
+}
+
+void kp_id_scan(KpIdScan &s, const char *id, const uint8_t *d, size_t n) {
+  size_t len = strlen(id) + 1;            // Nullbyte gehoert dazu: "kcan" passt nicht auf "kcan2"
+  for (size_t i = 0; i < n && !s.found; i++) {
+    if (d[i] == (uint8_t)id[s.pos]) {
+      if (++s.pos == len) s.found = true;
+    } else {
+      s.pos = d[i] == (uint8_t)id[0] ? 1 : 0;
+    }
   }
 }
 

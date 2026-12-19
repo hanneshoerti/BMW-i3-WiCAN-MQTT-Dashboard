@@ -9,6 +9,10 @@
 #include "esp_wifi.h"
 #include "esp_now.h"
 #include "esp_random.h"
+#include "esp_task_wdt.h"
+#include <Update.h>
+
+extern const char I3_FW_ID[];          // in BMW_i3_KCAN.ino: Kennung, die eine neue Firmware enthalten muss
 
 #define POLL_ACTIVE_MS     500        // Auto wach
 // Auto schlaeft, Haupt-Adapter erreichbar: Reaktionszeit, im Haupt-Adapter einstellbar (2, 5 oder 10 s)
@@ -49,7 +53,7 @@ static int rng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); retu
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
   if (len <= 0 || len > (int)sizeof(s_rx)) return;
   uint8_t t = kp_type(d, len);
-  if (t != KP_RSP && t != KP_PAIR_RSP) return;
+  if (t != KP_RSP && t != KP_PAIR_RSP && t != KP_OTA_DATA) return;
   portENTER_CRITICAL(&s_mux);
   memcpy(s_rx, d, len);
   memcpy(s_rx_mac, info->src_addr, 6);
@@ -356,4 +360,102 @@ void radio_forget() {
 void radio_maint_password(char out[11]) {
   if (s_paired) kp_maint_password(s_key, out);
   else out[0] = 0;
+}
+
+// ---------------------------------------------------------------------
+// Firmware-Update ueber Funk (siehe KpOtaReq in kcan_proto.h). Blockiert, bis fertig oder abgebrochen.
+// Die laufende Firmware bleibt, bis die neue vollstaendig und geprueft ist. Startet die neue und
+// erreicht den Haupt-Adapter 15 min lang nicht, geht das Modul von selbst zurueck (confirm_loop).
+// ---------------------------------------------------------------------
+#define OTA_SILENT_MS  30000      // keine Antwort vom Haupt-Adapter
+#define OTA_NODATA_MS  120000     // Haupt-Adapter antwortet, hat aber keine Daten (Upload kam nicht)
+
+void radio_ota_run() {
+  if (!s_paired) return;
+  radio_on();
+  if (!s_on) return;
+  set_channel(s_ch);
+  set_peer(s_mac);
+  mlog("Update ueber Funk: warte auf Daten");
+  uint32_t off = 0, total = 0, t_answer = millis(), t_data = millis(), t_log = 0;
+  uint8_t status = KO_NEED;
+  bool begun = false;
+  KpIdScan id;
+  for (;;) {
+    esp_task_wdt_reset();
+    uint32_t now = millis();
+    if (now - t_answer > OTA_SILENT_MS) { mlog("Update: Haupt-Adapter antwortet nicht mehr"); break; }
+    if (status == KO_NEED && now - t_data > OTA_NODATA_MS) { mlog("Update: keine Daten bekommen"); break; }
+
+    KpOtaReq q = {};
+    kp_head(q.h, KP_OTA_REQ);
+    q.boot = s_boot;
+    q.seq = ++s_seq;
+    esp_fill_random(q.nonce, sizeof(q.nonce));
+    q.offset = off;
+    q.status = status;
+    kp_sign(s_key, &q, sizeof(q));
+    s_rx_new = false;
+    if (esp_now_send(s_mac, (const uint8_t *)&q, sizeof(q)) != ESP_OK) { delay(5); continue; }
+
+    KpOtaData d;
+    bool got = false;
+    uint32_t t0 = millis();
+    while (!got && millis() - t0 < 60) {
+      uint8_t b[250], m[6];
+      int n;
+      if (take_rx(b, n, m) && kp_type(b, n) == KP_OTA_DATA && memcmp(m, s_mac, 6) == 0) {
+        memcpy(&d, b, sizeof(d));
+        got = memcmp(d.nonce, q.nonce, sizeof(q.nonce)) == 0 && kp_verify(s_key, b, n);
+      }
+      if (!got) { modul_idle(); delay(1); }
+    }
+    if (!got) continue;
+    t_answer = millis();
+    s_last_ok = t_answer | 1;
+
+    if (d.flags == KO_STOP) {                              // abgebrochen, oder unser Ergebnis ist angekommen
+      if (status == KO_NEED) mlog("Update: vom Haupt-Adapter abgebrochen");
+      break;
+    }
+    if (status != KO_NEED) continue;                       // Ergebnis noch nicht bestaetigt: noch einmal melden
+    if (d.flags == KO_WAIT || d.offset != off || d.len == 0) {
+      if (d.flags == KO_WAIT) delay(15);
+      continue;
+    }
+    if (!begun) {
+      total = d.total;
+      if (total < 65536 || !Update.begin(total)) {
+        mlog("Update: %lu Bytes passen nicht", (unsigned long)total);
+        status = KO_ERR_BEGIN;
+        continue;
+      }
+      begun = true;
+      mlog("Update: empfange %lu Bytes", (unsigned long)total);
+    }
+    kp_id_scan(id, I3_FW_ID, d.data, d.len);
+    if (d.total != total || Update.write(d.data, d.len) != d.len) {
+      Update.abort();
+      status = KO_ERR_WRITE;
+      mlog("Update: Schreiben fehlgeschlagen");
+      continue;
+    }
+    off += d.len;
+    t_data = millis();
+    if (t_data - t_log > 10000) {
+      t_log = t_data;
+      mlog("Update: %u %%", (unsigned)((uint64_t)off * 100 / total));
+    }
+    if (off >= total) {
+      if (!id.found) { Update.abort(); status = KO_ERR_FILE; }
+      else if (!Update.end(true)) status = KO_ERR_CHECK;
+      else status = KO_DONE;
+      mlog(status == KO_DONE ? "Update: geprueft, Neustart" : "Update: Datei abgelehnt (%u)", status);
+    }
+  }
+  if (begun && status == KO_NEED) Update.abort();
+  if (status == KO_DONE) {
+    delay(200);
+    ESP.restart();
+  }
 }

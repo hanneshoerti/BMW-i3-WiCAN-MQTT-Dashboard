@@ -113,8 +113,14 @@ command takes a few seconds.
 **LEDs on the module:** they show power, contact with the main adapter and bus traffic, but only for the first 10 minutes after plugging it in. To
 check them, briefly disconnect the module from power.
 
-**Updating the module without removing it:** *Settings → K-CAN module → Update module*. It opens its own Wi-Fi for 10 minutes, the password is shown next to it. If new
-firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.
+**Updating the module without removing it:** in the main adapter's web interface, go to *Update → Update the K-CAN module* and choose `bmw_i3_kcan_ota.bin`. The
+main adapter sends it to the module by radio. This takes one to two minutes and also works while the car is parked. Every piece is signed with the pairing key. The
+module only switches to the new firmware once it is complete, the checksum is right and it is marked as firmware for the K-CAN module. Otherwise the old one stays.
+
+- This works from module firmware 1.12.5. Update older modules once through *Settings → K-CAN module → Open maintenance Wi-Fi*: the module then opens its own
+  Wi-Fi for 10 minutes, the password is shown next to it.
+- If new firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.
+- While the transfer runs, the web interface does not respond and the display briefly shows "Waiting for WiCAN".
 
 **Main adapter replaced or completely reflashed:** briefly disconnect the module from power. 30 seconds after switching it on, it can be paired again for a few
 minutes.

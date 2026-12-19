@@ -24,7 +24,7 @@
 #define KP_TAG_LEN  16
 #define KP_FW_LEN   12
 
-enum KpType : uint8_t { KP_PAIR_REQ = 1, KP_PAIR_RSP = 2, KP_POLL = 3, KP_RSP = 4 };
+enum KpType : uint8_t { KP_PAIR_REQ = 1, KP_PAIR_RSP = 2, KP_POLL = 3, KP_RSP = 4, KP_OTA_REQ = 5, KP_OTA_DATA = 6 };
 
 enum KpCmd : uint8_t {
   KC_NONE = 0,
@@ -34,6 +34,7 @@ enum KpCmd : uint8_t {
   KC_FLASH = 4,
   KC_MAINT = 100,    // Wartungs-Hotspot des Moduls oeffnen (Firmware-Update)
   KC_UNPAIR = 101,   // Schluessel im Modul loeschen
+  KC_OTA = 102,      // Firmware ueber Funk holen (ab 1.12.5, siehe KpOtaReq)
 };
 
 enum KpResult : uint8_t {
@@ -127,6 +128,54 @@ struct __attribute__((packed)) KpRsp {
   uint32_t cmd_id;
   uint8_t tag[KP_TAG_LEN];
 };
+
+// ---------------------------------------------------------------------
+// Firmware-Update ueber Funk (ab 1.12.5)
+// Nach KC_OTA bleibt das Modul wach und holt die Datei Stueck fuer Stueck: Es fragt nach
+// einer Stelle (KpOtaReq.offset), der Haupt-Adapter antwortet mit den Daten ab dort, solange
+// er sie gerade hat (er reicht den Upload aus der Weboberflaeche nur durch), sonst "warten".
+// Jede Antwort ist an die Zufallszahl der Anfrage gebunden und unterschrieben. Am Ende prueft
+// das Modul Kennung (I3FW-ID:kcan) und Pruefsumme und meldet das Ergebnis (status).
+// ---------------------------------------------------------------------
+#define KP_OTA_CHUNK 200
+
+// KpOtaReq.status
+#define KO_NEED      0        // brauche Daten ab offset
+#define KO_DONE      1        // geprueft und eingespielt, Neustart folgt
+#define KO_ERR_BEGIN 2        // zu gross / kein Platz
+#define KO_ERR_WRITE 3
+#define KO_ERR_FILE  4        // Kennung fehlt: keine Firmware fuer das K-CAN-Modul
+#define KO_ERR_CHECK 5        // Pruefsumme falsch
+
+// KpOtaData.flags
+#define KO_DATA 0
+#define KO_WAIT 1             // Daten noch nicht da, gleich noch einmal fragen
+#define KO_STOP 2             // abgebrochen bzw. Ergebnis angekommen: Update-Modus beenden
+
+struct __attribute__((packed)) KpOtaReq {
+  KpHead h;
+  uint32_t boot;
+  uint32_t seq;
+  uint8_t nonce[8];
+  uint32_t offset;
+  uint8_t status;
+  uint8_t tag[KP_TAG_LEN];
+};
+
+struct __attribute__((packed)) KpOtaData {
+  KpHead h;
+  uint8_t nonce[8];       // aus der Anfrage
+  uint32_t offset;
+  uint32_t total;         // Groesse der Datei, 0 = noch unbekannt
+  uint8_t flags;
+  uint8_t len;            // gueltige Bytes in data
+  uint8_t data[KP_OTA_CHUNK];
+  uint8_t tag[KP_TAG_LEN];
+};
+
+// Sucht die Kennung (mit abschliessendem Nullbyte) in einem Datenstrom, Stueck fuer Stueck
+struct KpIdScan { size_t pos = 0; bool found = false; };
+void kp_id_scan(KpIdScan &s, const char *id, const uint8_t *d, size_t n);
 
 void kp_head(KpHead &h, KpType t);
 // Paket pruefen (Laenge, Kennung, Version, Typ). 0 = kein gueltiges Paket

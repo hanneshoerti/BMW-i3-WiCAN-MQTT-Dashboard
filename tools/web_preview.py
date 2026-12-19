@@ -195,6 +195,9 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/remote?cmd="):
             assert self.headers.get("X-I3") == "1"
             RC_LAST.update(c=self.path.split("=")[1], t=time.time())
+        if self.path.startswith("/api/kcanupd"):
+            self.send('{"err":"Vorschau: kein echtes Modul"}', "application/json")
+            return
         if self.path.startswith("/api/dispupd"):
             self.send('{"err":"Vorschau: kein echtes Display"}', "application/json")
             return
@@ -213,6 +216,8 @@ class H(BaseHTTPRequestHandler):
             self.send(page(("Mehr Werte", "More values"), "/mehr", block("PAGE_MORE")))
         elif p == "/api/meta":
             self.send(META, "application/json")
+        elif p == "/api/kcanupd":
+            self.send(json.dumps({"paired": 1, "online": 1, "fw": "1.12.5", "st": "idle", "pct": 0}), "application/json")
         elif p == "/api/dispupd":
             self.send(json.dumps({"disp": 1, "ver": "1.12.4", "st": "idle"}), "application/json")
         elif p == "/api/sohhist":

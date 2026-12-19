@@ -50,6 +50,18 @@ struct Cmd {
 static Cmd s_c;
 static uint32_t s_ear_next = 0, s_ear_until = 0;
 
+// Firmware-Update ueber Funk: Der Upload aus der Weboberflaeche landet hier im Puffer, das Modul holt ihn
+// Stueck fuer Stueck ab (siehe KpOtaReq). Puffer = Bytes [o_base, o_base + o_fill) der Datei.
+#define OTA_BUF        8192
+#define OTA_ARM_MS     45000     // so lange auf das schlafende Modul warten (Reaktionszeit bis 10 s)
+#define OTA_IDLE_MS    30000     // Modul fragt so lange nicht mehr nach: abgebrochen
+#define KO_OLD         100       // nur hier: Modul kennt KC_OTA nicht
+static KcanOta s_ota = KOS_IDLE;
+static uint8_t *o_buf = nullptr;
+static uint32_t o_base = 0, o_fill = 0, o_total = 0, o_asked = 0, o_t_arm = 0, o_t_req = 0, o_t_ready = 0;
+static bool o_eof = false;
+static uint8_t o_status = KO_NEED;
+
 // Meldungen fuers Protokoll: der Funk-Task merkt sie nur, geschrieben wird in kcan_loop
 static volatile bool s_ev_paired = false, s_ev_result = false, s_ev_first = false;
 
@@ -61,7 +73,7 @@ static int rng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); retu
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
   if (len <= 0 || len > 250) return;
   uint8_t t = kp_type(d, len);
-  if (t != KP_POLL && t != KP_PAIR_REQ) return;
+  if (t != KP_POLL && t != KP_PAIR_REQ && t != KP_OTA_REQ) return;
   Rx r;
   memcpy(r.mac, info->src_addr, 6);
   r.len = len;
@@ -177,13 +189,58 @@ static void on_poll(const Rx &r) {
   send_to(s_mac, &a, sizeof(a));
 }
 
+static void on_ota_req(const Rx &r) {
+  const KpOtaReq &q = *(const KpOtaReq *)r.d;
+  KpOtaData a = {};
+  Guard g;
+  if (!s_paired || memcmp(r.mac, s_mac, 6) != 0) return;
+  if (!kp_verify(s_key, r.d, r.len) || !kp_order_ok(s_order, q.boot, q.seq)) return;
+  uint32_t now = millis();
+  s_seen = now | 1;
+  o_t_req = now;
+  a.flags = KO_STOP;
+  if (s_ota == KOS_ARMED && q.offset == 0 && q.status == KO_NEED) {
+    s_ota = KOS_READY;                     // Modul ist im Update-Modus: Befehl erledigt
+    o_t_ready = now;
+    if (s_c.cmd == KC_OTA && s_c.result == KR_RUNNING) {
+      s_c.result = KR_CONFIRMED;
+      s_c.t_end = now;
+      s_changes++;
+    }
+  }
+  if (s_ota == KOS_READY || s_ota == KOS_RUN) {
+    if (q.status != KO_NEED) {
+      o_status = q.status;
+      s_ota = q.status == KO_DONE ? KOS_DONE : KOS_FAIL;
+      s_changes++;
+    } else {
+      if (q.offset > o_asked) o_asked = q.offset;     // alles davor hat das Modul geschrieben
+      a.total = o_total;
+      a.offset = q.offset;
+      a.flags = KO_WAIT;
+      if (q.offset >= o_base && q.offset < o_base + o_fill) {
+        uint32_t n = o_base + o_fill - q.offset;
+        a.len = n > KP_OTA_CHUNK ? KP_OTA_CHUNK : n;
+        memcpy(a.data, o_buf + (q.offset - o_base), a.len);
+        a.flags = KO_DATA;
+      }
+    }
+  }
+  kp_head(a.h, KP_OTA_DATA);
+  memcpy(a.nonce, q.nonce, sizeof(a.nonce));
+  kp_sign(s_key, &a, sizeof(a));
+  send_to(s_mac, &a, sizeof(a));
+}
+
 // Eigener Task: Die Antwort muss in wenigen ms da sein, auch wenn loop() gerade eine
 // Webseite ausliefert oder auf den MQTT-Server wartet
 static void link_task(void *) {
   Rx r;
   for (;;) {
     if (xQueueReceive(s_q, &r, portMAX_DELAY) != pdTRUE) continue;
-    if (kp_type(r.d, r.len) == KP_POLL) on_poll(r);
+    uint8_t t = kp_type(r.d, r.len);
+    if (t == KP_POLL) on_poll(r);
+    else if (t == KP_OTA_REQ) on_ota_req(r);
     else on_pair_req(r);
   }
 }
@@ -193,7 +250,7 @@ static void link_task(void *) {
 // ---------------------------------------------------------------------
 void kcan_begin() {
   s_lock = xSemaphoreCreateMutex();
-  s_q = xQueueCreate(6, sizeof(Rx));
+  s_q = xQueueCreate(8, sizeof(Rx));
   Preferences p;
   if (p.begin("i3kcan", true)) {
     if (p.getBytesLength("key") == sizeof(s_key) && p.getBytesLength("mac") == 6) {
@@ -278,7 +335,7 @@ uint32_t kcan_changes() { return s_changes; }
 
 KcanErr kcan_command(uint8_t cmd, const char *source) {
   if (!s_paired) return KE_NOT_PAIRED;
-  if (cmd < KC_UNLOCK || (cmd > KC_FLASH && cmd != KC_MAINT && cmd != KC_UNPAIR)) return KE_UNKNOWN;
+  if (cmd < KC_UNLOCK || (cmd > KC_FLASH && cmd != KC_MAINT && cmd != KC_UNPAIR && cmd != KC_OTA)) return KE_UNKNOWN;
   {
     Guard g;
     if (s_c.result == KR_RUNNING) return KE_BUSY;
@@ -321,7 +378,7 @@ void kcan_maint_password(char out[11]) {
 bool kcan_need_radio() {
   if (!s_paired) return s_pair_until != 0;
   uint32_t now = millis();
-  if (kcan_busy() || s_pair_until) return true;
+  if (kcan_busy() || s_pair_until || s_ota == KOS_ARMED || s_ota == KOS_READY || s_ota == KOS_RUN) return true;
   if (s_seen && now - s_seen < 10000 && (s_st.flags & KS_BUS_AWAKE)) return true;
   if ((int32_t)(now - s_ear_next) >= 0) {
     s_ear_until = now + EAR_OPEN_MS;
@@ -339,6 +396,7 @@ const char *kcan_cmd_name(uint8_t cmd) {
     case KC_FLASH:   return TXT("Lichthupe", "Flash lights");
     case KC_MAINT:   return TXT("Wartung", "Maintenance");
     case KC_UNPAIR:  return TXT("Entkoppeln", "Unpair");
+    case KC_OTA:     return TXT("Modul-Update", "Module update");
   }
   return "";
 }
@@ -365,4 +423,144 @@ const char *kcan_err_text(KcanErr e) {
     case KE_UNKNOWN:      return TXT("Unbekannter Befehl", "Unknown command");
     default:              return "";
   }
+}
+
+// ---------------------------------------------------------------------
+// Firmware-Update ueber Funk (Weboberflaeche -> Puffer -> Modul)
+// ---------------------------------------------------------------------
+static void ota_reset_locked(KcanOta st) {
+  s_ota = st;
+  o_base = o_fill = o_total = o_asked = 0;
+  o_eof = false;
+  o_status = KO_NEED;
+  s_changes++;
+}
+
+bool kcan_ota_arm() {
+  if (!s_paired) return false;
+  if (!o_buf) o_buf = (uint8_t *)malloc(OTA_BUF);
+  if (!o_buf) return false;
+  {
+    Guard g;
+    if (s_ota == KOS_RUN || (s_c.result == KR_RUNNING && s_c.cmd != KC_OTA)) return false;
+    ota_reset_locked(KOS_ARMED);
+    o_t_arm = millis();
+  }
+  if (s_c.result != KR_RUNNING) kcan_command(KC_OTA, "Web");
+  return true;
+}
+
+KcanOta kcan_ota_state(uint8_t *pct) {
+  Guard g;
+  uint32_t now = millis();
+  if (s_ota == KOS_ARMED && now - o_t_arm > OTA_ARM_MS) s_ota = KOS_FAIL;
+  // Modul kennt den Befehl nicht (Firmware vor 1.12.5)
+  if (s_ota == KOS_ARMED && s_c.cmd == KC_OTA && s_c.result != KR_RUNNING && s_c.result != KR_CONFIRMED) {
+    s_ota = KOS_FAIL;
+    o_status = s_c.result == KR_UNSUPPORTED ? KO_OLD : KO_NEED;
+  }
+  if ((s_ota == KOS_READY || s_ota == KOS_RUN) && now - o_t_req > OTA_IDLE_MS) s_ota = KOS_FAIL;
+  if (s_ota == KOS_READY && now - o_t_ready > 60000) s_ota = KOS_FAIL;      // Upload kam nicht
+  if (pct) *pct = o_total ? (uint8_t)((uint64_t)o_asked * 100 / o_total) : 0;
+  return s_ota;
+}
+
+static String ota_text(uint8_t st) {
+  switch (st) {
+    case KO_OLD:       return TXT("Die Firmware des Moduls ist älter als 1.12.5 und kann das noch nicht. Einmal über "
+                                  "Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen einspielen.",
+                                  "The module firmware is older than 1.12.5 and cannot do this yet. Install it once through "
+                                  "Settings → K-CAN module → Open maintenance Wi-Fi.");
+    case KO_ERR_FILE:  return TXT("Die Datei ist keine Firmware für das K-CAN-Modul (bmw_i3_kcan_ota.bin).",
+                                  "This file is not a firmware for the K-CAN module (bmw_i3_kcan_ota.bin).");
+    case KO_ERR_CHECK: return TXT("Prüfsumme falsch, die Datei ist beschädigt.", "Checksum wrong, the file is damaged.");
+    case KO_ERR_BEGIN: return TXT("Datei zu groß für das Modul.", "File too large for the module.");
+    case KO_ERR_WRITE: return TXT("Modul konnte nicht in den Flash schreiben.", "The module could not write to flash.");
+  }
+  return TXT("Das Modul hat aufgehört nachzufragen (Funkverbindung?). Die alte Firmware bleibt.",
+             "The module stopped asking for data (radio link?). The old firmware stays.");
+}
+
+bool kcan_ota_begin(uint32_t size, String &err) {
+  Guard g;
+  if (s_ota != KOS_READY) {
+    err = TXT("Das Modul ist nicht bereit. Seite neu laden und noch einmal.", "The module is not ready. Reload the page and try again.");
+    return false;
+  }
+  if (size < 65536 || size > 1740 * 1024) {
+    err = TXT("Keine gültige Datei", "no valid file");
+    ota_reset_locked(KOS_FAIL);
+    return false;
+  }
+  o_total = size;
+  s_ota = KOS_RUN;
+  return true;
+}
+
+// Haengt Daten an den Puffer. Ist er voll, wird gewartet, bis das Modul abgeholt hat
+// (das bremst den Upload aus dem Browser auf Funkgeschwindigkeit).
+bool kcan_ota_write(const uint8_t *d, size_t n, String &err) {
+  while (n) {
+    {
+      Guard g;
+      if (s_ota != KOS_RUN) {
+        err = s_ota == KOS_FAIL ? ota_text(o_status) : String(TXT("abgebrochen", "aborted"));
+        return false;
+      }
+      if (o_asked > o_base) {                   // Abgeholtes vorne wegwerfen
+        uint32_t drop = o_asked - o_base;
+        if (drop > o_fill) drop = o_fill;
+        memmove(o_buf, o_buf + drop, o_fill - drop);
+        o_base += drop;
+        o_fill -= drop;
+      }
+      size_t k = OTA_BUF - o_fill;
+      if (k > n) k = n;
+      if (k) {
+        memcpy(o_buf + o_fill, d, k);
+        o_fill += k;
+        d += k;
+        n -= k;
+        continue;
+      }
+    }
+    if (kcan_ota_state(nullptr) == KOS_FAIL) continue;   // Zeitueberschreitung: oben melden
+    delay(2);
+  }
+  return true;
+}
+
+bool kcan_ota_end(String &err) {
+  {
+    Guard g;
+    o_eof = true;
+  }
+  uint32_t t0 = millis();
+  for (;;) {
+    KcanOta st = kcan_ota_state(nullptr);
+    if (st == KOS_DONE) {
+      log_event(TXT("K-CAN-Modul: neue Firmware eingespielt, Modul startet neu", "K-CAN module: new firmware installed, module restarting"));
+      Guard g;
+      ota_reset_locked(KOS_IDLE);
+      return true;
+    }
+    if (st != KOS_RUN || millis() - t0 > 60000) {
+      Guard g;
+      err = ota_text(o_status);
+      ota_reset_locked(KOS_FAIL);
+      log_event(TXT("K-CAN-Modul: Update fehlgeschlagen", "K-CAN module: update failed"));
+      return false;
+    }
+    delay(20);
+  }
+}
+
+void kcan_ota_abort() {
+  Guard g;
+  if (s_ota != KOS_IDLE) ota_reset_locked(KOS_FAIL);
+}
+
+String kcan_ota_error() {
+  Guard g;
+  return ota_text(o_status);
 }

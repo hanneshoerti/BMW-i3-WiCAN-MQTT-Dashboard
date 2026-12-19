@@ -41,6 +41,17 @@ void kcan_pair_stop();
 void kcan_unpair();                        // Modul bekommt den Befehl, sonst wird nur hier geloescht
 void kcan_maint_password(char out[11]);
 
+// Firmware-Update des Moduls ueber Funk (ab 1.12.5). Ablauf: arm -> Modul meldet sich (READY) ->
+// begin/write/end aus dem Upload der Weboberflaeche. write bremst, bis das Modul abgeholt hat.
+enum KcanOta { KOS_IDLE = 0, KOS_ARMED, KOS_READY, KOS_RUN, KOS_DONE, KOS_FAIL };
+bool kcan_ota_arm();                       // false = kein Modul gekoppelt / anderer Befehl laeuft
+KcanOta kcan_ota_state(uint8_t *pct);
+bool kcan_ota_begin(uint32_t size, String &err);
+bool kcan_ota_write(const uint8_t *d, size_t n, String &err);
+bool kcan_ota_end(String &err);            // wartet auf das Ergebnis des Moduls
+void kcan_ota_abort();
+String kcan_ota_error();                   // Grund nach KOS_FAIL, in der eingestellten Sprache
+
 bool kcan_need_radio();                    // Funk darf gerade nicht schlafen (Bereitschaft)
 
 const char *kcan_cmd_name(uint8_t cmd);    // in der eingestellten Sprache

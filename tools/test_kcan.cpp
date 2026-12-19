@@ -47,6 +47,47 @@ static void test_proto() {
   CHECK(sizeof(KpPoll) != sizeof(KpRsp) && sizeof(KpPairReq) != sizeof(KpPairRsp));
   CHECK(sizeof(KpPoll) <= 250 && sizeof(KpPairReq) <= 250 && sizeof(KpPairRsp) <= 250);
 
+  // Update ueber Funk: Pakete passen, sind eindeutig und unterschrieben
+  {
+    size_t sz[] = { sizeof(KpPairReq), sizeof(KpPairRsp), sizeof(KpPoll), sizeof(KpRsp), sizeof(KpOtaReq), sizeof(KpOtaData) };
+    for (size_t i = 0; i < 6; i++)
+      for (size_t j = i + 1; j < 6; j++) CHECK(sz[i] != sz[j]);
+    CHECK(sizeof(KpOtaData) <= 250 && sizeof(KpOtaReq) <= 250);
+    KpOtaData d = {};
+    kp_head(d.h, KP_OTA_DATA);
+    d.offset = 400;
+    d.total = 1100000;
+    d.len = KP_OTA_CHUNK;
+    memset(d.data, 0x5A, sizeof(d.data));
+    kp_sign(k1, &d, sizeof(d));
+    CHECK(kp_type((uint8_t *)&d, sizeof(d)) == KP_OTA_DATA && kp_verify(k1, &d, sizeof(d)) && !kp_verify(k3, &d, sizeof(d)));
+    KpOtaData x = d;
+    x.data[123] ^= 0x01;
+    CHECK(!kp_verify(k1, &x, sizeof(x)));                     // veraenderte Firmware-Bytes fallen auf
+    x = d;
+    x.len = KP_OTA_CHUNK + 1;
+    CHECK(kp_type((uint8_t *)&x, sizeof(x)) == 0);            // Laenge ueber dem Puffer: kein gueltiges Paket
+    KpOtaReq q = {};
+    kp_head(q.h, KP_OTA_REQ);
+    kp_sign(k1, &q, sizeof(q));
+    CHECK(kp_type((uint8_t *)&q, sizeof(q)) == KP_OTA_REQ && kp_verify(k1, &q, sizeof(q)));
+  }
+
+  // Kennung im Datenstrom, auch ueber Stueckgrenzen; laengere Kennung zaehlt nicht
+  {
+    const char *id = "I3FW-ID:kcan";
+    const char img[] = "xxI3FW-I3FW-ID:kcan2\0yyI3FW-ID:kcan\0zz";
+    KpIdScan a;
+    kp_id_scan(a, id, (const uint8_t *)img, 22);               // nur bis hinter "kcan2"
+    CHECK(!a.found);
+    for (size_t i = 0; i < sizeof(img); i += 3) kp_id_scan(a, id, (const uint8_t *)img + i, sizeof(img) - i < 3 ? sizeof(img) - i : 3);
+    CHECK(a.found);
+    KpIdScan b;
+    const char other[] = "I3FW-ID:dashboard4\0I3FW-ID:kca";
+    kp_id_scan(b, id, (const uint8_t *)other, sizeof(other) - 1);
+    CHECK(!b.found);
+  }
+
   KpOrder o;
   CHECK(kp_order_ok(o, 5, 10) && kp_order_ok(o, 5, 11));
   CHECK(!kp_order_ok(o, 5, 11) && !kp_order_ok(o, 5, 3) && !kp_order_ok(o, 4, 999));   // Wiederholung
