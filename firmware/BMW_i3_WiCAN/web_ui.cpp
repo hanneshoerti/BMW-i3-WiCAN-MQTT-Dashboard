@@ -358,6 +358,17 @@ static void h_config_get() {
                 TXT("Schont die 12-V-Batterie. Dann sind Befehle erst wieder möglich, wenn das Auto einmal wach war.",
                     "Protects the 12 V battery. Commands then only work again after the car has been awake."),
                 "step='0.1' min='11.5' max='13'");
+    b += String("<div class='row'><label for='rcreact'>") + TXT("Reaktionszeit im Stand", "Response time while parked") +
+         "</label><select id='rcreact' name='rcreact'>";
+    for (int o : { 2, 5, 10 }) {
+      b += "<option value='" + String(o) + "'" + (cfg.rc_react_s == o ? " selected" : "") + ">" + String(o) + " s";
+      if (o == 2) b += TXT(" (Standard)", " (default)");
+      b += "</option>";
+    }
+    b += String("</select><div class='h'>") +
+         TXT("So oft fragt das Modul bei schlafendem Auto nach Befehlen. Länger spart Strom, ein Befehl kommt dafür später an.",
+             "How often the module asks for commands while the car sleeps. Longer saves power, but a command takes longer to arrive.") +
+         "</div></div>";
     b += "</div>";
   }
 
@@ -433,6 +444,8 @@ static void h_config_post() {
     String v = server.arg("rcminv");
     v.replace(',', '.');
     cfg.rc_min_v = constrain(v.toFloat(), 11.5f, 13.0f);
+    int r = server.arg("rcreact").toInt();
+    cfg.rc_react_s = (r == 5 || r == 10) ? r : 2;
   }
   if (server.hasArg("battah")) {
     int a = server.arg("battah").toInt();
@@ -647,6 +660,11 @@ static void h_api_data() {
   j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"chgend\":" + String(i3_charge_end_s());
   j += ",\"socest\":" + String(i3_soc_estimated() ? 1 : 0);
+  {
+    KcanInfo k;                         // K-CAN-Modul: -1 = keins gekoppelt, 0 = meldet sich nicht, 1 = verbunden
+    kcan_info(k);
+    j += ",\"kcan\":" + String(!k.paired ? -1 : k.online ? 1 : 0);
+  }
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);

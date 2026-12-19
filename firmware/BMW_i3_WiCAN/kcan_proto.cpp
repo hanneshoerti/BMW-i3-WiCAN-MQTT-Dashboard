@@ -107,6 +107,16 @@ bool kp_shared(const uint8_t priv[32], const uint8_t peer_pub[32], const uint8_t
   return true;
 }
 
+uint8_t kp_react_flags(uint8_t s) {
+  uint8_t c = s == 10 ? 2 : s == 5 ? 1 : 0;
+  return (uint8_t)(c << 1);
+}
+
+uint8_t kp_react_s(uint8_t flags) {
+  uint8_t c = (flags & KM_REACT) >> 1;
+  return c == 2 ? 10 : c == 1 ? 5 : 2;
+}
+
 void kp_maint_password(const uint8_t key[KP_KEY_LEN], char out[11]) {
   static const char AB[] = "abcdefghjkmnpqrstuvwxyz23456789";   // ohne i, l, o, 0, 1
   uint8_t t[32];

@@ -232,7 +232,10 @@ static void poll_once() {
   d.aux = val(v["nebenverbraucher"]);
   d.cons_trip = val(v["verbrauch_fahrt"]);
   d.cons_reset = val(v["verbrauch_reset"]);
+  // Motor: der hoehere der beiden Messpunkte
   d.motor_t = val(v["motortemp_1"]);
+  i3_value_t m2 = val(v["motortemp_2"]);
+  if (m2.valid && (!d.motor_t.valid || m2.v > d.motor_t.v)) d.motor_t = m2;
   d.cabin_t = val(v["innentemp"]);
   d.vbat = doc["vbat"] | 0.0f;
   d.awake = (doc["awake"] | 0) != 0;
@@ -240,6 +243,7 @@ static void poll_once() {
   d.charging = (doc["chg"] | 0) != 0;
   d.sta = (doc["sta"] | 0) != 0;
   d.mqtt = (doc["mqtt"] | 0) != 0;
+  d.kcan = doc["kcan"] | -1;   // aeltere WiCAN-Firmware ohne Feld: wie kein Modul
   strlcpy(d.fw, doc["fw"] | "", sizeof(d.fw));
   d.lang = doc["lang"] | -1;   // -1 = aeltere WiCAN-Firmware ohne Sprachfeld
   d.nom_ah = doc["nom"] | 0;

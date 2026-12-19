@@ -1,8 +1,9 @@
 /*
  * ui4.cpp - Hauptansicht fuer das 4-Zoll-Display (480 x 480)
  * ------------------------------------------------------------------------
- *   Kopfzeile (fest):  Status / Seitentitel            WLAN  Tag/Nacht  Zahnrad
- *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite, Akku- und Aussentemperatur
+ *   Kopfzeile (fest):  Status / Seitentitel     K-CAN-Modul  WLAN  Tag/Nacht  Zahnrad
+ *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite, Akku- und Aussentemperatur,
+ *                      Motor- und Innenraumtemperatur
  *                      (beim Laden: Ladezustand in der Skala, Restzeit, Ladeleistung)
  *   Seite 2  Fahrt     Leistung der letzten 3 Minuten, Verbrauch, Nebenverbraucher
  *   Seite 3  Akku      SOH, Kapazitaet, Temperatur, Zellen
@@ -20,9 +21,11 @@
 #define H 480
 #define HEAD_H 46
 #define TILE_H 408           // Seitenbereich unter der Kopfzeile, darunter die Seitenpunkte
+#define LOW_LBL_Y 232        // Seite 1: Motor / Innenraum
+#define LOW_VAL_Y 254
 
 static lv_obj_t *s_screen, *s_tiles, *s_tile[PAGE_COUNT], *s_dot[PAGE_COUNT];
-static lv_obj_t *s_title, *s_wifi, *s_night_ico;
+static lv_obj_t *s_title, *s_wifi, *s_kcan, *s_night_ico;
 static int s_page = PAGE_DRIVE;
 
 static ui4_settings_t s_set;
@@ -139,7 +142,7 @@ static uint32_t soc_color(float p) { return p <= 15 ? C4_RED : p <= 30 ? C4_AMBE
 // Seite 1: Fahren / Laden
 // ---------------------------------------------------------------------
 static lv_obj_t *d_mode, *d_big, *d_unit, *d_elec, *d_rest;
-static lv_obj_t *d_batt_ico, *d_batt, *d_out_ico, *d_out;
+static lv_obj_t *d_batt_ico, *d_batt, *d_out_ico, *d_out, *d_motor, *d_cabin;
 static Val d_left, d_right;
 static lv_obj_t *d_left_lbl, *d_bar;
 
@@ -195,6 +198,14 @@ static void build_drive(lv_obj_t *p) {
   d_out_ico = ui4_label(p, ICO_SNOW, &f4_text_24, C4_BLUE);
   lv_obj_add_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
 
+  // Untere Ecken neben den Enden der Skala: Motor links, Innenraum rechts (Beschriftung oben, Wert darunter)
+  lv_obj_set_pos(ui_tr_label(p, "Motor", "Motor", &f4_text_18, C4_MUTED), 16, LOW_LBL_Y);
+  d_motor = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  lv_obj_set_pos(d_motor, 16, LOW_VAL_Y);
+  lv_obj_align(ui_tr_label(p, "Innen", "Cabin", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, LOW_LBL_Y);
+  d_cabin = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  lv_obj_align(d_cabin, LV_ALIGN_TOP_RIGHT, -16, LOW_VAL_Y);
+
   // Unten: Ladezustand (beim Laden: Ladeleistung) und Reichweite
   d_left_lbl = ui4_label(p, "", &f4_text_18, C4_MUTED);
   lv_obj_set_pos(d_left_lbl, 16, 306);
@@ -223,6 +234,9 @@ static void update_drive() {
     lv_obj_align_to(d_out_ico, d_out, LV_ALIGN_OUT_LEFT_MID, -6, 0);
   } else lv_obj_add_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
   fmt(d_right.num, d.range, "%.0f");
+  i3_value_t mt = { roundf(d.motor_t.v), d.motor_t.valid }, ct = { roundf(d.cabin_t.v), d.cabin_t.valid };
+  fmt(d_motor, mt, "%.0f°");
+  fmt(d_cabin, ct, "%.0f°");
 
   if (d.charging) {
     ui4_set_text(d_mode, ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging"));
@@ -560,6 +574,12 @@ static void refresh_head() {
   ui4_set_text(s_title, t);
   set_color(s_title, c);
   set_color(s_wifi, s_link ? C4_GREEN : C4_RED);
+  // K-CAN-Modul: nur mit gekoppeltem Modul. Gruen = meldet sich, rot = nicht, grau = keine frischen Daten
+  if (!s_have || s_d.kcan < 0) lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
+  else {
+    lv_obj_clear_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
+    set_color(s_kcan, s_waiting ? C4_MUTED : s_d.kcan > 0 ? C4_GREEN : C4_RED);
+  }
   ui4_set_text(s_night_ico, s_set.night ? ICO_MOON : ICO_SUN);
   for (int i = 0; i < PAGE_COUNT; i++) set_bg(s_dot[i], i == PAGE_TIRES && s_tire_warn ? C4_AMBER : i == s_page ? C4_VALUE : 0x4a4a4a);
 }
@@ -636,6 +656,9 @@ void ui4_create(const ui4_settings_t *initial, ui4_settings_cb_t on_change) {
   lv_obj_set_pos(s_title, 16, 10);
   s_wifi = ui4_label(s_screen, ICO_WIFI, &f4_text_24, C4_RED);
   lv_obj_set_pos(s_wifi, 330, 10);
+  s_kcan = ui4_label(s_screen, ICO_CAR, &f4_icon_24, C4_MUTED);
+  lv_obj_align_to(s_kcan, s_wifi, LV_ALIGN_OUT_LEFT_MID, -14, 0);
+  lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
   s_night_ico = icon_button(s_screen, 366, ICO_SUN, night_cb);
   icon_button(s_screen, 420, ICO_GEAR, gear_cb);
 

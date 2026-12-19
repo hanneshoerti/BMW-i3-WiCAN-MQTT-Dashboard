@@ -11,7 +11,7 @@
 #include "esp_random.h"
 
 #define POLL_ACTIVE_MS     500        // Auto wach
-#define POLL_SLEEP_MS      2000       // Auto schlaeft, Haupt-Adapter erreichbar
+// Auto schlaeft, Haupt-Adapter erreichbar: Reaktionszeit, im Haupt-Adapter einstellbar (2, 5 oder 10 s)
 #define POLL_LONELY_MS     10000      // seit 12 min kein Kontakt
 #define POLL_DEAD_MS       60000      // seit 1 h kein Kontakt (Haupt-Adapter im Tiefschlaf)
 #define LONELY_MS          (12UL * 60000UL)
@@ -31,6 +31,7 @@ static uint8_t s_ch = 1, s_ch_saved = 0;
 static uint32_t s_boot = 0, s_seq = 0;
 static uint32_t s_last_ok = 0, s_last_poll = 0, s_last_sweep = 0, s_last_pair = 0;
 static bool s_soon = false;
+static uint8_t s_react_s = 2;
 
 // Koppeln: neuer Schluessel gilt erst, wenn eine damit unterschriebene Antwort kam
 static uint8_t s_priv[32], s_pub[32];
@@ -135,6 +136,7 @@ void radio_begin(bool power_on) {
     p.getBytes("mac", s_mac, 6);
   }
   s_ch = s_ch_saved = p.getUChar("ch", 1);
+  s_react_s = kp_react_s(kp_react_flags(p.getUChar("react", 2)));
   p.end();
   if (s_ch < 1 || s_ch > 13) s_ch = 1;
 
@@ -149,6 +151,19 @@ void radio_begin(bool power_on) {
   radio_on();
   mlog(s_paired ? "Gekoppelt, suche Haupt-Adapter (Kanal %u)" : "Noch nicht gekoppelt (Kanal %u)", s_ch);
 }
+
+// Einstellung kommt mit jeder Antwort des Haupt-Adapters. Gespeichert nur bei einer Aenderung.
+static void set_react(uint8_t s) {
+  if (s == s_react_s) return;
+  s_react_s = s;
+  Preferences p;
+  p.begin("i3kcan", false);
+  p.putUChar("react", s);
+  p.end();
+  mlog("Reaktionszeit im Stand: %u s", s);
+}
+
+uint32_t radio_react_ms() { return s_react_s * 1000UL; }
 
 static void set_channel(uint8_t ch) {
   esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
@@ -183,6 +198,7 @@ static bool poll_once(uint8_t ch, const uint8_t *mac, const uint8_t *key) {
       if (memcmp(r.nonce, p.nonce, sizeof(p.nonce)) == 0 && kp_verify(key, b, n)) {
         if (p.result > KR_RUNNING) modul_result_seen(p.cmd_id);
         if (r.cmd != KC_NONE) modul_command(r.cmd, r.cmd_id);
+        set_react(kp_react_s(r.flags));
         return true;
       }
     }
@@ -268,7 +284,7 @@ static uint32_t interval() {
   if (modul_active()) return POLL_ACTIVE_MS;
   uint32_t a = radio_contact_age();
   if (a == UINT32_MAX) a = millis();
-  return a > DEAD_MS ? POLL_DEAD_MS : a > LONELY_MS ? POLL_LONELY_MS : POLL_SLEEP_MS;
+  return a > DEAD_MS ? POLL_DEAD_MS : a > LONELY_MS ? POLL_LONELY_MS : radio_react_ms();
 }
 
 uint32_t radio_sleep_due_ms() {

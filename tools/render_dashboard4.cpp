@@ -93,6 +93,7 @@ int main(int argc, char **argv) {
   d.vbat = 14.1f; d.awake = true; d.responding = true; d.sta = true; d.mqtt = true; d.nom_ah = 94;
   strcpy(d.fw, "1.11.0");
   d.aux = V(1.4f); d.cons_trip = NA; d.cons_reset = V(15.8f); d.motor_t = V(4); d.cabin_t = V(17);
+  d.kcan = 1;                              // K-CAN-Modul gekoppelt und erreichbar
   ui4_set_waiting(false);
   ui4_set_data(&d);
   shot("parked");
@@ -159,6 +160,10 @@ int main(int argc, char **argv) {
   i3_data_t w = f; w.out_t = V(-18.5f); w.soc = V(100); w.range = V(204);   // breiteste Werte
   ui4_set_data(&w);
   shot("drive_wide_en");
+  w.kcan = 0;
+  w.motor_t = NA;
+  ui4_set_data(&w);
+  shot("drive_kcan_off_en");
   ui4_set_data(&f);
   ui4_show_page(PAGE_TRIP, false);
   shot("trip_en");

@@ -81,11 +81,14 @@ unlocks the driver door).
 ## Reachable while parked
 
 Without the module, the main adapter goes fully to sleep when the car is parked (Wi-Fi off). With the module it goes into **standby** instead: hotspot and CAN off, home
-Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly every 2 seconds and asks for commands, so a command takes a few seconds.
+Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly at regular intervals and asks for commands, every 2 seconds by default, so a
+command takes a few seconds.
 
 - Below 12.2 V (adjustable) the adapter goes fully to sleep to protect the 12 V battery. The same happens after 30 minutes without home Wi-Fi. Commands then only
   work again after the car has been awake once.
 - The standby current of the two devices has not been measured yet. Please keep an eye on `bordnetz` (12 V) for the first few days.
+- *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
+  longer to arrive.
 - You can turn this off under *Settings → Remote functions → Reachable while asleep*.
 
 ## Security
@@ -106,6 +109,9 @@ Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly
 | no reaction from the car | Nobody on the bus acknowledges: check the contact on CANH and CANL |
 | bus not readable | Traffic, but no valid messages: check the wiring |
 | blocked, not in P | Commands only work in P |
+
+**LEDs on the module:** they show power, contact with the main adapter and bus traffic, but only for the first 10 minutes after plugging it in. To
+check them, briefly disconnect the module from power.
 
 **Updating the module without removing it:** *Settings → K-CAN module → Update module*. It opens its own Wi-Fi for 10 minutes, the password is shown next to it. If new
 firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.

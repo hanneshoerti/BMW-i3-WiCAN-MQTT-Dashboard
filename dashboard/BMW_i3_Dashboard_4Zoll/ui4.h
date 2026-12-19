@@ -30,6 +30,7 @@ extern const lv_font_t f4_num_60;    // 0-9 . - :
 extern const lv_font_t f4_num_36;    // 0-9 . - : % Grad
 extern const lv_font_t f4_text_24;   // Text + Symbole
 extern const lv_font_t f4_text_18;
+extern const lv_font_t f4_icon_24;   // nur ICO_CAR
 }
 
 // Symbole aus FontAwesome 5 (in f4_text_24 / f4_text_18 enthalten)
@@ -42,6 +43,7 @@ extern const lv_font_t f4_text_18;
 #define ICO_WIFI   "\xEF\x87\xAB"
 #define ICO_THERMO "\xEF\x8B\x89"
 #define ICO_SNOW   "\xEF\x8B\x9C"
+#define ICO_CAR    "\xEF\x86\xB9"   // in f4_icon_24
 
 enum { PAGE_DRIVE, PAGE_TRIP, PAGE_BATTERY, PAGE_TIRES, PAGE_COUNT };
 
