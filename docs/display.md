@@ -52,7 +52,9 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 - **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung und Restzeit.
 - **Uhr:** groß links oben auf jeder Seite, sobald der WiCAN die Uhrzeit kennt (über das Heim-WLAN). Das Display stellt sie bei jedem Abruf nach und
   lässt sie dazwischen selbst weiterlaufen. Ohne Uhrzeit steht dort „BMW i3“, auf den anderen Seiten der Seitenname neben der Uhr.
-- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum.
+- **Erste Seite:** links oben Akku- und darunter Motortemperatur (der höhere der beiden Messpunkte), rechts oben Außen- und darunter
+  Innentemperatur. Unten neben der Skala links die 12-V-Bordnetzspannung (orange unter 11,8 V), rechts der Durchschnittsverbrauch seit Reset
+  in kWh/100 km (Bordcomputer).
 - **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN. Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht links daneben ein Auto:
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
 - **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.

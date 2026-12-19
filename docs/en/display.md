@@ -52,7 +52,9 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 - **Swipe** to change the page. While charging, the first page shows the state of charge, charging power and time remaining.
 - **Clock:** large in the top left of every page once the WiCAN knows the time (from the home Wi-Fi). The display corrects it with every update and keeps it
   running in between. Without a time it shows "BMW i3", and on the other pages the page name sits next to the clock.
-- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale.
+- **First page:** top left battery and below it motor temperature (the higher of the two sensors), top right outside and below it cabin temperature.
+  At the bottom next to the scale, the 12 V system voltage on the left (orange below 11.8 V) and the average consumption since reset in kWh/100 km on the
+  right (trip computer).
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN. With a paired [K-CAN module](remote-functions.md) a car icon appears to its left: green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
 - **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
