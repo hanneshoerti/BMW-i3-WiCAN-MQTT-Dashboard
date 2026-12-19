@@ -7,6 +7,7 @@
 #include "hw_wican.h"
 #include "i18n.h"
 #include "kcan_link.h"
+#include "disp_ota.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -187,7 +188,9 @@ uint32_t net_sta_lost_ms() { return s_lost_since ? millis() - s_lost_since : 0; 
 
 void net_loop() {
   if (s_standby) {
-    bool want = !kcan_need_radio();
+    // Stromsparendes WLAN nur, wenn nichts Grosses laeuft. Im Modem-Sleep kommen die Daten eines
+    // Display-Updates so stockend an, dass das Display nach 10 s ohne Daten abbricht (bis 1.12.9).
+    bool want = !kcan_need_radio() && !disp_ota_busy();
     if (want != s_ps) {
       s_ps = want;
       WiFi.setSleep(want ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
