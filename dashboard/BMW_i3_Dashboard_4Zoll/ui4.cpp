@@ -2,8 +2,9 @@
  * ui4.cpp - Hauptansicht fuer das 4-Zoll-Display (480 x 480)
  * ------------------------------------------------------------------------
  *   Kopfzeile (fest):  Status / Uhrzeit / Seitentitel   K-CAN-Modul  WLAN  Tag/Nacht  Zahnrad
- *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite, Akku- und Aussentemperatur,
- *                      Motor- und Innenraumtemperatur
+ *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite; oben links Akku- und Motortemperatur,
+ *                      oben rechts Aussen- und Innentemperatur; unten links 12-V-Bordnetz,
+ *                      unten rechts Durchschnittsverbrauch seit Reset
  *                      (beim Laden: Ladezustand in der Skala, Restzeit, Ladeleistung)
  *   Seite 2  Fahrt     Leistung der letzten 3 Minuten, Verbrauch, Nebenverbraucher
  *   Seite 3  Akku      SOH, Kapazitaet, Temperatur, Zellen
@@ -21,7 +22,9 @@
 #define H 480
 #define HEAD_H 46
 #define TILE_H 408           // Seitenbereich unter der Kopfzeile, darunter die Seitenpunkte
-#define LOW_LBL_Y 232        // Seite 1: Motor / Innenraum
+#define MID_VAL_Y 66         // Seite 1: Motor / Innenraum unter Akku / Aussen
+#define MID_LBL_Y 99
+#define LOW_LBL_Y 232        // Seite 1: 12-V-Bordnetz / Verbrauch seit Reset
 #define LOW_VAL_Y 254
 
 static lv_obj_t *s_screen, *s_tiles, *s_tile[PAGE_COUNT], *s_dot[PAGE_COUNT];
@@ -146,7 +149,7 @@ static uint32_t soc_color(float p) { return p <= 15 ? C4_RED : p <= 30 ? C4_AMBE
 // Seite 1: Fahren / Laden
 // ---------------------------------------------------------------------
 static lv_obj_t *d_mode, *d_big, *d_unit, *d_elec, *d_rest;
-static lv_obj_t *d_batt_ico, *d_batt, *d_out_ico, *d_out, *d_motor, *d_cabin;
+static lv_obj_t *d_batt_ico, *d_batt, *d_out_ico, *d_out, *d_motor, *d_cabin, *d_vbat, *d_cons;
 static Val d_left, d_right;
 static lv_obj_t *d_left_lbl, *d_bar;
 
@@ -202,13 +205,22 @@ static void build_drive(lv_obj_t *p) {
   d_out_ico = ui4_label(p, ICO_SNOW, &f4_text_24, C4_BLUE);
   lv_obj_add_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
 
-  // Untere Ecken neben den Enden der Skala: Motor links, Innenraum rechts (Beschriftung oben, Wert darunter)
-  lv_obj_set_pos(ui_tr_label(p, "Motor", "Motor", &f4_text_18, C4_MUTED), 16, LOW_LBL_Y);
+  // Darunter wie oben (Wert, Beschriftung darunter): Motor links, Innenraum rechts
   d_motor = ui4_label(p, "--", &f4_num_36, C4_VALUE);
-  lv_obj_set_pos(d_motor, 16, LOW_VAL_Y);
-  lv_obj_align(ui_tr_label(p, "Innen", "Cabin", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, LOW_LBL_Y);
+  lv_obj_set_pos(d_motor, 16, MID_VAL_Y);
+  lv_obj_set_pos(ui_tr_label(p, "Motor", "Motor", &f4_text_18, C4_MUTED), 16, MID_LBL_Y);
   d_cabin = ui4_label(p, "--", &f4_num_36, C4_VALUE);
-  lv_obj_align(d_cabin, LV_ALIGN_TOP_RIGHT, -16, LOW_VAL_Y);
+  lv_obj_align(d_cabin, LV_ALIGN_TOP_RIGHT, -16, MID_VAL_Y);
+  lv_obj_align(ui_tr_label(p, "Innen", "Cabin", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, MID_LBL_Y);
+
+  // Untere Ecken neben den Enden der Skala (Beschriftung oben, Wert darunter):
+  // 12-V-Bordnetz links, Durchschnittsverbrauch seit Reset (Bordcomputer) rechts
+  lv_obj_set_pos(ui_tr_label(p, "12 V", "12 V", &f4_text_18, C4_MUTED), 16, LOW_LBL_Y);
+  d_vbat = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  lv_obj_set_pos(d_vbat, 16, LOW_VAL_Y);
+  lv_obj_align(ui_tr_label(p, "Ø kWh", "Avg kWh", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, LOW_LBL_Y);
+  d_cons = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  lv_obj_align(d_cons, LV_ALIGN_TOP_RIGHT, -16, LOW_VAL_Y);
 
   // Unten: Ladezustand (beim Laden: Ladeleistung) und Reichweite
   d_left_lbl = ui4_label(p, "", &f4_text_18, C4_MUTED);
@@ -241,6 +253,10 @@ static void update_drive() {
   i3_value_t mt = { roundf(d.motor_t.v), d.motor_t.valid }, ct = { roundf(d.cabin_t.v), d.cabin_t.valid };
   fmt(d_motor, mt, "%.0f°");
   fmt(d_cabin, ct, "%.0f°");
+  i3_value_t vb = { d.vbat, d.vbat > 1.0f };            // 0 = noch kein Wert vom WiCAN
+  fmt(d_vbat, vb, "%.1f");
+  set_color(d_vbat, vb.valid && vb.v < 11.8f ? C4_AMBER : C4_VALUE);
+  fmt(d_cons, d.cons_reset, "%.1f");
 
   if (d.charging) {
     ui4_set_text(d_mode, ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging"));

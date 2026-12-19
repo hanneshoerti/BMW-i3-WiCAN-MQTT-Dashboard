@@ -161,6 +161,7 @@ int main(int argc, char **argv) {
   ui4_set_data(&f);
   shot("drive_en");
   i3_data_t w = f; w.out_t = V(-18.5f); w.soc = V(100); w.range = V(204);   // breiteste Werte
+  w.t_avg = V(-12); w.motor_t = V(-15); w.cabin_t = V(-14); w.vbat = 11.6f; w.cons_reset = V(28.4f);
   ui4_set_data(&w);
   shot("drive_wide_en");
   w.kcan = 0;
