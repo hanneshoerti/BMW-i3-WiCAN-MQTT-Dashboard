@@ -11,7 +11,7 @@
  */
 #include <Arduino.h>
 
-#define DISP_FW_VERSION "1.12.4"   // Firmware beider Displays (gleiche Nummer wie das Release)
+#define DISP_FW_VERSION "1.12.6"   // Firmware beider Displays (gleiche Nummer wie das Release)
 
 // Kennung im Image, in der .ino jedes Displays definiert ("I3FW-ID:dashboard4" bzw. "I3FW-ID:dashboard").
 // Ein Update ueber WLAN wird nur angenommen, wenn die neue Datei dieselbe Kennung enthaelt.
@@ -48,6 +48,8 @@ struct i3_data_t {
   i3_value_t motor_t, cabin_t;        // Motor: hoeherer der beiden Messpunkte
   int kcan;            // K-CAN-Modul: -1 = keins gekoppelt, 0 = meldet sich nicht, 1 = verbunden
   char hm[6];          // Uhrzeit vom WiCAN "HH:MM", leer = unbekannt
+  long sod;            // Uhrzeit vom WiCAN in Sekunden seit Mitternacht, -1 = unbekannt (ab 1.12.6)
+  char kfw[12];        // Firmware des K-CAN-Moduls, leer = keins / unbekannt
 };
 
 typedef void (*wican_state_cb_t)(bool connected);

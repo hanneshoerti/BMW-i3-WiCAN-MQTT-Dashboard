@@ -64,6 +64,9 @@ Download the files from the [latest release](../../releases/latest):
 | `bmw_i3_dashboard_full.bin`, `bmw_i3_dashboard_ota.bin` | 1.8" display: USB, or later updates through the WiCAN web interface |
 | `bmw_i3_dashboard4_full.bin`, `bmw_i3_dashboard4_ota.bin` | 4" display: USB, or later updates through the WiCAN web interface |
 
+Rule of thumb: **`_full.bin` over USB, `_ota.bin` through a web interface.** An `_ota.bin` written over USB leaves the device in a boot loop until you flash the
+`_full.bin`.
+
 ### Option A: through the web interface (recommended)
 
 1. Connect to the WiCAN and open its web interface.

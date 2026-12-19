@@ -64,6 +64,9 @@ Die Dateien hängen am neuesten [Release](../../releases/latest):
 | `bmw_i3_dashboard_full.bin`, `bmw_i3_dashboard_ota.bin` | Display 1,8": USB, spätere Updates über die Weboberfläche des WiCAN |
 | `bmw_i3_dashboard4_full.bin`, `bmw_i3_dashboard4_ota.bin` | Display 4": USB, spätere Updates über die Weboberfläche des WiCAN |
 
+Faustregel: **`_full.bin` per USB, `_ota.bin` über eine Weboberfläche.** Eine `_ota.bin` per USB lässt das Gerät neu starten, bis die `_full.bin`
+nachgeflasht ist.
+
 ### Variante A: über die Weboberfläche (empfohlen)
 
 1. Mit dem WiCAN verbinden und seine Weboberfläche öffnen.

@@ -196,7 +196,7 @@ details table{margin-top:10px}
 <div class='chips'>
  <span class='chip' id='pa'><i></i><span>--</span></span><span class='chip' id='pc'><i></i><span>CAN</span></span>
  <span class='chip' id='pw'><i></i><span>{{wifi}}</span></span><span class='chip' id='pm'><i></i><span>MQTT</span></span>
- <span class='chip' id='pd'><i></i><span>Display</span></span><span class='acts'><span class='live' id='age'>{{connecting}}</span><button class='rbtn lv' id='lb' onclick='live()' title='{{live_tip}}'><i></i><span>{{live_btn}}</span></button><button class='rbtn' id='rb' onclick='refr()'><i></i><span>{{refresh}}</span></button></span>
+ <span class='chip' id='pd'><i></i><span>Display</span></span><span class='chip' id='pk' hidden><i></i><span>K-CAN</span></span><span class='acts'><span class='live' id='age'>{{connecting}}</span><button class='rbtn lv' id='lb' onclick='live()' title='{{live_tip}}'><i></i><span>{{live_btn}}</span></button><button class='rbtn' id='rb' onclick='refr()'><i></i><span>{{refresh}}</span></button></span>
 </div>
 <section class='hero' id='hero'>
  <div>
@@ -328,7 +328,7 @@ details table{margin-top:10px}
  <div class='legend'><span><i style='background:var(--blue-hi)'></i>SOH</span><span><i style='background:var(--mute)'></i><em id='s_capl' style='font-style:normal'>{{cap_pct}}</em></span></div>
 </section>
 <details class='card'><summary>{{system}}</summary><table>
- <tr><td>Firmware</td><td id='y_fw'>--</td></tr><tr><td>{{home_wifi}}</td><td id='y_w'>--</td></tr>
+ <tr><td>Firmware</td><td id='y_fw'>--</td></tr><tr><td>{{sys_disp}}</td><td id='y_dv'>--</td></tr><tr id='y_kr' hidden><td>{{sys_kcan}}</td><td id='y_kv'>--</td></tr><tr><td>{{home_wifi}}</td><td id='y_w'>--</td></tr>
  <tr><td>Hotspot</td><td id='y_ap'>--</td></tr><tr><td>MQTT</td><td id='y_m'>--</td></tr>
  <tr><td>{{last_resp}}</td><td id='y_l'>--</td></tr><tr><td>{{energy}}</td><td id='y_e'>--</td></tr>
  <tr><td>{{free_mem}}</td><td id='y_h'>--</td></tr><tr><td>{{uptime}}</td><td id='y_up'>--</td></tr>
@@ -353,6 +353,7 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
  chip('pw',d.sta?'{{wifi}} '+d.rssi+' dBm':'{{wifi_disc}}',d.sta?'ok':'');
  chip('pm','MQTT '+d.mqtt,d.mq==1?'ok':d.mq==0?'':'mid');
  chip('pd',d.disp?'{{disp_conn}}':'Display',d.disp?'ok':'');
+ {const k=d.kc||{};$('pk').hidden=!k.p;if(k.p)chip('pk',k.on?'{{kc_chip_on}}':'{{kc_chip_off}}',k.on?'ok':'bad')}
  // Ladezustand + Segmente
  const s=v.soc;num('soc',s,1);$('soc').parentNode.classList.toggle('e',!!d.socest);const n=s==null?0:s/5;
  [...segs.children].forEach((b,i)=>{b.className='';b.style.removeProperty('--p');
@@ -427,7 +428,8 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
   $('s_shv').textContent='{{window}} '+f(v.soc_min,1)+' – '+f(v.soc_max,1)+' % ({{usable}})'}
  num('t_u',v.spannung,1);num('t_i',v.strom,2);num('t_b',d.vbat,1);
  // System
- $('y_fw').textContent=d.fw+', '+d.host;$('y_w').textContent=d.sta?d.ssid+', '+d.ip+', '+d.rssi+' dBm':(d.setup?'{{not_set}}':'{{disconnected}}');
+ $('y_fw').textContent=d.fw+', '+d.host;$('y_dv').textContent=d.dver||(d.disp?'{{sys_disp_old}}':'--');
+ {const k=d.kc||{};$('y_kr').hidden=!k.p;$('y_kv').textContent=k.fw||'--'}$('y_w').textContent=d.sta?d.ssid+', '+d.ip+', '+d.rssi+' dBm':(d.setup?'{{not_set}}':'{{disconnected}}');
  $('y_ap').textContent=d.apssid+', '+d.apip+', '+d.apn+' {{devices}}';$('y_m').textContent=d.mqtt+(d.mqhost?', '+d.mqhost:'');
  $('y_l').textContent=ago(d.lastresp);$('y_e').textContent='{{v12_short}} '+f(d.vbat,1)+' V, '+(d.sleepin?'{{sleep_in}}'.replace('%s',d.sleepin):d.sleep?'{{sleep_on}}':'{{sleep_off}}')+', {{awake_from}} '+f(d.awakev,1)+' V';
  $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up)}
@@ -600,6 +602,8 @@ static const char PAGE_UPDATE[] PROGMEM = R"HTML(
 <progress id='dpr' value='0' max='100' style='display:none'></progress><div id='dmsg' class='sub'></div></div>
 <script>
 const D=i=>document.getElementById(i),SL=t=>new Promise(z=>setTimeout(z,t));
+async function PJ(u){try{const x=await fetch(u,{method:'POST',headers:{'X-I3':'1'}}),t=await x.text();
+ try{return JSON.parse(t)}catch(e){return{err:'{{error}} '+x.status+(t?': '+t:'')}}}catch(e){return{err:'{{error}}: '+e.message}}}
 async function dst(){try{const r=await(await fetch('/api/dispupd')).json();D('du_s').textContent=!r.disp?'{{du_noconn}}':r.ver?'{{du_conn}} '+r.ver:'{{du_old}}';return r}catch(e){return{}}}
 dst();setInterval(dst,5000);
 const VN=v=>(v||'0').split('.').reduce((a,x)=>a*1000+(+x||0),0),KOK=v=>VN(v)>=VN('1.12.5');
@@ -610,7 +614,7 @@ async function kup(){const f=D('kfw').files[0],m=D('kmsg'),p=D('kpr');if(!f){m.t
  let r=await kst();if(r.fw&&!KOK(r.fw)){m.textContent='{{ku_old}}';return}
  if(!confirm('{{ku_confirm}}'.replace('%s',f.name)))return;
  m.textContent='{{ku_wait}}';
- try{r=await(await fetch('/api/kcanupd?do=arm',{method:'POST',headers:{'X-I3':'1'}})).json()}catch(e){r={err:'{{error}}'}}
+ r=await PJ('/api/kcanupd/arm');
  if(r.err){m.textContent=r.err;return}
  for(let i=0;i<100&&r.st!='ready'&&r.st!='fail';i++){await SL(500);r=await kst()}
  if(r.st!='ready'){m.textContent=r.err||'{{ku_off}}';return}
@@ -621,7 +625,7 @@ async function kup(){const f=D('kfw').files[0],m=D('kmsg'),p=D('kpr');if(!f){m.t
 async function dup(){const f=D('dfw').files[0],m=D('dmsg'),p=D('dpr');if(!f){m.textContent='{{choose_file}}';return}
  if(!confirm('{{du_confirm}}'.replace('%s',f.name)))return;
  m.textContent='{{du_wait}}';let r=await dst();if(r.disp&&!r.ver){m.textContent='{{du_old}}';return}
- try{r=await(await fetch('/api/dispupd?do=arm',{method:'POST',headers:{'X-I3':'1'}})).json()}catch(e){r={err:'{{error}}'}}
+ r=await PJ('/api/dispupd/arm');
  if(r.err){m.textContent=r.err;return}
  for(let i=0;i<30&&r.st!='ready';i++){await SL(500);r=await dst()}
  if(r.st!='ready'){m.textContent='{{du_noack}}';return}

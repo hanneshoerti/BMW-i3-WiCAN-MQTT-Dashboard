@@ -85,7 +85,7 @@ API = {
           "ladekabel": 0, "fahrbereit": 0, "ladestecker": 0, "motortemp_1": 2, "motortemp_2": 3, "ruhespannung_min": 3.889},
     "mode": "wach", "awake": 1, "busc": 1, "mq": 1, "vbat": 14.12, "awakev": 13.2, "sleep": 1, "sleepin": 0, "resp": 1, "bus": "ok",
     "lastresp": 1800, "chg": 0, "sta": 1, "setup": 0, "ssid": "Garage", "ip": "192.168.1.57", "rssi": -61,
-    "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "mqtt": "verbunden", "mqhost": "192.168.1.10",
+    "apssid": "BMW-i3", "apip": "192.168.4.1", "apn": 1, "disp": 1, "dver": "1.12.6", "mqtt": "verbunden", "mqhost": "192.168.1.10",
     "fw": "1.0.0", "host": "bmw-i3", "heap": 151000, "up": 93784,
     # K-CAN-Modul gekoppelt, Auto verriegelt (ohne Modul: {"p": 0})
     "kc": {"p": 1, "on": 1, "pl": 0, "age": 400, "ul": 1, "bus": 1, "bad": 0, "l": 1, "lr": 132, "d": 0, "k": 1,

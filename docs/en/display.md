@@ -20,6 +20,10 @@ WiCAN.
 Download the file from the [latest release](../../../../releases/latest) and write it to address `0x0` with the
 [Espressif web flasher](https://espressif.github.io/esptool-js/) in Chrome or Edge.
 
+> [!WARNING]
+> Over USB, **always use the `_full.bin`**. The `_ota.bin` has no bootloader: written to `0x0`, the display keeps restarting. It is not broken, just flash
+> the `_full.bin` again. If the flasher cannot connect, hold the BOOT button while plugging in the USB cable.
+
 The ready-made files expect the hotspot `BMW-i3` with the password `i3dashboard`. If you changed the name or the password, enter both in
 [`dashboard_config.h`](../../dashboard/BMW_i3_Dashboard/dashboard_config.h) (used by both displays) and build the display yourself, see
 [building.md](building.md#displays).
@@ -45,15 +49,16 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 | <img src="../display4_battery_en.png" width="240" alt="Battery"> | <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
 
 - **Swipe** to change the page. While charging, the first page shows the state of charge, charging power and time remaining.
-- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale. The
-  time is shown in the top left once the WiCAN knows it (from the home Wi-Fi, the clock keeps running afterwards), otherwise "BMW i3".
+- **Clock:** large in the top left of every page once the WiCAN knows the time (from the home Wi-Fi). The display corrects it with every update and keeps it
+  running in between. Without a time it shows "BMW i3", and on the other pages the page name sits next to the clock.
+- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale.
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN. With a paired [K-CAN module](remote-functions.md) a car icon appears to its left: green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
 - **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
   resolution.
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
 - **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
-  and the firmware of the display and the WiCAN.
+  and the firmware of the display, the WiCAN and the K-CAN module.
 - **BOOT button:** short press = next page, long press = day/night.
 - If the car is asleep or the WiCAN is missing, the display turns off after 5 minutes. Tap to turn it back on.
 

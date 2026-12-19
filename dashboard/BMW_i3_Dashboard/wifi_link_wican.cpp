@@ -256,6 +256,8 @@ static void poll_once() {
   d.mqtt = (doc["mqtt"] | 0) != 0;
   d.kcan = doc["kcan"] | -1;   // aeltere WiCAN-Firmware ohne Feld: wie kein Modul
   strlcpy(d.hm, doc["hm"] | "", sizeof(d.hm));
+  d.sod = doc["sod"] | -1L;
+  strlcpy(d.kfw, doc["kfw"] | "", sizeof(d.kfw));
   const char *tok = doc["dupd"] | "";
   if (tok[0] && strcmp(tok, s_upd_token)) {          // neues Update angefordert: zuhoeren
     strlcpy(s_upd_token, tok, sizeof(s_upd_token));
