@@ -40,7 +40,7 @@ Sicherung (1 A) nahe am Abgriff. Diese Versorgung ist ein Vorschlag und im Dauer
    Solange es gilt, zeigt die Weboberfläche am Hotspot `BMW-i3` nur Werte an: Fernbefehle, Einstellungen und Update gehen dann nur aus dem
    Heim-WLAN. Notausgang ohne Heim-WLAN: Adapter kurz abziehen, dann ist am Hotspot 10 Minuten lang alles frei.
 3. **K-CAN-Modul** flashen: `bmw_i3_kcan_full.bin` per USB an Adresse `0x0`, oder `bmw_i3_kcan_ota.bin` über die Update-Seite der
-   Firmware, die gerade drauf ist.
+   Firmware, die gerade drauf ist. Die `_full.bin` löscht eine vorhandene Kopplung, danach neu koppeln (Schritt 4).
 4. **Am besten vor dem Einbau koppeln:** Modul mit Strom versorgen, im Haupt-Adapter *Einstellungen → K-CAN-Modul → Koppeln*. Das Modul ist 10 Minuten
    nach dem Einschalten koppelbar.
    <img src="web_kcan.png" alt="Karte K-CAN-Modul in den Einstellungen" width="560">
@@ -114,21 +114,26 @@ Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen.
 Auto. Jedes Stück ist mit dem Kopplungsschlüssel unterschrieben. Das Modul übernimmt die neue Firmware erst, wenn sie vollständig ist, die
 Prüfsumme stimmt und sie als Firmware für das K-CAN-Modul gekennzeichnet ist. Sonst bleibt die alte.
 
-- Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal per USB mit `bmw_i3_kcan_full.bin` an Adresse `0x0` flashen (Abschnitt unten).
+- Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal per USB mit `bmw_i3_kcan_full.bin` an Adresse `0x0` flashen (Abschnitt unten)
+  und danach neu koppeln.
 - Notweg: *Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen*. Das Modul öffnet dann für 10 Minuten ein eigenes WLAN, das Passwort steht
   daneben. Das klappt erst ab Modul-Firmware 1.12.7, davor ging dieses WLAN nicht auf.
 
-**Modul per USB flashen:** Das Modul schläft, sobald der Bus ruhig ist, und ist dann über USB nicht erreichbar. Zum Flashen deshalb in die
-ersten 60 Sekunden nach dem Einstecken gehen, oder den Download-Modus erzwingen: Die Kontakte kurzschließen, die MeatPi in der
-[Update-Anleitung](https://meatpihq.github.io/wican-fw/config/firmware-update) für den WiCAN-USB zeigt, und dabei USB einstecken. Unter Linux
-braucht der Benutzer Zugriff auf `/dev/ttyACM0` (Gruppe `dialout`).
+**Modul per USB flashen:** Der WiCAN-USB hat am USB-C einen eigenen USB-Seriell-Chip (WCH CH343). Der
+[Espressif Web-Flasher](https://espressif.github.io/esptool-js/) startet das Modul darüber selbst in den Download-Modus, auch wenn es gerade
+schläft. `bmw_i3_kcan_full.bin` an Adresse `0x0` schreiben, danach das Modul kurz abstecken (der Web-Flasher startet es nicht neu) und
+**neu koppeln**, denn die `_full.bin` löscht die Kopplung. Unter Linux heißt die Schnittstelle meist `/dev/ttyACM0`, der Benutzer braucht
+Zugriff darauf (Gruppe `dialout`). Kommt trotzdem keine Verbindung zustande: Die Kontakte kurzschließen, die MeatPi in der
+[Update-Anleitung](https://meatpihq.github.io/wican-fw/config/firmware-update) für den WiCAN-USB zeigt, und dabei USB einstecken.
 - Erreicht eine neue Firmware den Haupt-Adapter 15 Minuten lang nicht, kehrt das Modul von selbst zur vorherigen zurück.
 - Während der Übertragung antwortet die Weboberfläche nicht, und das Display zeigt kurz „Warte auf WiCAN“.
 
 **Haupt-Adapter getauscht oder komplett neu geflasht:** Modul kurz vom Strom trennen. 30 Sekunden nach dem Einschalten ist es für
 einige Minuten neu koppelbar.
 
-**Am PC:** Serieller Monitor (115200), Befehle `status` und `entkoppeln`.
+**Am PC:** Serieller Monitor (115200 Baud) am USB-C des Moduls. Ab Modul-Firmware 1.12.8 erscheint dort das Protokoll (vorher war es über
+diesen Anschluss nicht zu sehen). Befehle: `status`, `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste
+Eingabe, den Befehl dann noch einmal schicken. Danach bleibt es 2 Minuten wach. Beim Öffnen des Monitors kann das Modul neu starten.
 
 ## Danke
 

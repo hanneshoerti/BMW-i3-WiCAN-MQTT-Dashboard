@@ -93,5 +93,6 @@ dashboard/BMW_i3_Dashboard_4Zoll/   4 inch display
 | `meta_dump.cpp` | description of all values for the preview and the demo |
 | `fetch_display_libs.sh` | downloads the display libraries |
 | `make_bins.sh` | creates the ready-made files in `bin/` |
+| `check_versions.sh` | checks that all firmwares carry the same version number (`version.h` in both firmware folders, `DISP_FW_VERSION` in `wifi_link_wican.h`); runs in CI, and on a release also against the tag |
 
 The comments in the source code are in German.

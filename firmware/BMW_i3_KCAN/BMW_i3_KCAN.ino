@@ -25,7 +25,9 @@
 #include "kcan_exec.h"
 #include "kcan_radio.h"
 #include "maint.h"
+#include <stdarg.h>
 #include "esp_sleep.h"
+#include "driver/gpio.h"
 #include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
 
@@ -34,6 +36,7 @@
 #define LED_MS            600000    // LEDs nur so lange nach dem Einstecken (Einbau, Fehlersuche)
 #define CONFIRM_MS        60000
 #define CONFIRM_LIMIT_MS  900000    // neue Firmware ohne Kontakt zum Haupt-Adapter: zurueck zur alten
+#define SERIAL_AWAKE_MS   120000    // nach einer Eingabe am seriellen Monitor so lange wach
 
 static Exec ex;
 static bool s_result_seen = true;
@@ -42,6 +45,7 @@ static uint8_t s_pending_sys = KC_NONE;
 static bool s_ota = false;                       // Update ueber Funk angefordert
 extern const char I3_FW_ID[] = "I3FW-ID:kcan";  // Update ueber Funk nimmt nur Dateien mit dieser Kennung
 static bool s_confirmed = false;
+static uint32_t s_serial_at = 0;               // letzte Eingabe am seriellen Monitor (0 = keine)
 
 // Wie beim Haupt-Adapter: Eine neue Firmware gilt erst als gut, wenn sie laeuft UND den
 // Haupt-Adapter erreicht. Sonst startet der Bootloader wieder die vorherige.
@@ -49,7 +53,8 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 // --- Bruecke fuer kcan_radio ------------------------------------------------
 bool modul_active() {
-  return bus_recent(BUS_QUIET_MS) || exec_active(ex) || !s_result_seen || millis() < BOOT_AWAKE_MS;
+  return bus_recent(BUS_QUIET_MS) || exec_active(ex) || !s_result_seen || millis() < BOOT_AWAKE_MS ||
+         (s_serial_at && millis() - s_serial_at < SERIAL_AWAKE_MS);
 }
 
 void modul_idle() { bus_loop(); }
@@ -111,25 +116,52 @@ static void io_listen() { bus_set(BUS_LISTEN); }
 static const ExecIo IO = { io_send, io_listen };
 
 // --- USB: Diagnose am Schreibtisch ------------------------------------------
-static void serial_loop() {
-  static String l;
-  while (Serial.available()) {
-    char c = Serial.read();
-    if (c != '\n' && c != '\r') { if (l.length() < 40) l += c; continue; }
-    if (l == "status") {
-      Serial.printf(FW_NAME " " FW_VERSION "\ngekoppelt: %s, Kontakt vor: %ld s, Kanal %u\nFrames: %lu, Fehler: %lu, Bus %s\n",
-                    radio_paired() ? "ja" : "nein", radio_contact_age() == UINT32_MAX ? -1L : (long)(radio_contact_age() / 1000),
-                    radio_channel(), (unsigned long)bus_frames(), (unsigned long)bus_errors(), bus_awake() ? "wach" : "still");
-    } else if (l == "entkoppeln") {
-      radio_forget();
-      Serial.println("Kopplung geloescht, Neustart");
-      delay(200);
-      ESP.restart();
-    } else if (l.length()) {
-      Serial.println("Befehle: status, entkoppeln");
-    }
-    l = "";
+// Der WiCAN-USB hat am USB-C einen eigenen USB-Seriell-Chip (CH343) an UART0 (Serial0).
+// Serial ist der eingebaute USB des C3 (nur bei anderen Boards angeschlossen). Beide werden bedient.
+static void out(const char *fmt, ...) {
+  char m[200];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(m, sizeof(m), fmt, ap);
+  va_end(ap);
+  Serial.print(m);
+  Serial0.print(m);
+}
+
+static void serial_cmd(const String &l) {
+  if (l == "status") {
+    out(FW_NAME " " FW_VERSION "\ngekoppelt: %s, Kontakt vor: %ld s, Kanal %u\nFrames: %lu, Fehler: %lu, Bus %s\n",
+        radio_paired() ? "ja" : "nein", radio_contact_age() == UINT32_MAX ? -1L : (long)(radio_contact_age() / 1000),
+        radio_channel(), (unsigned long)bus_frames(), (unsigned long)bus_errors(), bus_awake() ? "wach" : "still");
+  } else if (l == "log") {
+    for (int i = mlog_count() - 1; i >= 0; i--) out("%s\n", mlog_line(i).c_str());
+  } else if (l == "entkoppeln") {
+    radio_forget();
+    out("Kopplung geloescht, Neustart\n");
+    Serial0.flush();
+    delay(200);
+    ESP.restart();
+  } else if (l.length()) {
+    out("Befehle: status, log, entkoppeln\n");
   }
+}
+
+static void serial_read(Stream &s, String &l) {
+  while (s.available()) {
+    char c = s.read();
+    s_serial_at = millis() | 1;
+    if (c != '\n' && c != '\r') { if (l.length() < 40) l += c; continue; }
+    String cmd = l;
+    l = "";
+    cmd.trim();
+    serial_cmd(cmd);
+  }
+}
+
+static void serial_loop() {
+  static String l_usb, l_uart;
+  serial_read(Serial, l_usb);
+  serial_read(Serial0, l_uart);
 }
 
 // --- Firmware bestaetigen ----------------------------------------------------
@@ -175,8 +207,21 @@ static void sleep_step() {
   uint32_t ms = radio_sleep_due_ms();
   if (ms > radio_react_ms()) ms = radio_react_ms();
   if (ms >= 20) {
+    Serial0.flush();             // Log fertig senden, im Schlaf steht die UART
     esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
+    // Eingabe am seriellen Monitor weckt das Modul (Startbit zieht RX auf LOW).
+    // Nur wenn die Leitung in Ruhe HIGH ist, sonst wuerde es dauernd aufwachen.
+    bool rx_wake = digitalRead(PIN_UART_RX) == HIGH;
+    if (rx_wake) {
+      gpio_wakeup_enable((gpio_num_t)PIN_UART_RX, GPIO_INTR_LOW_LEVEL);
+      esp_sleep_enable_gpio_wakeup();
+    }
     esp_light_sleep_start();
+    if (rx_wake) {
+      gpio_wakeup_disable((gpio_num_t)PIN_UART_RX);
+      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) s_serial_at = millis() | 1;
+    }
   }
   if (bus_probe()) {
     bus_set(BUS_LISTEN);
@@ -209,6 +254,8 @@ void setup() {
   digitalWrite(PIN_LED_ACTIVE, HIGH);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);      // ohne PC nie blockieren
+  Serial0.setTxBufferSize(1024); // Log ueber den CH343 (USB-C des WiCAN-USB), blockiert nicht
+  Serial0.begin(115200);
   delay(200);
   mlog(FW_NAME " " FW_VERSION ", Startgrund %d", (int)esp_reset_reason());
 

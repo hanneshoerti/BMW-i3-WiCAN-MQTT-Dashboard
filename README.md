@@ -67,6 +67,10 @@ Download the files from the [latest release](../../releases/latest):
 Rule of thumb: **`_full.bin` over USB, `_ota.bin` through a web interface.** An `_ota.bin` written over USB leaves the device in a boot loop until you flash the
 `_full.bin`.
 
+> [!WARNING]
+> A `_full.bin` erases all settings of the device: on the main adapter Wi-Fi, MQTT, passwords and the pairing with the K-CAN module, on the K-CAN module the
+> pairing (pair it again afterwards), on the display brightness and PIN. An update through the web interface keeps everything.
+
 ### Option A: through the web interface (recommended)
 
 1. Connect to the WiCAN and open its web interface.

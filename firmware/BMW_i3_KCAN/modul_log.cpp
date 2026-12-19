@@ -13,7 +13,8 @@ void mlog(const char *fmt, ...) {
   va_end(ap);
   unsigned long s = millis() / 1000;
   snprintf(s_l[s_head], sizeof(s_l[0]), "%02lu:%02lu:%02lu  %s", s / 3600, s / 60 % 60, s % 60, m);
-  Serial.println(s_l[s_head]);
+  Serial.println(s_l[s_head]);    // eingebauter USB des C3 (falls direkt angeschlossen)
+  Serial0.println(s_l[s_head]);   // UART0: beim WiCAN-USB haengt hier der USB-Seriell-Chip (CH343)
   s_head = (s_head + 1) % LINES;
   if (s_n < LINES) s_n++;
 }

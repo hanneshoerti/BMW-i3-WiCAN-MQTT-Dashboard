@@ -28,6 +28,9 @@ jobs:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
 
+      - name: Versionen pruefen (alle Firmwares gleich, beim Release = Tag)
+        run: ./tools/check_versions.sh "${{ github.event.release.tag_name }}"
+
       - name: Protokoll-Test (echter Mitschnitt)
         run: |
           g++ -std=c++17 -Wall -Ifirmware/BMW_i3_WiCAN tools/test_protocol.cpp firmware/BMW_i3_WiCAN/i3_protocol.cpp -o test_protocol
