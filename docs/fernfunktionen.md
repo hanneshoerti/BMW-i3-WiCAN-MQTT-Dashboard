@@ -131,10 +131,11 @@ Zugriff darauf (Gruppe `dialout`). Kommt trotzdem keine Verbindung zustande: Die
 **Haupt-Adapter getauscht oder komplett neu geflasht:** Modul kurz vom Strom trennen. 30 Sekunden nach dem Einschalten ist es für
 einige Minuten neu koppelbar.
 
-**Uhrzeit des Autos (Test, ab 1.12.11):** Das Modul liest die Uhrzeit mit, die das Auto am K-CAN verschickt (Nachricht 0x2F8), und
-meldet sie dem Haupt-Adapter. Unter *Einstellungen → K-CAN-Modul* stehen sie entschlüsselt, als Rohbytes und daneben die Uhr des
-Haupt-Adapters (NTP). Bisher wird damit nur geprüft, ob die Zuordnung der Bytes stimmt. Die Uhr des Adapters wird damit noch nicht gestellt.
-Braucht Haupt-Adapter und Modul ab 1.12.11 und ein waches Auto.
+**Uhrzeit vom Auto (ab 1.12.12):** Das Modul liest die Uhrzeit mit, die das Auto am K-CAN verschickt (Nachricht 0x2F8, die Uhr im
+iDrive), und meldet sie dem Haupt-Adapter. Der stellt damit seine Uhr, und damit auch Display, Verläufe und MQTT. Die Uhr des Autos hat
+Vorrang: Sobald sie da ist, schaltet der Adapter NTP bis zum nächsten Start ab. Geht die Uhr im iDrive falsch, gehen also auch Display und
+Zeitstempel falsch. NTP (Heim-WLAN) gilt nur, solange noch keine Zeit vom Auto kam, etwa ohne Modul. Unter *Einstellungen → K-CAN-Modul*
+stehen die Uhr des Autos (entschlüsselt und roh) und die Uhr des Adapters mit ihrer Quelle. Braucht Haupt-Adapter und Modul ab 1.12.11.
 
 **Am PC:** Serieller Monitor (115200 Baud) am USB-C des Moduls. Ab Modul-Firmware 1.12.8 erscheint dort das Protokoll (vorher war es über
 diesen Anschluss nicht zu sehen). Befehle: `status` (auch mit der Uhrzeit aus 0x2F8), `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste

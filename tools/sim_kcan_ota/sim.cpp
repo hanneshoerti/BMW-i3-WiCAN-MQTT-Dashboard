@@ -22,6 +22,8 @@ Config cfg;
 std::map<std::string, std::vector<uint8_t>> g_prefs[2];
 bool net_in_standby() { return false; }
 bool net_standby_recent() { return false; }
+static int g_car_time_hm = -1;                 // zuletzt gestellte Uhrzeit (hh*100+mm)
+bool net_car_time(int, int, int, int hour, int min, int, uint32_t) { g_car_time_hm = hour * 100 + min; return true; }
 void log_event(const char *fmt, ...) {
   va_list a; va_start(a, fmt); printf("[Haupt %6u] ", millis()); vprintf(fmt, a); printf("\n"); va_end(a);
 }
@@ -184,6 +186,7 @@ int main() {
     KcanInfo k;
     kcan_info(k);
     check(k.clk_have && k.clk.dlc == 8 && k.clk.raw[0] == 21 && k.clk_age_ms != UINT32_MAX, "Uhrzeit 0x2F8 kommt beim Haupt-Adapter an");
+    check(g_car_time_hm == 2116, "Haupt-Adapter stellt seine Uhr nach dem Auto");
   }
   printf("%d Fehler\n", fails);
   g_stop = true;

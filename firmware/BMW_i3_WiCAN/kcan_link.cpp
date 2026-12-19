@@ -142,6 +142,7 @@ static void on_pair_req(const Rx &r) {
 static bool s_clk_have = false;
 static KpClock s_clk = {};
 static uint32_t s_clk_rx = 0;      // millis() beim Empfang der Meldung
+static bool s_clk_new = false;     // neue Uhrzeit fuer kcan_loop (Uhr stellen)
 
 static void on_poll(const Rx &r) {
   const KpPoll &p = *(const KpPoll *)r.d;
@@ -176,6 +177,7 @@ static void on_poll(const Rx &r) {
     s_clk = ((const KpPollClk *)r.d)->clk;
     s_clk_rx = now;
     s_clk_have = true;
+    s_clk_new = true;
   }
 
   if (s_c.result == KR_RUNNING) {
@@ -280,7 +282,9 @@ void kcan_begin() {
 
 void kcan_loop() {
   uint32_t now = millis();
-  bool paired = false, result = false, first = false, pair_end = false;
+  bool paired = false, result = false, first = false, pair_end = false, clk_set = false;
+  KpTime clk_t = {};
+  uint32_t clk_age = 0;
   uint8_t c = 0, res = 0;
   {
     Guard g;
@@ -302,11 +306,22 @@ void kcan_loop() {
     if (s_ev_paired) { paired = true; s_ev_paired = false; s_changes++; }
     if (s_ev_first) { first = true; s_ev_first = false; }
     if (s_ev_result) { result = true; s_ev_result = false; }
+    if (s_clk_new) {
+      s_clk_new = false;
+      KpTime t;
+      // Uhr des Adapters nach dem Auto stellen (hoechstens einen Tag alte Angabe des Moduls)
+      if (s_clk.dlc && s_clk.age_s < 0xFFFE && kp_clock_decode(s_clk.raw, s_clk.dlc, t)) {
+        clk_t = t;
+        clk_age = s_clk.age_s * 1000UL + (now - s_clk_rx);
+        clk_set = true;
+      }
+    }
     c = s_c.cmd;
     res = s_c.result;
     // Entkoppeln: Das Modul hat seinen Schluessel geloescht (oder antwortet nicht), dann auch hier
     if (result && c == KC_UNPAIR) forget_locked();
   }
+  if (clk_set) net_car_time(clk_t.year, clk_t.mon, clk_t.day, clk_t.hour, clk_t.min, clk_t.sec, clk_age);
   // Modul meldet sich nicht mehr: auch das ist eine Aenderung (MQTT, Weboberflaeche)
   static bool was_online = false;
   KcanInfo i;

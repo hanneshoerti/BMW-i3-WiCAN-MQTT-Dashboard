@@ -63,7 +63,8 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 - **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
   and the firmware of the display, the WiCAN and the K-CAN module.
 - **BOOT button:** short press = next page, long press = day/night.
-- If the car is asleep or the WiCAN is missing, the display turns off after 5 minutes. Tap to turn it back on.
+- The display only turns off when the WiCAN has reported for 5 minutes that the car is asleep (no current from or into the battery, 12 V below
+  the wake threshold). Tap to turn it back on. While driving, while charging and as long as no data comes from the WiCAN, it stays on.
 
 The firmware detects the version (V3 or V4) at startup. **The V4 is the better choice:**
 

@@ -133,9 +133,11 @@ the contacts that MeatPi shows for the WiCAN-USB in its [update guide](https://m
 **Main adapter replaced or completely reflashed:** briefly disconnect the module from power. 30 seconds after switching it on, it can be paired again for a few
 minutes.
 
-**Car clock (test, from 1.12.11):** the module reads the time the car sends on the K-CAN (message 0x2F8) and reports it to the main
-adapter. *Settings → K-CAN module* shows it decoded, as raw bytes and next to the main adapter's own clock (NTP). For now this only checks
-whether the byte layout is right. The adapter's clock is not set from it yet. Needs main adapter and module 1.12.11 or newer and an awake car.
+**Time from the car (from 1.12.12):** the module reads the time the car sends on the K-CAN (message 0x2F8, the iDrive clock) and reports it
+to the main adapter. The adapter sets its clock from it, and so do the display, the history and MQTT. The car clock takes priority: as soon as
+it arrives, the adapter switches NTP off until the next start. If the iDrive clock is wrong, the display and timestamps are wrong too. NTP
+(home Wi-Fi) only applies until the first time from the car arrives, for example without a module. *Settings → K-CAN module* shows the car
+clock (decoded and raw) and the adapter clock with its source. Needs main adapter and module 1.12.11 or newer.
 
 **On a PC:** serial monitor (115200 baud) on the module's USB-C port. From module firmware 1.12.8 the log shows up there (before, it was not visible through
 this port). Commands: `status` (including the time from 0x2F8), `log` (the last 40 entries) and `entkoppeln` (unpair). If the module is asleep, the first input wakes it up, so send the command

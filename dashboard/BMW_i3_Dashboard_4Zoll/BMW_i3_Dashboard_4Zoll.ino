@@ -27,13 +27,13 @@
 
 #define DASH4_BUILD 2
 #define BOOT_BTN_PIN 0
-#define SCREEN_OFF_MS (5UL * 60UL * 1000UL)   // Auto schlaeft oder WiCAN weg: Backlight nach 5 min aus
+#define SCREEN_OFF_MS (5UL * 60UL * 1000UL)   // WiCAN meldet 5 min lang "Auto schlaeft": Backlight aus
 
 HWCDC USBSerial;
 extern const char I3_FW_ID[] = "I3FW-ID:dashboard4";   // Update ueber WLAN nimmt nur Dateien mit dieser Kennung
 
 static ui4_settings_t cfg;
-static bool carActive = false;                // frische Daten und Auto wach
+static bool carActive = false;                // frische Daten: Auto wach, laedt oder Strom fliesst
 static uint32_t lastActive = 0;
 
 static int activeBrightness(const ui4_settings_t *s) { return s->night ? s->bright_night : s->bright_day; }
@@ -69,7 +69,8 @@ static void onWicanData(const i3_data_t *d) {
     p.putInt("lang", d->lang);
     p.end();
   }
-  carActive = d->awake;
+  // Nicht nur die 12-V-Schwelle: Fliesst Strom aus dem oder in den Akku, faehrt oder laedt das Auto
+  carActive = d->awake || d->charging || (d->power.valid && fabsf(d->power.v) >= 0.3f);
   ui4_set_waiting(false);
   ui4_set_data(d);
 }
@@ -141,7 +142,11 @@ void loop() {
       lastUpd = upd;
       ui4_show_update(upd);
     }
-    if (carActive || upd >= 0 || now - board_last_touch_ms() < 1000) lastActive = now;
+    // Dunkel nur, wenn der WiCAN ausdruecklich meldet, dass das Auto schlaeft. Ohne Daten vom WiCAN
+    // (Verbindung weg, z. B. beim Wechsel vom Heim-WLAN auf den Hotspot) bleibt das Display an:
+    // Beim Fahren darf es nie ausgehen. Ohne Strom vom Auto schaltet sich das Display ohnehin ab.
+    bool fresh = wican_data_age_ms() <= WICAN_STALE_MS;
+    if (carActive || !fresh || upd >= 0 || now - board_last_touch_ms() < 1000) lastActive = now;
     board_set_backlight(now - lastActive < SCREEN_OFF_MS);
     static bool half = false;
     half = !half;

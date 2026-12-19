@@ -62,7 +62,8 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 - **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen. Ganz unten stehen dort Board-Version
   (V3 oder V4) und die Firmware von Display, WiCAN und K-CAN-Modul.
 - **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht.
-- Schläft das Auto oder fehlt der WiCAN, geht das Display nach 5 Minuten aus. Antippen schaltet es wieder ein.
+- Das Display geht nur aus, wenn der WiCAN 5 Minuten lang meldet, dass das Auto schläft (kein Strom aus dem oder in den Akku, 12 V unter
+  der Wach-Schwelle). Antippen schaltet es wieder ein. Beim Fahren, beim Laden und solange keine Daten vom WiCAN kommen, bleibt es an.
 
 Die Version (V3 oder V4) erkennt die Firmware beim Start. **Die V4 ist die bessere Wahl:**
 

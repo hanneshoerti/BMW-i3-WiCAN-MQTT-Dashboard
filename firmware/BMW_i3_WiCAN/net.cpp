@@ -13,6 +13,8 @@
 #include <ESPmDNS.h>
 #include <Preferences.h>
 #include <time.h>
+#include <sys/time.h>
+#include "esp_sntp.h"
 
 #define STA_TIMEOUT_MS          20000    // so lange auf eine Verbindung warten (schwaches Signal braucht laenger)
 #define STA_RETRY_MS            30000    // naechster Versuch
@@ -56,6 +58,13 @@ static void save_hint(int n) {
 static uint32_t s_display_seen = 0;
 static bool s_mdns = false;
 static bool s_ntp = false;
+// Woher kommt die Uhrzeit? Die Uhr des Autos hat Vorrang (Wunsch: Display und Tacho gleich),
+// NTP nur, solange seit dem Start keine Zeit vom Auto kam.
+enum { TS_NONE, TS_NTP, TS_CAR };
+static volatile uint8_t s_tsrc = TS_NONE;
+static void on_ntp_sync(struct timeval *) {
+  if (s_tsrc != TS_CAR) s_tsrc = TS_NTP;
+}
 
 static const char *ssid_of(int n) { return n == 0 ? cfg.wifi_ssid : cfg.wifi2_ssid; }
 static const char *pass_of(int n) { return n == 0 ? cfg.wifi_pass : cfg.wifi2_pass; }
@@ -158,7 +167,8 @@ static void on_sta_connected() {
     s_mdns = MDNS.begin(cfg.hostname);
     if (s_mdns) MDNS.addService("http", "tcp", 80);
   }
-  if (!s_ntp) {
+  if (!s_ntp && s_tsrc != TS_CAR) {        // Uhr vom Auto schon da: kein NTP
+    sntp_set_time_sync_notification_cb(on_ntp_sync);
     configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.nist.gov");
     s_ntp = true;
   }
@@ -244,6 +254,39 @@ bool net_setup_mode() { return !config_has_wifi(); }
 bool net_time_valid() {
   time_t t = time(nullptr);
   return t > 1700000000;
+}
+
+bool net_car_time(int year, int mon, int day, int hour, int min, int sec, uint32_t age_ms) {
+  struct tm t = {};
+  t.tm_year = year - 1900;
+  t.tm_mon = mon - 1;
+  t.tm_mday = day;
+  t.tm_hour = hour;
+  t.tm_min = min;
+  t.tm_sec = sec;
+  t.tm_isdst = -1;                         // Sommerzeit aus der Zeitzone (TZ ist ab dem Start gesetzt)
+  time_t e = mktime(&t);
+  if (e < 1700000000) return false;        // Uhr im Auto nicht gestellt
+  e += (age_ms + 500) / 1000;
+  if (esp_sntp_enabled()) esp_sntp_stop();  // NTP darf die Zeit vom Auto nicht zurueckstellen
+  time_t now = time(nullptr);
+  long diff = (long)(now - e);
+  // 0x2F8 hat nur ganze Sekunden: kleine Abweichungen nicht hin und her korrigieren
+  bool set = s_tsrc != TS_CAR || diff > 2 || diff < -2;
+  if (set) {
+    struct timeval tv = { e, 0 };
+    settimeofday(&tv, nullptr);
+    if (s_tsrc != TS_CAR || diff > 60 || diff < -60)
+      log_event(TXT("Uhrzeit vom Auto übernommen (%+ld s)", "Time taken from the car (%+ld s)"), now > 1700000000 ? -diff : 0L);
+  }
+  s_tsrc = TS_CAR;
+  return set;
+}
+
+const char *net_time_source() {
+  if (s_tsrc == TS_CAR) return "car";
+  if (s_tsrc == TS_NTP) return "ntp";
+  return "";
 }
 
 void net_display_seen() { s_display_seen = millis(); }
