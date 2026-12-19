@@ -119,7 +119,7 @@ module only switches to the new firmware once it is complete, the checksum is ri
 
 - This works from module firmware 1.12.5. Flash older modules once over USB with `bmw_i3_kcan_full.bin` at address `0x0` (see below).
 - Fallback: *Settings → K-CAN module → Open maintenance Wi-Fi*. The module then opens its own Wi-Fi for 10 minutes, the password is shown next to it. This
-  only works from module firmware 1.12.6, before that the Wi-Fi never came up.
+  only works from module firmware 1.12.7, before that the Wi-Fi never came up.
 
 **Flashing the module over USB:** the module sleeps as soon as the bus is quiet, and then USB cannot reach it. So flash within the first 60 seconds after plugging
 it in, or force download mode: short the contacts that MeatPi shows for the WiCAN-USB in its

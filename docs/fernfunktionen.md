@@ -116,7 +116,7 @@ Prüfsumme stimmt und sie als Firmware für das K-CAN-Modul gekennzeichnet ist. 
 
 - Das geht ab Modul-Firmware 1.12.5. Ältere Module einmal per USB mit `bmw_i3_kcan_full.bin` an Adresse `0x0` flashen (Abschnitt unten).
 - Notweg: *Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen*. Das Modul öffnet dann für 10 Minuten ein eigenes WLAN, das Passwort steht
-  daneben. Das klappt erst ab Modul-Firmware 1.12.6, davor ging dieses WLAN nicht auf.
+  daneben. Das klappt erst ab Modul-Firmware 1.12.7, davor ging dieses WLAN nicht auf.
 
 **Modul per USB flashen:** Das Modul schläft, sobald der Bus ruhig ist, und ist dann über USB nicht erreichbar. Zum Flashen deshalb in die
 ersten 60 Sekunden nach dem Einstecken gehen, oder den Download-Modus erzwingen: Die Kontakte kurzschließen, die MeatPi in der
