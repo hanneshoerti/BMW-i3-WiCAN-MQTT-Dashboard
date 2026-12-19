@@ -467,10 +467,10 @@ KcanOta kcan_ota_state(uint8_t *pct) {
 
 static String ota_text(uint8_t st) {
   switch (st) {
-    case KO_OLD:       return TXT("Die Firmware des Moduls ist älter als 1.12.5 und kann das noch nicht. Einmal über "
-                                  "Einstellungen → K-CAN-Modul → Wartungs-WLAN öffnen einspielen.",
-                                  "The module firmware is older than 1.12.5 and cannot do this yet. Install it once through "
-                                  "Settings → K-CAN module → Open maintenance Wi-Fi.");
+    case KO_OLD:       return TXT("Die Firmware des Moduls ist älter als 1.12.5 und kann das noch nicht. Einmal per USB mit "
+                                  "bmw_i3_kcan_full.bin flashen (Adresse 0x0).",
+                                  "The module firmware is older than 1.12.5 and cannot do this yet. Flash it once over USB with "
+                                  "bmw_i3_kcan_full.bin (address 0x0).");
     case KO_ERR_FILE:  return TXT("Die Datei ist keine Firmware für das K-CAN-Modul (bmw_i3_kcan_ota.bin).",
                                   "This file is not a firmware for the K-CAN module (bmw_i3_kcan_ota.bin).");
     case KO_ERR_CHECK: return TXT("Prüfsumme falsch, die Datei ist beschädigt.", "Checksum wrong, the file is damaged.");

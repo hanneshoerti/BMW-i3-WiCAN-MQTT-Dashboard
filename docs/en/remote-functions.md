@@ -117,8 +117,14 @@ check them, briefly disconnect the module from power.
 main adapter sends it to the module by radio. This takes one to two minutes and also works while the car is parked. Every piece is signed with the pairing key. The
 module only switches to the new firmware once it is complete, the checksum is right and it is marked as firmware for the K-CAN module. Otherwise the old one stays.
 
-- This works from module firmware 1.12.5. Update older modules once through *Settings → K-CAN module → Open maintenance Wi-Fi*: the module then opens its own
-  Wi-Fi for 10 minutes, the password is shown next to it.
+- This works from module firmware 1.12.5. Flash older modules once over USB with `bmw_i3_kcan_full.bin` at address `0x0` (see below).
+- Fallback: *Settings → K-CAN module → Open maintenance Wi-Fi*. The module then opens its own Wi-Fi for 10 minutes, the password is shown next to it. This
+  only works from module firmware 1.12.6, before that the Wi-Fi never came up.
+
+**Flashing the module over USB:** the module sleeps as soon as the bus is quiet, and then USB cannot reach it. So flash within the first 60 seconds after plugging
+it in, or force download mode: short the contacts that MeatPi shows for the WiCAN-USB in its
+[update guide](https://meatpihq.github.io/wican-fw/config/firmware-update) while plugging in the USB cable. On Linux, your user needs access to `/dev/ttyACM0`
+(group `dialout`).
 - If new firmware cannot reach the main adapter for 15 minutes, the module goes back to the previous version by itself.
 - While the transfer runs, the web interface does not respond and the display briefly shows "Waiting for WiCAN".
 
