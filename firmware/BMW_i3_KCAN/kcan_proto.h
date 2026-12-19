@@ -77,6 +77,8 @@ enum KpResult : uint8_t {
 #define KM_STANDBY 0x01       // Haupt-Adapter ist in Bereitschaft (hoert nur zeitweise zu)
 #define KM_REACT   0x06       // Bit 1-2: so oft meldet sich das Modul, solange das Auto schlaeft (ab 1.12.3)
                               // 0 = 2 s, 1 = 5 s, 2 = 10 s. Aeltere Haupt-Adapter senden 0, aeltere Module ignorieren es.
+#define KM_CLOCK   0x08       // Haupt-Adapter nimmt KpPollClk an (ab 1.12.11). Erst dann schickt das Modul die Uhrzeit mit,
+                              // aeltere Haupt-Adapter wuerden das laengere Paket verwerfen.
 
 struct __attribute__((packed)) KpHead {
   uint8_t magic[3];
@@ -119,6 +121,32 @@ struct __attribute__((packed)) KpPoll {
   char fw[KP_FW_LEN];
   uint8_t tag[KP_TAG_LEN];
 };
+
+// Uhrzeit des Autos vom K-CAN (0x2F8), so wie sie auf dem Bus steht. Wird zuerst nur angezeigt,
+// um die Zuordnung der Bytes am Auto zu pruefen.
+struct __attribute__((packed)) KpClock {
+  uint8_t dlc;            // 0 = noch nie gesehen
+  uint8_t raw[8];
+  uint16_t age_s;         // so alt ist die Nachricht (0xFFFF = noch nie)
+};
+
+// Wie KpPoll, dazu die Uhrzeit (nur wenn der Haupt-Adapter KM_CLOCK meldet)
+struct __attribute__((packed)) KpPollClk {
+  KpHead h;
+  uint32_t boot;
+  uint32_t seq;
+  uint8_t nonce[8];
+  KpState st;
+  uint32_t cmd_id;
+  uint8_t cmd;
+  uint8_t result;
+  char fw[KP_FW_LEN];
+  KpClock clk;
+  uint8_t tag[KP_TAG_LEN];
+};
+// Bis einschliesslich fw gleich wie KpPoll: beide Seiten lesen den gemeinsamen Teil ueber KpPoll
+static_assert(offsetof(KpPollClk, clk) == offsetof(KpPoll, tag), "KpPollClk muss mit KpPoll beginnen");
+static_assert(sizeof(KpPollClk) <= 250, "ESP-NOW: hoechstens 250 Byte");
 
 struct __attribute__((packed)) KpRsp {
   KpHead h;
@@ -194,6 +222,12 @@ typedef int (*kp_rng_t)(void *, unsigned char *, size_t);
 bool kp_keypair(uint8_t priv[32], uint8_t pub[32], kp_rng_t rng);
 bool kp_shared(const uint8_t priv[32], const uint8_t peer_pub[32], const uint8_t sat_pub[32], const uint8_t main_pub[32],
                uint8_t key[KP_KEY_LEN], kp_rng_t rng);
+
+// 0x2F8 entschluesseln (vermutet aus eigenem Mitschnitt, wie bei E8x/E9x):
+// Byte 0-2 Stunde, Minute, Sekunde, Byte 3 Tag, Byte 4 oberes Nibble Monat, Byte 5-6 Jahr (Little Endian).
+// false = zu kurz oder unplausibel
+struct KpTime { uint16_t year; uint8_t mon, day, hour, min, sec; };
+bool kp_clock_decode(const uint8_t *raw, uint8_t dlc, KpTime &t);
 
 // Reaktionszeit im Stand (Sekunden) <-> KpRsp.flags. Erlaubt: 2, 5, 10 (anderes wird 2)
 uint8_t kp_react_flags(uint8_t seconds);

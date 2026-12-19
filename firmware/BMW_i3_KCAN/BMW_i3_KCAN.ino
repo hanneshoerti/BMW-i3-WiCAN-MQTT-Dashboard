@@ -81,6 +81,13 @@ void modul_fill(KpPoll &p) {
   p.result = ex.result;
 }
 
+void modul_fill_clock(KpClock &c) {
+  c.dlc = car.clk_dlc;
+  memcpy(c.raw, car.clk, sizeof(c.raw));
+  uint32_t age = car.clk_ms ? (millis() - car.clk_ms) / 1000 : 0xFFFF;
+  c.age_s = age > 0xFFFE && car.clk_ms ? 0xFFFE : (uint16_t)age;
+}
+
 bool modul_command(uint8_t cmd, uint32_t id) {
   if (!id || id == s_last_id) return false;      // schon uebernommen (Haupt-Adapter wiederholt bis zum Ergebnis)
   if (exec_running(ex)) return false;
@@ -133,6 +140,17 @@ static void serial_cmd(const String &l) {
     out(FW_NAME " " FW_VERSION "\ngekoppelt: %s, Kontakt vor: %ld s, Kanal %u\nFrames: %lu, Fehler: %lu, Bus %s\n",
         radio_paired() ? "ja" : "nein", radio_contact_age() == UINT32_MAX ? -1L : (long)(radio_contact_age() / 1000),
         radio_channel(), (unsigned long)bus_frames(), (unsigned long)bus_errors(), bus_awake() ? "wach" : "still");
+    KpClock c;
+    modul_fill_clock(c);
+    KpTime t;
+    if (!c.dlc) out("Uhr (2F8): noch nicht gesehen\n");
+    else {
+      char hx[32] = "";
+      for (int i = 0; i < c.dlc; i++) snprintf(hx + strlen(hx), sizeof(hx) - strlen(hx), "%02X ", c.raw[i]);
+      if (kp_clock_decode(c.raw, c.dlc, t))
+        out("Uhr (2F8): %02u.%02u.%04u %02u:%02u:%02u, vor %u s, roh %s\n", t.day, t.mon, t.year, t.hour, t.min, t.sec, c.age_s, hx);
+      else out("Uhr (2F8): unplausibel, vor %u s, roh %s\n", c.age_s, hx);
+    }
   } else if (l == "log") {
     for (int i = mlog_count() - 1; i >= 0; i--) out("%s\n", mlog_line(i).c_str());
   } else if (l == "entkoppeln") {

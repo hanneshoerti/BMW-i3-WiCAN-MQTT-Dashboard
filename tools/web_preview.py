@@ -89,7 +89,8 @@ API = {
     "fw": "1.0.0", "host": "bmw-i3", "heap": 151000, "up": 93784,
     # K-CAN-Modul gekoppelt, Auto verriegelt (ohne Modul: {"p": 0})
     "kc": {"p": 1, "on": 1, "pl": 0, "age": 400, "ul": 1, "bus": 1, "bad": 0, "l": 1, "lr": 132, "d": 0, "k": 1,
-           "fr": 184220, "er": 0, "up": 93790, "rr": 1, "mac": "A0:76:4E:12:34:56", "fw": FWVER},
+           "fr": 184220, "er": 0, "up": 93790, "rr": 1, "mac": "A0:76:4E:12:34:56", "fw": FWVER,
+           "ck": [2026, 12, 19, 21, 16, 5], "cr": "15 10 05 13 C2 EA 07 F2", "ca": 2, "nt": [2026, 12, 19, 21, 16, 9]},
 }
 
 RC = {"entriegeln": (1, "Entriegeln", "Unlock"), "verriegeln": (2, "Verriegeln", "Lock"),

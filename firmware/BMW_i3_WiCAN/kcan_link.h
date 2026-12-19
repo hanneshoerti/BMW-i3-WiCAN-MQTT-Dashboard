@@ -22,6 +22,10 @@ struct KcanInfo {
   uint8_t cmd;              // KC_NONE = noch keiner
   uint8_t result;           // KR_RUNNING = laeuft
   uint32_t cmd_age_ms;
+  // Uhrzeit des Autos (0x2F8) vom Modul, ab Modul 1.12.11. clk_at = millis() beim Empfang des Frames im Modul
+  bool clk_have;            // Modul hat schon eine Meldung mit Uhrzeit geschickt
+  KpClock clk;
+  uint32_t clk_age_ms;      // so alt ist der Frame jetzt, UINT32_MAX = Modul hat 0x2F8 noch nie gesehen
 };
 
 enum KcanErr { KE_OK = 0, KE_NOT_PAIRED, KE_BUSY, KE_UNKNOWN };

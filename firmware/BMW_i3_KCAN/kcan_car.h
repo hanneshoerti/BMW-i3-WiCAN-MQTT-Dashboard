@@ -24,6 +24,9 @@ struct Car {
   uint32_t lights_ms = 0;
   uint8_t gear = 0;
   uint32_t gear_ms = 0;
+  uint8_t clk[8] = {};           // Uhrzeit des Autos (0x2F8), roh
+  uint8_t clk_dlc = 0;
+  uint32_t clk_ms = 0;           // 0 = nie gesehen
 };
 
 // Nachricht auswerten. true = Zustand (Schloss, Tueren, Klima) hat sich geaendert

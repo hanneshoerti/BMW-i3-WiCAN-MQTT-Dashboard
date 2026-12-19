@@ -138,6 +138,11 @@ static void on_pair_req(const Rx &r) {
   send_to(r.mac, &s_pend_rsp, sizeof(s_pend_rsp));
 }
 
+// Uhrzeit des Autos (0x2F8) aus der letzten Meldung des Moduls
+static bool s_clk_have = false;
+static KpClock s_clk = {};
+static uint32_t s_clk_rx = 0;      // millis() beim Empfang der Meldung
+
 static void on_poll(const Rx &r) {
   const KpPoll &p = *(const KpPoll *)r.d;
   KpRsp a = {};
@@ -167,6 +172,11 @@ static void on_poll(const Rx &r) {
   s_st_valid = true;
   memcpy(s_fw, p.fw, sizeof(s_fw));
   s_fw[sizeof(s_fw) - 1] = 0;
+  if (r.len == sizeof(KpPollClk)) {
+    s_clk = ((const KpPollClk *)r.d)->clk;
+    s_clk_rx = now;
+    s_clk_have = true;
+  }
 
   if (s_c.result == KR_RUNNING) {
     if (p.cmd_id == s_c.id) {
@@ -184,7 +194,7 @@ static void on_poll(const Rx &r) {
   }
   kp_head(a.h, KP_RSP);
   memcpy(a.nonce, p.nonce, sizeof(a.nonce));
-  a.flags = (net_in_standby() ? KM_STANDBY : 0) | kp_react_flags(cfg.rc_react_s);
+  a.flags = (net_in_standby() ? KM_STANDBY : 0) | kp_react_flags(cfg.rc_react_s) | KM_CLOCK;
   kp_sign(s_key, &a, sizeof(a));
   send_to(s_mac, &a, sizeof(a));
 }
@@ -327,6 +337,9 @@ void kcan_info(KcanInfo &o) {
   o.cmd = s_c.cmd;
   o.result = s_c.result;
   o.cmd_age_ms = s_c.cmd ? now - (s_c.result == KR_RUNNING ? s_c.t0 : s_c.t_end) : 0;
+  o.clk_have = s_clk_have;
+  o.clk = s_clk;
+  o.clk_age_ms = s_clk_have && s_clk.dlc && s_clk.age_s != 0xFFFF ? now - s_clk_rx + s_clk.age_s * 1000UL : UINT32_MAX;
 }
 
 bool kcan_paired() { return s_paired; }
