@@ -15,6 +15,7 @@
 #include "kcan_link.h"
 #include <WebServer.h>
 #include <Update.h>
+#include "disp_ota.h"
 #include "esp_system.h"
 
 static WebServer server(80);
@@ -513,6 +514,54 @@ static void h_update_upload() {
   }
 }
 
+// Display-Update: Datei geht beim Hochladen direkt weiter ans Display (siehe disp_ota.h)
+static bool own_page();
+static void send_err(int code, const char *text);
+static bool s_dupd_run = false, s_dupd_ok = false;
+static String s_dupd_err;
+
+static void h_dupd_get() {
+  if (!auth()) return;
+  server.send(200, "application/json", String("{\"disp\":") + (net_display_active() ? 1 : 0) + ",\"ver\":\"" + jesc(disp_ota_version()) +
+                                           "\",\"st\":\"" + disp_ota_state() + "\"}");
+}
+
+static void h_dupd_post() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  if (server.hasArg("do")) {
+    if (disp_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
+    else send_err(409, TXT("Kein Display verbunden. Das Display braucht Strom und Verbindung zum WiCAN.",
+                           "No display connected. The display needs power and a connection to the WiCAN."));
+    return;
+  }
+  server.sendHeader("Connection", "close");
+  server.send(s_dupd_ok ? 200 : 500, "text/plain", s_dupd_ok ? "OK" : (s_dupd_err.length() ? s_dupd_err : String(TXT("keine gültige Datei", "no valid file"))));
+}
+
+static void h_dupd_upload() {
+  if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
+  if (view_only() || server.header("X-I3") != "1") return;
+  HTTPUpload &u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    s_dupd_ok = false;
+    s_dupd_err = "";
+    power_keep_awake();
+    s_dupd_run = disp_ota_begin(server.arg("size").toInt(), s_dupd_err);
+    log_event(TXT("Display-Update: %s", "Display update: %s"), u.filename.c_str());
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (s_dupd_run && !disp_ota_write(u.buf, u.currentSize, s_dupd_err)) s_dupd_run = false;
+  } else if (u.status == UPLOAD_FILE_END) {
+    if (s_dupd_run) s_dupd_ok = disp_ota_end(s_dupd_err);
+    s_dupd_run = false;
+    log_event(s_dupd_ok ? TXT("Display-Update fertig, Display startet neu", "Display update done, display restarting")
+                        : TXT("Display-Update fehlgeschlagen", "Display update failed"));
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    disp_ota_abort();
+    s_dupd_run = false;
+  }
+}
+
 static void h_diag() {
   if (!auth()) return;
   send_page(TXT("Diagnose", "Diagnostics"), "/dp", PAGE_DIAG);
@@ -649,7 +698,17 @@ static void h_api_data() {
     return;
   }
   net_display_seen();
+  disp_ota_seen(server.client().remoteIP(), server.arg("dupd"), server.arg("dv"));
   String j = "{\"ok\":1,\"v\":" + values_json();
+  if (disp_ota_token()[0]) j += ",\"dupd\":\"" + String(disp_ota_token()) + "\"";
+  if (net_time_valid()) {               // Uhrzeit fuers Display (NTP, laeuft im Schlaf weiter)
+    time_t t = time(nullptr);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    char hm[8];
+    snprintf(hm, sizeof(hm), "%02d:%02d", tm.tm_hour, tm.tm_min);
+    j += ",\"hm\":\"" + String(hm) + "\"";
+  }
   j += ",\"awake\":" + String(power_car_awake() ? 1 : 0);
   j += ",\"resp\":" + String(i3_responding() ? 1 : 0);
   j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
@@ -813,6 +872,8 @@ void web_begin() {
   server.on("/api/live", HTTP_POST, h_live);
   server.on("/api/remote", HTTP_POST, h_remote);
   server.on("/api/kcan", HTTP_POST, h_kcan);
+  server.on("/api/dispupd", HTTP_GET, h_dupd_get);
+  server.on("/api/dispupd", HTTP_POST, h_dupd_post, h_dupd_upload);
   static const char *HDR[] = { "X-I3" };
   server.collectHeaders(HDR, 1);
   server.onNotFound(h_not_found);

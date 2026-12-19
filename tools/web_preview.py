@@ -195,6 +195,9 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/remote?cmd="):
             assert self.headers.get("X-I3") == "1"
             RC_LAST.update(c=self.path.split("=")[1], t=time.time())
+        if self.path.startswith("/api/dispupd"):
+            self.send('{"err":"Vorschau: kein echtes Display"}', "application/json")
+            return
         if self.path.startswith("/api/kcan?do=maint"):
             self.send('{"ok":1,"ssid":"BMW-i3-KCAN","pass":"beispiel23"}', "application/json")
             return
@@ -210,6 +213,8 @@ class H(BaseHTTPRequestHandler):
             self.send(page(("Mehr Werte", "More values"), "/mehr", block("PAGE_MORE")))
         elif p == "/api/meta":
             self.send(META, "application/json")
+        elif p == "/api/dispupd":
+            self.send(json.dumps({"disp": 1, "ver": "1.12.4", "st": "idle"}), "application/json")
         elif p == "/api/sohhist":
             self.send(soh_hist(), "application/json")
         elif p == "/update":

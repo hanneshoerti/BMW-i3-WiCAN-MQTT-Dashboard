@@ -8,7 +8,7 @@
 static lv_obj_t *s_main, *s_scr;
 static ui4_settings_t *s_set;
 static ui4_settings_cb_t s_cb;
-static lv_obj_t *s_day_pct, *s_night_pct, *s_dot, *s_status, *s_detail, *s_links, *s_pin, *s_info;
+static lv_obj_t *s_day_pct, *s_night_pct, *s_dot, *s_status, *s_detail, *s_links, *s_pin, *s_wican_fw;
 static i3_data_t s_d;
 static bool s_have = false;
 
@@ -169,6 +169,12 @@ static void flip_cb(lv_event_t *e) {
   s_cb(s_set, true);
 }
 
+static lv_obj_t *info_row(lv_obj_t *c, const char *de, const char *en, const char *value) {
+  lv_obj_t *r = row(c, LV_FLEX_ALIGN_SPACE_BETWEEN);
+  ui_tr_label(r, de, en, &f4_text_18, C4_MUTED);
+  return ui4_label(r, value, &f4_text_24, C4_VALUE);
+}
+
 void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_settings_cb_t cb) {
   s_main = main_screen;
   s_set = set;
@@ -226,7 +232,12 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   lv_obj_set_style_bg_color(sw, lv_color_hex(C4_BLUE), LV_PART_INDICATOR | LV_STATE_CHECKED);
   if (s_set->flipped) lv_obj_add_state(sw, LV_STATE_CHECKED);
   lv_obj_add_event_cb(sw, flip_cb, LV_EVENT_VALUE_CHANGED, NULL);
-  s_info = wrap_text(ui4_label(c, "", &f4_text_18, C4_MUTED));
+
+  // Versionen: Board (V4 dimmt das Backlight, V3 nur den Bildinhalt), Firmware von Display und WiCAN
+  c = card("Info", "Info");
+  info_row(c, "Board", "Board", s_set->board);
+  info_row(c, "Display-Firmware", "Display firmware", DISP_FW_VERSION);
+  s_wican_fw = info_row(c, "WiCAN-Firmware", "WiCAN firmware", "--");
 
   ui4_settings_refresh_lang();
 }
@@ -293,7 +304,5 @@ void ui4_refresh_settings() {
   else snprintf(b, sizeof(b), "%s", ui_t("Noch keine Daten vom WiCAN", "No data from the WiCAN yet"));
   ui4_set_text(s_links, b);
 
-  snprintf(b, sizeof(b), ui_t("Board %s, WiCAN-Firmware %s", "Board %s, WiCAN firmware %s"), s_set->board,
-           s_have && s_d.fw[0] ? s_d.fw : "--");
-  ui4_set_text(s_info, b);
+  ui4_set_text(s_wican_fw, s_have && s_d.fw[0] ? s_d.fw : "--");
 }

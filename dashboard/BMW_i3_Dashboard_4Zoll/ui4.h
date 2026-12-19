@@ -69,6 +69,7 @@ void ui4_show_page(int page, bool anim);
 void ui4_next_page();                      // BOOT-Taster
 void ui4_toggle_settings();
 void ui4_toggle_night();
+void ui4_show_update(int pct);              // Update ueber WLAN: -1 = aus, 0-100 %, 101 = fertig
 
 // intern: Einstellungsseite (ui4_settings.cpp)
 lv_obj_t *ui4_label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color);

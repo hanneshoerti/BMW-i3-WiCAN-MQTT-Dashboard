@@ -180,6 +180,23 @@ static const TrEntry TR[] = {
   { "upd_confirm",  "Firmware \"%s\" einspielen? Auf eigene Gefahr.", "Install firmware \"%s\"? At your own risk." },
   { "upd_done",     "Fertig – Adapter startet neu ...", "Done – adapter is restarting ..." },
   { "upd_abort",    "Übertragung abgebrochen",    "Upload aborted" },
+  { "du_title",     "Display aktualisieren",      "Update the display" },
+  { "du_text",      "Für das 4-Zoll-Display <span class='mono'>bmw_i3_dashboard4_ota.bin</span>, für das 1,8-Zoll-Display "
+                    "<span class='mono'>bmw_i3_dashboard_ota.bin</span>. Der Adapter reicht die Datei direkt ans Display weiter, "
+                    "das Display muss also eingeschaltet und verbunden sein. Geht ab Display-Firmware 1.12.4, davor einmal per USB.",
+                    "For the 4 inch display <span class='mono'>bmw_i3_dashboard4_ota.bin</span>, for the 1.8 inch display "
+                    "<span class='mono'>bmw_i3_dashboard_ota.bin</span>. The adapter passes the file straight on to the display, "
+                    "so the display has to be switched on and connected. Works from display firmware 1.12.4, before that once over USB." },
+  { "du_btn",       "Auf das Display übertragen", "Send to the display" },
+  { "du_conn",      "Display verbunden, Firmware", "Display connected, firmware" },
+  { "du_old",       "Display verbunden, aber seine Firmware ist älter als 1.12.4. Einmal per USB flashen, danach geht es hier.",
+                    "Display connected, but its firmware is older than 1.12.4. Flash it once over USB, after that it works here." },
+  { "du_noconn",    "Kein Display verbunden",     "No display connected" },
+  { "du_confirm",   "\"%s\" auf das Display übertragen? Auf eigene Gefahr.", "Send \"%s\" to the display? At your own risk." },
+  { "du_wait",      "Warte auf das Display ...",  "Waiting for the display ..." },
+  { "du_noack",     "Das Display antwortet nicht. Läuft darauf schon Firmware 1.12.4 oder neuer? Sonst einmal per USB flashen.",
+                    "The display does not answer. Is it running firmware 1.12.4 or newer? If not, flash it once over USB." },
+  { "du_done",      "Fertig – Display startet neu ...", "Done – display is restarting ..." },
 
   // Einstellungen: Netzwerk-Scan
   { "searching",    "Suche ...",                  "Searching ..." },

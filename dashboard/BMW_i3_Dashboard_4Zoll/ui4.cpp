@@ -1,7 +1,7 @@
 /*
  * ui4.cpp - Hauptansicht fuer das 4-Zoll-Display (480 x 480)
  * ------------------------------------------------------------------------
- *   Kopfzeile (fest):  Status / Seitentitel     K-CAN-Modul  WLAN  Tag/Nacht  Zahnrad
+ *   Kopfzeile (fest):  Status / Uhrzeit / Seitentitel   K-CAN-Modul  WLAN  Tag/Nacht  Zahnrad
  *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite, Akku- und Aussentemperatur,
  *                      Motor- und Innenraumtemperatur
  *                      (beim Laden: Ladezustand in der Skala, Restzeit, Ladeleistung)
@@ -570,7 +570,7 @@ static void refresh_head() {
     t = ui_t("Auto antwortet nicht", "Car not responding");
     c = C4_AMBER;
   } else if (s_page != PAGE_DRIVE) t = ui_t(DE[s_page], EN[s_page]);
-  else t = "BMW i3";
+  else t = s_d.hm[0] ? s_d.hm : "BMW i3";      // Uhrzeit vom WiCAN, sonst der Name
   ui4_set_text(s_title, t);
   set_color(s_title, c);
   set_color(s_wifi, s_link ? C4_GREEN : C4_RED);
@@ -699,6 +699,40 @@ void ui4_set_waiting(bool w) {
 void ui4_set_link(bool c) {
   s_link = c;
   refresh_head();
+}
+
+// Update ueber WLAN: Fenster ueber allem, bis das Display neu startet
+void ui4_show_update(int pct) {
+  static lv_obj_t *box = nullptr, *num = nullptr, *bar = nullptr;
+  if (pct < 0) {
+    if (box) lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
+    return;
+  }
+  if (!box) {
+    box = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, W, 480);
+    lv_obj_set_style_bg_color(box, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_t *t = ui_tr_label(box, "Display-Update", "Display update", &f4_text_24, C4_MUTED);
+    lv_obj_align(t, LV_ALIGN_CENTER, 0, -70);
+    num = ui4_label(box, "", &f4_text_24, C4_VALUE);
+    lv_obj_align(num, LV_ALIGN_CENTER, 0, -20);
+    bar = lv_bar_create(box);
+    lv_obj_set_size(bar, 320, 12);
+    lv_obj_align(bar, LV_ALIGN_CENTER, 0, 30);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0x2a2a2a), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(C4_BLUE), LV_PART_INDICATOR);
+    lv_obj_t *h = ui_tr_label(box, "Nicht ausschalten", "Do not switch off", &f4_text_18, C4_MUTED);
+    lv_obj_align(h, LV_ALIGN_CENTER, 0, 80);
+  }
+  lv_obj_clear_flag(box, LV_OBJ_FLAG_HIDDEN);
+  char b[32];
+  if (pct > 100) snprintf(b, sizeof(b), "%s", ui_t("Fertig, Neustart ...", "Done, restarting ..."));
+  else snprintf(b, sizeof(b), "%d %%", pct);
+  ui4_set_text(num, b);
+  lv_obj_align(num, LV_ALIGN_CENTER, 0, -20);
+  lv_bar_set_value(bar, pct > 100 ? 100 : pct, LV_ANIM_OFF);
 }
 
 void ui4_refresh_lang() {

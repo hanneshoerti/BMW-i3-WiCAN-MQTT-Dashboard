@@ -9,7 +9,8 @@ WiCAN.
 |---|---|---|
 | Device | Waveshare **ESP32-S3-Touch-AMOLED-1.8**, original revision with SH8601 (not the V2) | Waveshare **ESP32-S3-Touch-LCD-4**, V3 or V4 |
 | Resolution | 368 × 448 | 480 × 480 |
-| File | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+| File (USB) | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
+| File (update over Wi-Fi) | `bmw_i3_dashboard_ota.bin` | `bmw_i3_dashboard4_ota.bin` |
 
 > [!NOTE]
 > The firmware for the 4 inch display has not been tested on real hardware yet.
@@ -25,6 +26,16 @@ The ready-made files expect the hotspot `BMW-i3` with the password `i3dashboard`
 
 If you set an **API PIN** in the web interface, enter the same PIN on the display.
 
+## Updating
+
+From version 1.12.4 on, no USB is needed: in the WiCAN web interface, go to *Update → Update the display* and choose the display's `_ota.bin` file.
+The WiCAN passes it straight on to the display, which shows the progress and restarts afterwards.
+
+- The display has to be switched on and connected to the WiCAN, so the car has to be awake. This also works from the home Wi-Fi.
+- The display only accepts a file that is meant for it. If the file is wrong or incomplete, the old firmware stays.
+- Flash displays with older firmware once over USB (see above). After that, updates work over Wi-Fi.
+- If you build the display yourself, use `.pio/build/dashboard4/firmware.bin` or `.pio/build/dashboard/firmware.bin`.
+
 ## 4 inch
 
 | Driving | Charging | Trip |
@@ -34,13 +45,15 @@ If you set an **API PIN** in the web interface, enter the same PIN on the displa
 | <img src="../display4_battery_en.png" width="240" alt="Battery"> | <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
 
 - **Swipe** to change the page. While charging, the first page shows the state of charge, charging power and time remaining.
-- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale.
+- **First page:** battery and outside temperature at the top, motor (the higher of the two sensors) and cabin temperature at the bottom next to the scale. The
+  time is shown in the top left once the WiCAN knows it (from the home Wi-Fi, the clock keeps running afterwards), otherwise "BMW i3".
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN. With a paired [K-CAN module](remote-functions.md) a car icon appears to its left: green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
 - **Scale:** consumption on the right (blue up to 50 kW, yellow up to 75 kW, red above), regeneration on the left (green). The range up to 25 kW has a finer
   resolution.
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
-- **Sun/moon** switches between day and night brightness, the **gear** opens the settings.
+- **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
+  and the firmware of the display and the WiCAN.
 - **BOOT button:** short press = next page, long press = day/night.
 - If the car is asleep or the WiCAN is missing, the display turns off after 5 minutes. Tap to turn it back on.
 
