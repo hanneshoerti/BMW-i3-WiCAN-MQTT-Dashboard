@@ -20,6 +20,10 @@ WiCAN.
 Die Datei aus dem neuesten [Release](../../../releases/latest) laden und in Chrome oder Edge mit dem
 [Espressif Web-Flasher](https://espressif.github.io/esptool-js/) an Adresse `0x0` schreiben.
 
+> [!WARNING]
+> Per USB **immer die `_full.bin`**. Die `_ota.bin` enthält keinen Bootloader: An `0x0` geschrieben, startet das Display in einer Schleife neu.
+> Kaputt ist es dann nicht, einfach die `_full.bin` nachflashen. Kommt keine Verbindung zustande, beim Einstecken die BOOT-Taste gedrückt halten.
+
 Die fertigen Dateien erwarten den Hotspot `BMW-i3` mit dem Passwort `i3dashboard`. Wer Name oder Passwort geändert hat, trägt beides in
 [`dashboard_config.h`](../dashboard/BMW_i3_Dashboard/dashboard_config.h) ein (gilt für beide Displays) und baut das Display selbst, siehe
 [bauen.md](bauen.md#displays).
@@ -45,14 +49,15 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 | <img src="display4_battery.png" width="240" alt="Akku"> | <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
 
 - **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung und Restzeit.
-- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum. Links oben
-  steht die Uhrzeit, sobald der WiCAN sie kennt (über das Heim-WLAN, die Uhr läuft danach weiter), sonst „BMW i3“.
+- **Uhr:** groß links oben auf jeder Seite, sobald der WiCAN die Uhrzeit kennt (über das Heim-WLAN). Das Display stellt sie bei jedem Abruf nach und
+  lässt sie dazwischen selbst weiterlaufen. Ohne Uhrzeit steht dort „BMW i3“, auf den anderen Seiten der Seitenname neben der Uhr.
+- **Erste Seite:** oben Akku- und Außentemperatur, unten neben der Skala Motor (der höhere der beiden Messpunkte) und Innenraum.
 - **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN. Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht links daneben ein Auto:
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
 - **Skala:** rechts Verbrauch (blau bis 50 kW, gelb bis 75 kW, darüber rot), links Rekuperation (grün). Der Bereich bis 25 kW hat mehr Auflösung.
 - **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
 - **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen. Ganz unten stehen dort Board-Version
-  (V3 oder V4) und die Firmware von Display und WiCAN.
+  (V3 oder V4) und die Firmware von Display, WiCAN und K-CAN-Modul.
 - **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht.
 - Schläft das Auto oder fehlt der WiCAN, geht das Display nach 5 Minuten aus. Antippen schaltet es wieder ein.
 

@@ -490,7 +490,11 @@ static void h_update_done() {
   }
 }
 
+// Upload-Handler laufen auch fuer POSTs ohne Formular (als Rohdaten), dann gibt es kein server.upload()
+static bool is_form_upload() { return server.header("Content-Type").startsWith("multipart/form-data"); }
+
 static void h_update_upload() {
+  if (!is_form_upload()) return;
   if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
   if (view_only()) return;
   HTTPUpload &u = server.upload();
@@ -526,20 +530,25 @@ static void h_dupd_get() {
                                            "\",\"st\":\"" + disp_ota_state() + "\"}");
 }
 
+// Eigene Adresse ohne Upload-Handler: Einen leeren POST an eine Upload-Adresse behandelt der
+// WebServer als Rohdaten und wertet dann die Parameter der Adresse nicht aus (ab Arduino-Core 3).
+static void h_dupd_arm() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  if (disp_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
+  else send_err(409, TXT("Kein Display verbunden. Das Display braucht Strom und Verbindung zum WiCAN.",
+                         "No display connected. The display needs power and a connection to the WiCAN."));
+}
+
 static void h_dupd_post() {
   if (!auth() || !own_page()) return;
   if (view_only()) { send_err(403, view_only_text()); return; }
-  if (server.hasArg("do")) {
-    if (disp_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
-    else send_err(409, TXT("Kein Display verbunden. Das Display braucht Strom und Verbindung zum WiCAN.",
-                           "No display connected. The display needs power and a connection to the WiCAN."));
-    return;
-  }
   server.sendHeader("Connection", "close");
   server.send(s_dupd_ok ? 200 : 500, "text/plain", s_dupd_ok ? "OK" : (s_dupd_err.length() ? s_dupd_err : String(TXT("keine gültige Datei", "no valid file"))));
 }
 
 static void h_dupd_upload() {
+  if (!is_form_upload()) return;
   if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
   if (view_only() || server.header("X-I3") != "1") return;
   HTTPUpload &u = server.upload();
@@ -579,20 +588,23 @@ static void h_kupd_get() {
   server.send(200, "application/json", j + "}");
 }
 
+static void h_kupd_arm() {
+  if (!auth() || !own_page()) return;
+  if (view_only()) { send_err(403, view_only_text()); return; }
+  if (kcan_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
+  else send_err(409, kcan_paired() ? TXT("Gerade läuft ein anderer Befehl, bitte gleich noch einmal.", "Another command is running, please try again shortly.")
+                                   : kcan_err_text(KE_NOT_PAIRED));
+}
+
 static void h_kupd_post() {
   if (!auth() || !own_page()) return;
   if (view_only()) { send_err(403, view_only_text()); return; }
-  if (server.hasArg("do")) {
-    if (kcan_ota_arm()) server.send(200, "application/json", "{\"ok\":1}");
-    else send_err(409, kcan_paired() ? TXT("Gerade läuft ein anderer Befehl, bitte gleich noch einmal.", "Another command is running, please try again shortly.")
-                                     : kcan_err_text(KE_NOT_PAIRED));
-    return;
-  }
   server.sendHeader("Connection", "close");
   server.send(s_kupd_ok ? 200 : 500, "text/plain", s_kupd_ok ? "OK" : (s_kupd_err.length() ? s_kupd_err : String(TXT("keine gültige Datei", "no valid file"))));
 }
 
 static void h_kupd_upload() {
+  if (!is_form_upload()) return;
   if (cfg.web_pass[0] && !server.authenticate("admin", cfg.web_pass)) return;
   if (view_only() || server.header("X-I3") != "1") return;
   HTTPUpload &u = server.upload();
@@ -685,6 +697,7 @@ static void h_api() {
   j += ",\"apip\":\"" + net_ap_ip() + "\"";
   j += ",\"apn\":" + String(net_ap_clients());
   j += ",\"disp\":" + String(net_display_active() ? 1 : 0);
+  j += ",\"dver\":\"" + jesc(disp_ota_version()) + "\"";
   j += ",\"mqtt\":\"" + String(mqtt_state_text()) + "\",\"mq\":" + String(mqtt_state_code());
   j += ",\"mqhost\":\"" + jesc(cfg.mqtt_host) + "\"";
   j += ",\"kc\":" + kcan_json();
@@ -760,6 +773,7 @@ static void h_api_data() {
     char hm[8];
     snprintf(hm, sizeof(hm), "%02d:%02d", tm.tm_hour, tm.tm_min);
     j += ",\"hm\":\"" + String(hm) + "\"";
+    j += ",\"sod\":" + String(tm.tm_hour * 3600L + tm.tm_min * 60L + tm.tm_sec);   // Sekunden seit Mitternacht (Display-Uhr)
   }
   j += ",\"awake\":" + String(power_car_awake() ? 1 : 0);
   j += ",\"resp\":" + String(i3_responding() ? 1 : 0);
@@ -775,6 +789,7 @@ static void h_api_data() {
     KcanInfo k;                         // K-CAN-Modul: -1 = keins gekoppelt, 0 = meldet sich nicht, 1 = verbunden
     kcan_info(k);
     j += ",\"kcan\":" + String(!k.paired ? -1 : k.online ? 1 : 0);
+    if (k.paired && k.fw[0]) j += ",\"kfw\":\"" + jesc(k.fw) + "\"";   // Firmware des Moduls fuers Display
   }
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");
@@ -926,10 +941,12 @@ void web_begin() {
   server.on("/api/kcan", HTTP_POST, h_kcan);
   server.on("/api/dispupd", HTTP_GET, h_dupd_get);
   server.on("/api/kcanupd", HTTP_GET, h_kupd_get);
+  server.on("/api/kcanupd/arm", HTTP_POST, h_kupd_arm);
   server.on("/api/kcanupd", HTTP_POST, h_kupd_post, h_kupd_upload);
+  server.on("/api/dispupd/arm", HTTP_POST, h_dupd_arm);
   server.on("/api/dispupd", HTTP_POST, h_dupd_post, h_dupd_upload);
-  static const char *HDR[] = { "X-I3" };
-  server.collectHeaders(HDR, 1);
+  static const char *HDR[] = { "X-I3", "Content-Type" };
+  server.collectHeaders(HDR, 2);
   server.onNotFound(h_not_found);
   server.begin();
 }

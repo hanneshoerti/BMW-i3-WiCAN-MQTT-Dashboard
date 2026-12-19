@@ -25,7 +25,7 @@
 #define LOW_VAL_Y 254
 
 static lv_obj_t *s_screen, *s_tiles, *s_tile[PAGE_COUNT], *s_dot[PAGE_COUNT];
-static lv_obj_t *s_title, *s_wifi, *s_kcan, *s_night_ico;
+static lv_obj_t *s_title, *s_clock, *s_wifi, *s_kcan, *s_night_ico;
 static int s_page = PAGE_DRIVE;
 
 static ui4_settings_t s_set;
@@ -33,6 +33,10 @@ static ui4_settings_cb_t s_on_set;
 
 static i3_data_t s_d;
 static bool s_have = false, s_waiting = true, s_link = false;
+// Uhr: laeuft auf dem Display weiter, mit jedem Abruf vom WiCAN neu gestellt
+static long s_sod = -1;
+static uint32_t s_sod_at = 0;
+#define CLOCK_MAX_AGE_MS (12UL * 3600UL * 1000UL)
 static bool s_chg_view = false, s_tire_warn = false;
 
 // ---------------------------------------------------------------------
@@ -555,6 +559,25 @@ static void update_tires() {
 // ---------------------------------------------------------------------
 // Kopfzeile, Seitenwechsel
 // ---------------------------------------------------------------------
+static void refresh_head();
+
+// Grosse Uhr links oben, jede Sekunde. Ohne Uhrzeit vom WiCAN (oder nach 12 h ohne neue) ausgeblendet.
+static void clock_timer(lv_timer_t *) {
+  bool show = s_sod >= 0 && lv_tick_elaps(s_sod_at) < CLOCK_MAX_AGE_MS;
+  bool was = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+  if (show) {
+    long t = (s_sod + (long)(lv_tick_elaps(s_sod_at) / 1000)) % 86400;
+    char b[8];
+    snprintf(b, sizeof(b), "%ld:%02ld", t / 3600, (t / 60) % 60);
+    ui4_set_text(s_clock, b);
+    lv_obj_clear_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_update_layout(s_clock);
+  } else {
+    lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (show != was || show) refresh_head();
+}
+
 static void refresh_head() {
   static const char *const DE[PAGE_COUNT] = { "", "Fahrt", "Akku", "Reifen" };
   static const char *const EN[PAGE_COUNT] = { "", "Trip", "Battery", "Tires" };
@@ -570,9 +593,19 @@ static void refresh_head() {
     t = ui_t("Auto antwortet nicht", "Car not responding");
     c = C4_AMBER;
   } else if (s_page != PAGE_DRIVE) t = ui_t(DE[s_page], EN[s_page]);
-  else t = s_d.hm[0] ? s_d.hm : "BMW i3";      // Uhrzeit vom WiCAN, sonst der Name
+  else t = s_sod >= 0 ? "" : s_d.hm[0] ? s_d.hm : "BMW i3";   // Seite 1: die grosse Uhr, sonst Uhrzeit oder Name
+  // Mit Uhr steht der Titel klein rechts daneben (Statusmeldungen zweizeilig), ohne Uhr wie bisher
+  bool clk = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_style_text_font(s_title, clk && c != C4_VALUE ? &f4_text_18 : &f4_text_24, 0);
   ui4_set_text(s_title, t);
-  set_color(s_title, c);
+  set_color(s_title, c == C4_VALUE && clk ? C4_MUTED : c);
+  if (clk) {
+    lv_obj_set_width(s_title, 290 - (lv_obj_get_x(s_clock) + lv_obj_get_width(s_clock) + 14));
+    lv_obj_align_to(s_title, s_clock, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
+  } else {
+    lv_obj_set_width(s_title, 280);
+    lv_obj_set_pos(s_title, 16, 10);
+  }
   set_color(s_wifi, s_link ? C4_GREEN : C4_RED);
   // K-CAN-Modul: nur mit gekoppeltem Modul. Gruen = meldet sich, rot = nicht, grau = keine frischen Daten
   if (!s_have || s_d.kcan < 0) lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
@@ -652,8 +685,13 @@ void ui4_create(const ui4_settings_t *initial, ui4_settings_cb_t on_change) {
   build_battery(s_tile[PAGE_BATTERY]);
   build_tires(s_tile[PAGE_TIRES]);
 
+  s_clock = ui4_label(s_screen, "", &f4_num_60, C4_VALUE);
+  lv_obj_set_pos(s_clock, 14, 2);
+  lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
   s_title = ui4_label(s_screen, "", &f4_text_24, C4_AMBER);
+  lv_label_set_long_mode(s_title, LV_LABEL_LONG_WRAP);
   lv_obj_set_pos(s_title, 16, 10);
+  lv_timer_create(clock_timer, 1000, NULL);
   s_wifi = ui4_label(s_screen, ICO_WIFI, &f4_text_24, C4_RED);
   lv_obj_set_pos(s_wifi, 330, 10);
   s_kcan = ui4_label(s_screen, ICO_CAR, &f4_icon_24, C4_MUTED);
@@ -680,6 +718,11 @@ static void update_all() {
 void ui4_set_data(const i3_data_t *d) {
   s_d = *d;
   s_have = true;
+  if (d->sod >= 0 && d->sod < 86400) {
+    s_sod = d->sod;
+    s_sod_at = lv_tick_get();
+    clock_timer(nullptr);
+  }
   update_all();
   ui4_settings_set_data(d);
 }

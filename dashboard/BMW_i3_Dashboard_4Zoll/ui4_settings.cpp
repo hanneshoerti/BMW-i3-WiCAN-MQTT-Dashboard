@@ -8,7 +8,7 @@
 static lv_obj_t *s_main, *s_scr;
 static ui4_settings_t *s_set;
 static ui4_settings_cb_t s_cb;
-static lv_obj_t *s_day_pct, *s_night_pct, *s_dot, *s_status, *s_detail, *s_links, *s_pin, *s_wican_fw;
+static lv_obj_t *s_day_pct, *s_night_pct, *s_dot, *s_status, *s_detail, *s_links, *s_pin, *s_wican_fw, *s_kcan_fw;
 static i3_data_t s_d;
 static bool s_have = false;
 
@@ -238,6 +238,7 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   info_row(c, "Board", "Board", s_set->board);
   info_row(c, "Display-Firmware", "Display firmware", DISP_FW_VERSION);
   s_wican_fw = info_row(c, "WiCAN-Firmware", "WiCAN firmware", "--");
+  s_kcan_fw = info_row(c, "K-CAN-Modul", "K-CAN module", "--");
 
   ui4_settings_refresh_lang();
 }
@@ -305,4 +306,5 @@ void ui4_refresh_settings() {
   ui4_set_text(s_links, b);
 
   ui4_set_text(s_wican_fw, s_have && s_d.fw[0] ? s_d.fw : "--");
+  ui4_set_text(s_kcan_fw, !s_have ? "--" : s_d.kfw[0] ? s_d.kfw : s_d.kcan < 0 ? ui_t("keins", "none") : "--");
 }
