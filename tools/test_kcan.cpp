@@ -9,6 +9,8 @@
 #include "kcan_proto.h"
 #include "kcan_car.h"
 #include "kcan_exec.h"
+#include "kcan_cap.h"
+#include <string>
 
 static int bad = 0, n = 0;
 #define CHECK(c) do { n++; if (!(c)) { bad++; printf("FEHLER Zeile %d: %s\n", __LINE__, #c); } } while (0)
@@ -257,11 +259,107 @@ static void test_car() {
   CHECK(!kp_clock_decode(bad1, 8, t) && !kp_clock_decode(bad2, 8, t) && !kp_clock_decode(bad3, 8, t));
 }
 
+// Mitschnitt: Auto wacht auf, 0x21A geht an, Fenster bleibt danach stehen. Datei lesen, als Text ausgeben.
+static std::vector<uint8_t> g_file;
+static bool file_read(uint32_t off, void *b, uint32_t n, void *) {
+  if (off + n > g_file.size()) return false;
+  memcpy(b, g_file.data() + off, n);
+  return true;
+}
+static void text_line(const char *l, void *ctx) { ((std::string *)ctx)->append(l).append("\n"); }
+
+static void test_capture() {
+  CHECK(!cap_start(0, "1.12.15", 1000));                       // zu wenig Speicher
+  CHECK(cap_start(1000, "1.12.15", cap_bytes_for(2048)));      // Fenster 2048 Frames
+  CHECK(cap_recording() && !cap_ready() && !cap_size());
+  uint32_t t = 1000;
+  // 30 s Bus: 20 IDs je alle 50 ms, eine mit Zaehler (aendert sich jedes Mal), Licht aus
+  for (int k = 0; k < 600; k++, t += 50) {
+    for (int i = 0; i < 20; i++) {
+      CarFrame f = { (uint32_t)(0x100 + i), 8, { (uint8_t)i, 0, 0, 0, 0, 0, 0, 0 } };
+      if (i == 0) f.data[1] = (uint8_t)k;                      // Zaehler
+      cap_frame(f, t);
+    }
+    cap_frame({ 0x21A, 2, { 0x00, 0x3C } }, t);
+    cap_loop(t);
+  }
+  cap_frame({ 0x123, 2, { 0xAB, 0xCD } }, t);                  // neue ID kurz vor dem Ausloeser
+  cap_frame({ 0x5E1, 8, { 0x60, 0xF1, 0x01, 0x02, 0x00, 0xFF, 0xFF, 0xFF } }, t + 5);   // Ausloeser
+  uint32_t trig = t + 5 - 1000;
+  for (int k = 0; k < 100 && cap_recording(); k++, t += 50) {
+    cap_frame({ 0x21A, 2, { (uint8_t)(k < 10 ? 0x00 : 0x05), 0x3C } }, t + 10);
+    cap_loop(t + 10);
+  }
+  CHECK(!cap_recording() && cap_ready() && cap_send_due());
+  uint32_t sz = cap_size();
+  CHECK(sz > sizeof(KcapHead));
+  g_file.assign(sz, 0);
+  CHECK(cap_read(0, g_file.data(), sz) && !cap_read(sz - 1, g_file.data(), 2));
+  KcapHead h;
+  memcpy(&h, g_file.data(), sizeof(h));
+  CHECK(kcap_size(h) == sz && h.trig_kind == KT_5E1 && h.trig_ms == trig);
+  CHECK(h.n_ids == 23 && h.n_win == 2048);                     // 20 + 0x21A + 0x123 + 0x5E1
+  CHECK(h.dur_ms >= trig + CAP_AFTER_MS - 1000);
+  // Ereignisse: 0x100 hoechstens CAP_CHANGES Aenderungen, 0x123 neu
+  int ch100 = 0;
+  bool saw123 = false;
+  for (int i = 0; i < h.n_ev; i++) {
+    KcapFrame f;
+    memcpy(&f, g_file.data() + sizeof(KcapHead) + i * sizeof(KcapFrame), sizeof(f));
+    if (f.id == 0x100 && f.kind == KK_CHANGE) ch100++;
+    if (f.id == 0x123 && f.kind == KK_NEW) saw123 = true;
+  }
+  CHECK(ch100 == CAP_CHANGES && saw123);
+  // Fenster: zeitlich sortiert, endet CAP_AFTER_MS nach dem Ausloeser
+  KcapFrame a, z;
+  uint32_t wo = sizeof(KcapHead) + h.n_ev * sizeof(KcapFrame);
+  memcpy(&a, g_file.data() + wo, sizeof(a));
+  memcpy(&z, g_file.data() + wo + (h.n_win - 1) * sizeof(z), sizeof(z));
+  CHECK(a.t_ms < trig && z.t_ms >= trig && z.t_ms - trig <= CAP_AFTER_MS + 100);
+  bool sorted = true;
+  for (int i = 1; i < h.n_win; i++) {
+    KcapFrame p, q;
+    memcpy(&p, g_file.data() + wo + (i - 1) * sizeof(p), sizeof(p));
+    memcpy(&q, g_file.data() + wo + i * sizeof(q), sizeof(q));
+    if (q.t_ms < p.t_ms) sorted = false;
+  }
+  CHECK(sorted);
+  std::string txt;
+  CHECK(kcap_text(file_read, text_line, &txt, true));
+  CHECK(txt.find("K-CAN-Modul 1.12.15") != std::string::npos && txt.find("5E1  [8]  60 F1 01 02 00 FF FF FF") != std::string::npos);
+  CHECK(txt.find("123  [2]  AB CD") != std::string::npos && txt.find("0x5E1 60 F1") != std::string::npos);
+  g_file[0] = 'X';                                             // ohne Kennung: keine Datei
+  CHECK(!kcap_text(file_read, text_line, &txt, true));
+  // ohne Ausloeser: von Hand beendet
+  CHECK(cap_start(0, "x", cap_bytes_for(512)));
+  cap_frame({ 0x100, 1, { 1 } }, 10);
+  cap_stop(20, KT_STOP);
+  KcapHead h2;
+  CHECK(cap_read(0, (uint8_t *)&h2, sizeof(h2)) && h2.trig_kind == KT_STOP && h2.trig_ms == 0xFFFFFFFF && h2.n_win == 1);
+  // Hoechstdauer
+  CHECK(cap_start(0, "x", cap_bytes_for(512)));
+  cap_loop(CAP_MAX_MS);
+  CHECK(cap_ready() && cap_read(0, (uint8_t *)&h2, sizeof(h2)) && h2.trig_kind == KT_TIME);
+  cap_free();
+  CHECK(!cap_ready() && !cap_size());
+  // Pakete: Groesse und Typ
+  KpCapData d = {};
+  kp_head(d.h, KP_CAP_DATA);
+  d.len = KP_CAP_CHUNK;
+  CHECK(kp_type((const uint8_t *)&d, sizeof(d)) == KP_CAP_DATA);
+  d.len = KP_CAP_CHUNK + 1;
+  CHECK(kp_type((const uint8_t *)&d, sizeof(d)) == 0);
+  KpCapAck k = {};
+  kp_head(k.h, KP_CAP_ACK);
+  CHECK(kp_type((const uint8_t *)&k, sizeof(k)) == KP_CAP_ACK);
+}
+
 int main() {
   test_proto();
   test_car();
   test_lights();
   test_exec();
+  test_capture();
   printf("%d Pruefungen, %d Fehler\n", n, bad);
   return bad ? 1 : 0;
 }

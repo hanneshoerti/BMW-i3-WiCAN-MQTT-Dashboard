@@ -24,7 +24,8 @@
 #define KP_TAG_LEN  16
 #define KP_FW_LEN   12
 
-enum KpType : uint8_t { KP_PAIR_REQ = 1, KP_PAIR_RSP = 2, KP_POLL = 3, KP_RSP = 4, KP_OTA_REQ = 5, KP_OTA_DATA = 6 };
+enum KpType : uint8_t { KP_PAIR_REQ = 1, KP_PAIR_RSP = 2, KP_POLL = 3, KP_RSP = 4, KP_OTA_REQ = 5, KP_OTA_DATA = 6,
+                        KP_CAP_DATA = 7, KP_CAP_ACK = 8 };
 
 enum KpCmd : uint8_t {
   KC_NONE = 0,
@@ -35,6 +36,8 @@ enum KpCmd : uint8_t {
   KC_MAINT = 100,    // Wartungs-Hotspot des Moduls oeffnen (Firmware-Update)
   KC_UNPAIR = 101,   // Schluessel im Modul loeschen
   KC_OTA = 102,      // Firmware ueber Funk holen (ab 1.12.5, siehe KpOtaReq)
+  KC_CAPTURE = 103,  // Mitschnitt starten (ab 1.12.15, siehe KcapHead)
+  KC_CAP_SEND = 104, // Mitschnitt beenden und schicken
 };
 
 enum KpResult : uint8_t {
@@ -46,6 +49,8 @@ enum KpResult : uint8_t {
   KR_BUS_ERROR = 5,    // Verkehr da, aber nicht lesbar (Anschluss pruefen) -> nicht gesendet
   KR_DRIVING = 6,      // Fahrstufe nicht P -> nicht gesendet
   KR_UNSUPPORTED = 7,
+  KR_NO_MEMORY = 8,    // Mitschnitt: kein Speicher frei
+  KR_NO_CAPTURE = 9,   // Mitschnitt schicken: es gibt keinen
   // nur im Haupt-Adapter:
   KR_UNREACHABLE = 50, // Modul hat sich nicht gemeldet
   KR_LOST = 51,        // Befehl uebergeben, aber kein Ergebnis bekommen
@@ -202,6 +207,88 @@ struct __attribute__((packed)) KpOtaData {
   uint8_t data[KP_OTA_CHUNK];
   uint8_t tag[KP_TAG_LEN];
 };
+
+// ---------------------------------------------------------------------
+// Mitschnitt (ab 1.12.15): Das Modul zeichnet den K-CAN auf und schickt die Aufzeichnung
+// danach Stueck fuer Stueck an den Haupt-Adapter (KpCapData, unterschrieben). Der Haupt-Adapter
+// quittiert jedes Stueck (KpCapAck, an die Zufallszahl gebunden) und legt die Datei im Flash ab.
+// Am Ende kommt ein Stueck ohne Daten mit offset = total.
+// ---------------------------------------------------------------------
+#define KP_CAP_CHUNK 200
+
+// KpCapAck.flags
+#define KCA_NEXT 0            // weiter ab next
+#define KCA_DONE 1            // alles angekommen
+#define KCA_STOP 2            // nicht gewollt (z. B. zu gross): aufhoeren
+
+struct __attribute__((packed)) KpCapData {
+  KpHead h;
+  uint32_t boot;
+  uint32_t seq;
+  uint8_t nonce[8];
+  uint32_t offset;
+  uint32_t total;
+  uint8_t len;
+  uint8_t data[KP_CAP_CHUNK];
+  uint8_t tag[KP_TAG_LEN];
+};
+static_assert(sizeof(KpCapData) <= 250, "ESP-NOW: hoechstens 250 Byte");
+
+struct __attribute__((packed)) KpCapAck {
+  KpHead h;
+  uint8_t nonce[8];       // aus KpCapData
+  uint32_t next;
+  uint8_t flags;
+  uint8_t tag[KP_TAG_LEN];
+};
+
+// Aufbau der Datei: KcapHead, n_ev Ereignisse, n_win Frames (Fenster), n_ids Zeilen KcapId
+#define KCAP_VER 1
+struct __attribute__((packed)) KcapHead {
+  char magic[6];          // "I3CAP" + 0
+  uint8_t ver;
+  char fw[KP_FW_LEN];
+  uint32_t dur_ms;        // Laenge der Aufnahme
+  uint32_t frames;        // Frames insgesamt
+  uint32_t trig_ms;       // Ausloeser, 0xFFFFFFFF = keiner
+  uint8_t trig_kind;      // KT_*
+  uint8_t ev_full;        // Ereignisspeicher war voll
+  uint16_t n_ev, n_win, n_ids;
+};
+
+#define KT_NONE  0
+#define KT_LIGHT 1            // Aussenlicht (0x21A) ging an
+#define KT_5E1   2            // 0x5E1 mit 60 F1 (so kam die Lichthupe aus der App)
+#define KT_STOP  3            // von Hand beendet
+#define KT_TIME  4            // Zeit abgelaufen
+
+// KcapFrame.kind
+#define KK_NEW    1           // erste Nachricht dieser ID
+#define KK_CHANGE 2           // Inhalt anders als zuvor
+#define KK_WIN    3           // Fenster: alle Frames
+
+struct __attribute__((packed)) KcapFrame {
+  uint32_t t_ms;          // seit Start der Aufnahme
+  uint16_t id;
+  uint8_t dlc;
+  uint8_t kind;
+  uint8_t d[8];
+};
+
+struct __attribute__((packed)) KcapId {
+  uint16_t id;
+  uint8_t dlc;
+  uint8_t changes;        // aufgezeichnete Aenderungen (255 = mehr)
+  uint32_t count;
+  uint32_t first_ms, last_ms;
+};
+
+// Datei als Text, Zeile fuer Zeile. read liest Bytes der Datei (false = nicht lesbar), line bekommt jede Zeile ohne \n.
+// de: deutsche Beschriftung. false = keine gueltige Datei
+typedef bool (*kcap_read_t)(uint32_t off, void *buf, uint32_t n, void *ctx);
+typedef void (*kcap_line_t)(const char *line, void *ctx);
+bool kcap_text(kcap_read_t read, kcap_line_t line, void *ctx, bool de);
+uint32_t kcap_size(const KcapHead &h);   // Groesse der ganzen Datei laut Kopf, 0 = ungueltig
 
 // Sucht die Kennung (mit abschliessendem Nullbyte) in einem Datenstrom, Stueck fuer Stueck
 struct KpIdScan { size_t pos = 0; bool found = false; };

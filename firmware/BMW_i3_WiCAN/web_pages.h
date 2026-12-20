@@ -648,7 +648,10 @@ static const char KCAN_CARD[] PROGMEM = R"HTML(
 <div class='card' id='kc'><h2>{{kc_title}}</h2><p class='sub' id='kc_i'>{{kc_intro}}</p>
 <table id='kc_t' hidden><tbody></tbody></table><div class='info' id='kc_m' hidden></div>
 <div class='btns'><button type='button' id='kb_p' onclick="kdo('pair')">{{kc_pair}}</button><button type='button' class='sm' id='kb_s' onclick="kdo('stop')" hidden>{{kc_cancel}}</button>
-<button type='button' class='sm' id='kb_w' onclick="kdo('maint')" hidden>{{kc_maint}}</button><button type='button' class='sm' id='kb_u' onclick="if(confirm('{{kc_unpair_q}}'))kdo('unpair')" hidden>{{kc_unpair}}</button></div></div>
+<button type='button' class='sm' id='kb_w' onclick="kdo('maint')" hidden>{{kc_maint}}</button><button type='button' class='sm' id='kb_u' onclick="if(confirm('{{kc_unpair_q}}'))kdo('unpair')" hidden>{{kc_unpair}}</button></div>
+<div id='kc_cap' hidden><h3>{{cap_title}}</h3><p class='sub'>{{cap_text}}</p><div class='info' id='cap_s' hidden></div>
+<div class='btns'><button type='button' class='sm' id='cb_s' onclick="kdo('cap_start')">{{cap_start}}</button><button type='button' class='sm' id='cb_e' onclick="kdo('cap_send')" hidden>{{cap_end}}</button>
+<button type='button' class='sm' id='cb_d' onclick="location.href='/api/kcap.txt'" hidden>{{cap_dl}}</button></div></div></div>
 <script>
 (()=>{const $=i=>document.getElementById(i);let was=null,msg='';
 const E=s=>String(s).replace(/[<&]/g,c=>c=='<'?'&lt;':'&amp;');
@@ -667,6 +670,13 @@ async function load(once){try{const k=(await(await fetch('/api',{cache:'no-store
   if(k.cr)R.push(['{{kc_clk_raw}}',k.cr]);
   if(k.ck!==undefined)R.push(['{{kc_clk_own}}',k.nt?T(k.nt)+(k.ns=='car'?' ({{kc_src_car}})':k.ns=='ntp'?' ({{kc_src_ntp}})':''):'{{kc_clk_unk}}']);
   $('kc_t').tBodies[0].innerHTML=R.map(r=>`<tr><td>${r[0]}</td><td>${E(r[1])}</td></tr>`).join('')}
+ // Mitschnitt (cs: 0 nichts, 1 Befehl unterwegs, 2 nimmt auf, 3 kommt an, 4 fertig, 5 Fehler)
+ $('kc_cap').hidden=!k.p||k.cs===undefined;
+ if(k.p&&k.cs!==undefined){const s=k.cs,run=s>=1&&s<=3;
+  const t=s==1?'{{cap_armed}}':s==2?'{{cap_rec}}'.replace('%s',dur(k.csec)):s==3?'{{cap_recv}} '+k.cp+' %':s==4?'{{cap_done}}':s==5?'{{cap_fail}}'+(k.ce?': '+k.ce:''):'';
+  const h=k.ch?'{{cap_have}}'.replace('%s',Math.round(k.ch/1024)):'';
+  $('cap_s').hidden=!(t||h);$('cap_s').innerHTML=[t,h].filter(x=>x).join('<br>');
+  $('cb_s').hidden=run;$('cb_e').hidden=!(s==2||s==5);$('cb_d').hidden=!k.ch||s==3}
  }catch(e){}if(!once)setTimeout(load,2000)}
 load()})();
 </script>)HTML";

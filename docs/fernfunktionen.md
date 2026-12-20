@@ -144,6 +144,22 @@ stehen die Uhr des Autos (entschlüsselt und roh) und die Uhr des Adapters mit i
 diesen Anschluss nicht zu sehen). Befehle: `status` (auch mit der Uhrzeit aus 0x2F8), `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste
 Eingabe, den Befehl dann noch einmal schicken. Danach bleibt es 2 Minuten wach. Beim Öffnen des Monitors kann das Modul neu starten.
 
+## Mitschnitt
+
+Um neue Befehle zu finden (z. B. was die Telematik für die Lichthupe beim geparkten Auto sendet), kann das Modul den K-CAN
+aufzeichnen, ohne dass man an das Modul heran muss. In den Einstellungen unter K-CAN-Modul: **Mitschnitt starten**.
+
+- Das Modul bleibt bis zu 10 Minuten wach und zeichnet auf: jede ID beim ersten Auftauchen, Änderungen im Inhalt (bis 20 je ID,
+  bei 0x5E0–0x5FF, 0x3A3 und 0x2A2 alle) und alle Frames der letzten Sekunden.
+- Es hört 3 Sekunden, nachdem das Außenlicht angeht (0x21A) oder 0x5E1 mit `60 F1` kommt, von selbst auf und schickt die Aufnahme
+  per Funk an den Haupt-Adapter. Dann steht im Abschnitt „Alle Frames“, was kurz davor auf dem Bus war. **Beenden und holen** geht
+  jederzeit.
+- **Mitschnitt herunterladen** liefert eine Textdatei. Sie bleibt im Haupt-Adapter gespeichert, bis der nächste Mitschnitt kommt.
+- Braucht Haupt-Adapter und Modul ab 1.12.15 (Modul per Funk aktualisieren, siehe oben).
+
+Ablauf für die Lichthupe: Auto absperren und einschlafen lassen, Mitschnitt starten, in der BMW-App die Lichthupe auslösen und
+warten (die App braucht oft ein bis zwei Minuten), dann die Datei herunterladen.
+
 ## Danke
 
 An **AgentiMi** aus der BMW-i3-Community: Er hat die Fernbefehle am K-CAN4 als Erster entschlüsselt und seine Erkenntnisse geteilt (Befehle für

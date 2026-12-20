@@ -58,6 +58,14 @@ String kcan_ota_error();                   // Grund nach KOS_FAIL, in der einges
 
 bool kcan_need_radio();                    // Funk darf gerade nicht schlafen (Bereitschaft)
 
+// Mitschnitt des K-CAN (ab Modul 1.12.15): starten -> Modul nimmt auf (REC) -> schickt von selbst (RECV) -> DONE.
+// Liegt im Flash und bleibt auch nach einem Neustart, bis der naechste kommt.
+enum KcanCap { KCS_IDLE = 0, KCS_ARMED, KCS_REC, KCS_RECV, KCS_DONE, KCS_FAIL };
+struct KcanCapInfo { KcanCap st; uint32_t secs; uint8_t pct; uint32_t have; uint8_t err; };
+KcanErr kcan_cap_command(bool start);      // start = neu aufnehmen, sonst beenden und schicken (bzw. noch einmal)
+void kcan_cap_info(KcanCapInfo &out);       // secs = so lange schon im Zustand, have = Groesse der gespeicherten Datei
+bool kcan_cap_text(kcap_line_t line, void *ctx, bool de);   // gespeicherte Datei als Text
+
 const char *kcan_cmd_name(uint8_t cmd);    // in der eingestellten Sprache
 const char *kcan_result_text(uint8_t result);
 const char *kcan_err_text(KcanErr e);

@@ -29,6 +29,8 @@ uint8_t kp_type(const uint8_t *d, size_t len) {
     case KP_RSP:      return len == sizeof(KpRsp) ? KP_RSP : 0;
     case KP_OTA_REQ:  return len == sizeof(KpOtaReq) ? KP_OTA_REQ : 0;
     case KP_OTA_DATA: return len == sizeof(KpOtaData) && ((const KpOtaData *)d)->len <= KP_OTA_CHUNK ? KP_OTA_DATA : 0;
+    case KP_CAP_DATA: return len == sizeof(KpCapData) && ((const KpCapData *)d)->len <= KP_CAP_CHUNK ? KP_CAP_DATA : 0;
+    case KP_CAP_ACK:  return len == sizeof(KpCapAck) ? KP_CAP_ACK : 0;
     default:          return 0;
   }
 }
@@ -148,4 +150,86 @@ bool kp_clock_decode(const uint8_t *raw, uint8_t dlc, KpTime &t) {
   t.year = (uint16_t)(raw[5] | (raw[6] << 8));
   return t.hour < 24 && t.min < 60 && t.sec < 60 && t.day >= 1 && t.day <= 31 && t.mon >= 1 && t.mon <= 12 &&
          t.year >= 2000 && t.year <= 2099;
+}
+
+// ---------------------------------------------------------------------
+// Mitschnitt als Text
+// ---------------------------------------------------------------------
+#include <stdio.h>
+
+uint32_t kcap_size(const KcapHead &h) {
+  if (memcmp(h.magic, "I3CAP", 6) != 0 || h.ver != KCAP_VER) return 0;
+  return sizeof(KcapHead) + (uint32_t)(h.n_ev + h.n_win) * sizeof(KcapFrame) + (uint32_t)h.n_ids * sizeof(KcapId);
+}
+
+static void ts(char *b, size_t n, uint32_t ms) { snprintf(b, n, "%4lu.%03lu", (unsigned long)(ms / 1000), (unsigned long)(ms % 1000)); }
+
+static void frame_line(const KcapFrame &f, char *b, size_t n, bool de) {
+  char t[16];
+  ts(t, sizeof(t), f.t_ms);
+  int k = snprintf(b, n, "%s  %03X  [%u] ", t, f.id & 0x7FF, f.dlc);
+  for (int i = 0; i < 8 && k < (int)n - 4; i++) k += snprintf(b + k, n - k, i < f.dlc ? " %02X" : "   ", f.d[i]);
+  if (f.kind == KK_NEW && k < (int)n) snprintf(b + k, n - k, "  %s", de ? "neu" : "new");
+}
+
+bool kcap_text(kcap_read_t read, kcap_line_t line, void *ctx, bool de) {
+  KcapHead h;
+  if (!read(0, &h, sizeof(h), ctx) || !kcap_size(h)) return false;
+  char b[160], t1[16], t2[16];
+  char fw[KP_FW_LEN + 1] = {};
+  memcpy(fw, h.fw, KP_FW_LEN);
+  snprintf(b, sizeof(b), de ? "BMW i3 K-CAN-Mitschnitt (K-CAN-Modul %s)" : "BMW i3 K-CAN capture (K-CAN module %s)", fw);
+  line(b, ctx);
+  static const char *const TK_DE[] = { "keiner", "Aussenlicht ging an (0x21A)", "0x5E1 60 F1 gesehen", "von Hand beendet", "Zeit abgelaufen" };
+  static const char *const TK_EN[] = { "none", "exterior lights went on (0x21A)", "0x5E1 60 F1 seen", "stopped by hand", "time ran out" };
+  uint8_t tk = h.trig_kind <= KT_TIME ? h.trig_kind : KT_NONE;
+  ts(t1, sizeof(t1), h.dur_ms);
+  snprintf(b, sizeof(b), de ? "Dauer %s s, %lu Frames, Ende: %s" : "Duration %s s, %lu frames, end: %s", t1,
+           (unsigned long)h.frames, de ? TK_DE[tk] : TK_EN[tk]);
+  line(b, ctx);
+  if (h.trig_ms != 0xFFFFFFFF) {
+    ts(t1, sizeof(t1), h.trig_ms);
+    snprintf(b, sizeof(b), de ? "Ausloeser bei %s s" : "Trigger at %s s", t1);
+    line(b, ctx);
+  }
+  line(de ? "Zeiten in Sekunden seit Start des Mitschnitts." : "Times in seconds since the capture started.", ctx);
+  line("", ctx);
+  uint32_t off = sizeof(KcapHead);
+  KcapFrame f;
+  snprintf(b, sizeof(b), de ? "== Ereignisse (%u): erste Nachricht je ID und Aenderungen%s ==" : "== Events (%u): first message per ID and changes%s ==",
+           h.n_ev, h.ev_full ? (de ? ", Speicher war voll" : ", memory was full") : "");
+  line(b, ctx);
+  for (uint16_t i = 0; i < h.n_ev; i++, off += sizeof(f)) {
+    if (!read(off, &f, sizeof(f), ctx)) return false;
+    frame_line(f, b, sizeof(b), de);
+    line(b, ctx);
+  }
+  line("", ctx);
+  if (h.n_win) {
+    KcapFrame a, z;
+    if (!read(off, &a, sizeof(a), ctx) || !read(off + (h.n_win - 1) * sizeof(z), &z, sizeof(z), ctx)) return false;
+    ts(t1, sizeof(t1), a.t_ms);
+    ts(t2, sizeof(t2), z.t_ms);
+    snprintf(b, sizeof(b), de ? "== Alle Frames von %s s bis %s s (%u) ==" : "== All frames from %s s to %s s (%u) ==", t1, t2, h.n_win);
+  } else {
+    snprintf(b, sizeof(b), de ? "== Alle Frames: keine ==" : "== All frames: none ==");
+  }
+  line(b, ctx);
+  for (uint16_t i = 0; i < h.n_win; i++, off += sizeof(f)) {
+    if (!read(off, &f, sizeof(f), ctx)) return false;
+    frame_line(f, b, sizeof(b), de);
+    line(b, ctx);
+  }
+  line("", ctx);
+  snprintf(b, sizeof(b), de ? "== IDs (%u): Anzahl, erste und letzte Nachricht ==" : "== IDs (%u): count, first and last message ==", h.n_ids);
+  line(b, ctx);
+  KcapId d;
+  for (uint16_t i = 0; i < h.n_ids; i++, off += sizeof(d)) {
+    if (!read(off, &d, sizeof(d), ctx)) return false;
+    ts(t1, sizeof(t1), d.first_ms);
+    ts(t2, sizeof(t2), d.last_ms);
+    snprintf(b, sizeof(b), "%03X  [%u]  %7lux  %s - %s", d.id & 0x7FF, d.dlc, (unsigned long)d.count, t1, t2);
+    line(b, ctx);
+  }
+  return true;
 }

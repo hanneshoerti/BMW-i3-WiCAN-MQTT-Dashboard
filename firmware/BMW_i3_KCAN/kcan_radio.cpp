@@ -11,6 +11,7 @@
 #include "esp_random.h"
 #include "esp_task_wdt.h"
 #include <Update.h>
+#include "kcan_cap.h"
 
 extern const char I3_FW_ID[];          // in BMW_i3_KCAN.ino: Kennung, die eine neue Firmware enthalten muss
 
@@ -54,7 +55,7 @@ static int rng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); retu
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
   if (len <= 0 || len > (int)sizeof(s_rx)) return;
   uint8_t t = kp_type(d, len);
-  if (t != KP_RSP && t != KP_PAIR_RSP && t != KP_OTA_DATA) return;
+  if (t != KP_RSP && t != KP_PAIR_RSP && t != KP_OTA_DATA && t != KP_CAP_ACK) return;
   portENTER_CRITICAL(&s_mux);
   memcpy(s_rx, d, len);
   memcpy(s_rx_mac, info->src_addr, 6);
@@ -463,5 +464,59 @@ void radio_ota_run() {
   if (status == KO_DONE) {
     delay(200);
     ESP.restart();
+  }
+}
+
+// ---------------------------------------------------------------------
+// Mitschnitt an den Haupt-Adapter schicken (siehe KpCapData in kcan_proto.h). Blockiert, bis alles
+// angekommen ist oder der Haupt-Adapter 20 s nicht antwortet. Der Mitschnitt bleibt danach im Speicher
+// und kann noch einmal angefordert werden (KC_CAP_SEND).
+// ---------------------------------------------------------------------
+#define CAP_SILENT_MS 20000
+
+bool radio_cap_send() {
+  uint32_t total = cap_size();
+  if (!s_paired || !total) return false;
+  radio_on();
+  if (!s_on) return false;
+  set_channel(s_ch);
+  set_peer(s_mac);
+  mlog("Mitschnitt: schicke %lu Bytes", (unsigned long)total);
+  uint32_t off = 0, t_answer = millis();
+  for (;;) {
+    esp_task_wdt_reset();
+    if (millis() - t_answer > CAP_SILENT_MS) { mlog("Mitschnitt: Haupt-Adapter antwortet nicht"); return false; }
+    KpCapData q = {};
+    kp_head(q.h, KP_CAP_DATA);
+    q.boot = s_boot;
+    q.seq = ++s_seq;
+    esp_fill_random(q.nonce, sizeof(q.nonce));
+    q.offset = off;
+    q.total = total;
+    uint32_t n = total - off;
+    q.len = n > KP_CAP_CHUNK ? KP_CAP_CHUNK : n;
+    if (q.len) cap_read(off, q.data, q.len);
+    kp_sign(s_key, &q, sizeof(q));
+    s_rx_new = false;
+    if (esp_now_send(s_mac, (const uint8_t *)&q, sizeof(q)) != ESP_OK) { delay(5); continue; }
+
+    KpCapAck a;
+    bool got = false;
+    uint32_t t0 = millis();
+    while (!got && millis() - t0 < 80) {
+      uint8_t b[250], m[6];
+      int k;
+      if (take_rx(b, k, m) && kp_type(b, k) == KP_CAP_ACK && memcmp(m, s_mac, 6) == 0) {
+        memcpy(&a, b, sizeof(a));
+        got = memcmp(a.nonce, q.nonce, sizeof(q.nonce)) == 0 && kp_verify(s_key, b, k);
+      }
+      if (!got) { modul_idle(); delay(1); }
+    }
+    if (!got) continue;
+    t_answer = millis();
+    s_last_ok = t_answer | 1;
+    if (a.flags == KCA_DONE) { mlog("Mitschnitt: angekommen"); return true; }
+    if (a.flags == KCA_STOP) { mlog("Mitschnitt: vom Haupt-Adapter abgelehnt"); return false; }
+    if (a.next <= total) off = a.next;    // weiter (oder noch einmal ab dort)
   }
 }
