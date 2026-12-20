@@ -12,6 +12,8 @@
 #include <WiFi.h>
 #include "esp_sleep.h"
 #include "esp_ota_ops.h"
+#include "esp_attr.h"
+#include <time.h>
 
 #define USB_MAX_V            8.0f      // darunter: keine Versorgung ueber OBD
 #define AWAKE_HYST_V         0.3f      // erst so weit unter der Schwelle gilt "schlaeft" (Abklingen nach dem Abstellen)
@@ -32,6 +34,25 @@ static bool s_rollback_done = false;
 static void (*s_sleep_hook)() = nullptr;
 static bool s_standby = false;
 static uint32_t s_vlow_since = 0;
+
+// Warum ganz schlafen? Steht vor dem Schlaf per MQTT (schlafgrund) und nach dem Aufwachen im Protokoll:
+// Das Protokoll liegt nur im RAM, die Notiz im RTC-Speicher uebersteht den Neustart beim Aufwachen.
+enum { SR_NONE, SR_NO_STANDBY, SR_LOW_V, SR_WIFI_LOST };
+static uint8_t s_reason = SR_NONE;
+#define NOTE_MAGIC 0x53C1EE70u
+struct SleepNote { uint32_t magic; uint8_t reason; uint16_t mv; uint32_t up_s; char at[6]; };
+RTC_NOINIT_ATTR static SleepNote s_note;
+
+static const char *reason_text(uint8_t r) {
+  switch (r) {
+    case SR_LOW_V:     return TXT("Bordnetz unter Mindestspannung", "12 V below minimum");
+    case SR_WIFI_LOST: return TXT("30 min ohne Heim-WLAN", "30 min without home Wi-Fi");
+    case SR_NO_STANDBY: return TXT("keine Bereitschaft", "no standby");   // ohne K-CAN-Modul, Heim-WLAN oder abgeschaltet
+    default:           return TXT("unbekannt", "unknown");
+  }
+}
+
+const char *power_sleep_reason() { return reason_text(s_reason); }
 
 // Die Original-WiCAN-Firmware nutzt einen Bootloader mit Rollback: Eine per
 // Weboberflaeche eingespielte Firmware muss sich selbst als "gut" melden,
@@ -64,6 +85,13 @@ void power_begin() {
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_VBAT_ADC, ADC_11db);
   s_vbat = read_vbat_once();
+  if (s_note.magic == NOTE_MAGIC) {
+    s_note.magic = 0;
+    unsigned h = s_note.up_s / 3600, m = s_note.up_s / 60 % 60;
+    log_event(TXT("Tiefschlaf%s%s (%.1f V, nach %u:%02u h): %s", "Deep sleep%s%s (%.1f V, after %u:%02u h): %s"),
+              s_note.at[0] ? TXT(" ab ", " from ") : "", s_note.at[0] ? s_note.at : "", s_note.mv / 1000.0f, h, m,
+              reason_text(s_note.reason));
+  }
 }
 
 void power_set_sleep_hook(void (*hook)()) { s_sleep_hook = hook; }
@@ -105,7 +133,18 @@ uint32_t power_sleep_in_s() {
 // Schlafmodus: CAN und WLAN aus, alle 2 s die Bordnetzspannung messen.
 // Steigt sie ueber die Schwelle, startet der Adapter neu.
 static void enter_sleep() {
-  log_event(TXT("Schlafmodus (Bordnetz %.1f V)", "Sleep mode (12 V: %.1f V)"), s_vbat);
+  log_event(TXT("Schlafmodus (Bordnetz %.1f V): %s", "Sleep mode (12 V: %.1f V): %s"), s_vbat, reason_text(s_reason));
+  s_note.reason = s_reason;
+  s_note.mv = (uint16_t)(s_vbat * 1000.0f);
+  s_note.up_s = millis() / 1000;
+  s_note.at[0] = 0;
+  time_t t = time(nullptr);
+  if (t > 1700000000) {
+    struct tm lt;
+    localtime_r(&t, &lt);
+    strftime(s_note.at, sizeof(s_note.at), "%H:%M", &lt);
+  }
+  s_note.magic = NOTE_MAGIC;
   if (s_sleep_hook) s_sleep_hook();
   i3_shutdown();
   i3_store_values();
@@ -136,15 +175,16 @@ static void enter_sleep() {
 // sparsamem WLAN am MQTT-Server. Sonst kaeme "Klimatisieren" beim geparkten Auto nie an.
 // ---------------------------------------------------------------------
 static bool standby_possible(uint32_t now) {
-  if (!cfg.rc_standby || !kcan_paired() || !config_has_wifi()) return false;
+  if (!cfg.rc_standby || !kcan_paired() || !config_has_wifi()) { s_reason = SR_NO_STANDBY; return false; }
   if (kcan_busy()) return true;
   if (s_vbat < cfg.rc_min_v) {
     if (!s_vlow_since) s_vlow_since = now | 1;
-    if (!s_standby || now - s_vlow_since >= STANDBY_LOW_MS) return false;
+    if (!s_standby || now - s_vlow_since >= STANDBY_LOW_MS) { s_reason = SR_LOW_V; return false; }
   } else {
     s_vlow_since = 0;
   }
-  return net_sta_lost_ms() < STANDBY_NO_WIFI_MS;
+  if (net_sta_lost_ms() >= STANDBY_NO_WIFI_MS) { s_reason = SR_WIFI_LOST; return false; }
+  return true;
 }
 
 static void standby_enter() {

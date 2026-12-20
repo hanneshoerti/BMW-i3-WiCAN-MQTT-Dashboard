@@ -88,7 +88,8 @@ Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly
 command takes a few seconds.
 
 - Below 12.2 V (adjustable) the adapter goes fully to sleep to protect the 12 V battery. The same happens after 30 minutes without home Wi-Fi. Commands then only
-  work again after the car has been awake once.
+  work again after the car has been awake once. It reports the reason beforehand via MQTT (`bmw_i3/schlafgrund/state`, not possible when
+  Wi-Fi is lost) and in the log after waking up ("Deep sleep from 19:52 (12.1 V, after 3:12 h): …"). From 1.12.18.
 - The standby current of the two devices has not been measured yet. Please keep an eye on `bordnetz` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
