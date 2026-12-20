@@ -86,6 +86,8 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 - Unter 12,2 V (einstellbar) schläft der Adapter wieder ganz, um die 12-V-Batterie zu schonen. Ebenso nach 30 Minuten ohne Heim-WLAN.
   Befehle gehen dann erst wieder, wenn das Auto einmal wach war. Den Grund meldet er vorher per MQTT (`bmw_i3/schlafgrund/state`,
   bei verlorenem WLAN geht das nicht) und nach dem Aufwachen im Protokoll („Tiefschlaf ab 19:52 (12.1 V, nach 3:12 h): …“). Ab 1.12.18.
+- Ist das WLAN laut Adapter verbunden, der MQTT-Server aber 3 Minuten nicht erreichbar, verbindet er das WLAN neu (höchstens alle
+  10 Minuten). Das hilft, wenn der Router den Adapter im Stromsparmodus stillschweigend abgemeldet hat. Ab 1.12.19.
 - Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `bordnetz` im Blick behalten.
 - *Einstellungen → Fernfunktionen → Reaktionszeit im Stand:* 2, 5 oder 10 Sekunden. Je länger, desto weniger Strom braucht das Modul.
   Ein Befehl kommt dafür entsprechend später an.

@@ -25,6 +25,7 @@ const char *net_time_source();   // "car", "ntp" oder "" (unbekannt)
 
 // Bereitschaft: Auto schlaeft, nur das Heim-WLAN bleibt an (Hotspot aus, Funk schlaeft zwischen den Beacons).
 // So kommen Fernbefehle ueber MQTT auch beim geparkten Auto an.
+void net_reconnect(const char *why);   // WLAN trennen und neu verbinden (haengende Verbindung)
 void net_set_standby(bool on);
 bool net_in_standby();
 bool net_standby_recent();        // in Bereitschaft oder vor weniger als 1 min beendet
