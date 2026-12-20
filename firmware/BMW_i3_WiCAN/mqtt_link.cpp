@@ -21,6 +21,14 @@
 static WiFiClient s_net;
 static PubSubClient s_mqtt(s_net);
 static uint32_t s_last_try = 0;
+// Waechter: WLAN gilt als verbunden, aber der MQTT-Server ist nicht erreichbar. Laeuft das 3 min so,
+// haengt meist die WLAN-Verbindung (Router hat den Adapter im Stromsparmodus abgemeldet, der ESP merkt
+// es nicht). Dann WLAN neu verbinden, hoechstens alle 10 min.
+#define STUCK_MS        180000
+#define STUCK_AGAIN_MS  600000
+static uint32_t s_fail_since = 0, s_kick_at = 0;
+static int s_err_logged = 0;
+static uint32_t s_err_log_at = 0;
 static uint32_t s_last_status = 0;
 static uint32_t s_last_full = 0;
 static uint32_t s_last_flush = 0;
@@ -421,10 +429,16 @@ static bool try_connect() {
   if (!ok) {
     s_state = MQ_ERROR;
     s_err = s_mqtt.state();
-    log_event(TXT("MQTT: Verbindung zu %s:%u fehlgeschlagen (%d)", "MQTT: connection to %s:%u failed (%d)"), cfg.mqtt_host,
-              cfg.mqtt_port, s_err);
+    // Nicht alle 15 s ins Protokoll (30 Zeilen): sonst ist beim Nachsehen alles andere schon weg
+    if (s_err != s_err_logged || millis() - s_err_log_at >= 600000) {
+      s_err_logged = s_err;
+      s_err_log_at = millis();
+      log_event(TXT("MQTT: Verbindung zu %s:%u fehlgeschlagen (%d)", "MQTT: connection to %s:%u failed (%d)"), cfg.mqtt_host,
+                cfg.mqtt_port, s_err);
+    }
     return false;
   }
+  s_err_logged = 0;
   s_state = MQ_CONNECTED;
   log_event(TXT("MQTT: verbunden mit %s:%u", "MQTT: connected to %s:%u"), cfg.mqtt_host, cfg.mqtt_port);
   s_last_standby = power_standby();
@@ -459,9 +473,17 @@ void mqtt_loop() {
   }
   if (!net_sta_connected()) {
     s_state = MQ_NO_WIFI;
+    s_fail_since = 0;
     return;
   }
   if (!s_mqtt.connected()) {
+    if (!s_fail_since) s_fail_since = now | 1;
+    if (now - s_fail_since >= STUCK_MS && (!s_kick_at || now - s_kick_at >= STUCK_AGAIN_MS)) {
+      s_kick_at = now | 1;
+      s_fail_since = 0;
+      net_reconnect(TXT("MQTT seit 3 min nicht erreichbar", "MQTT unreachable for 3 min"));
+      return;
+    }
     if (s_state == MQ_CONNECTED) {
       s_state = MQ_LOST;
       log_event(TXT("MQTT: Verbindung verloren", "MQTT: connection lost"));
@@ -473,6 +495,7 @@ void mqtt_loop() {
     return;
   }
 
+  s_fail_since = 0;
   s_mqtt.loop();
   kcan_mqtt_loop();
   if (power_standby() != s_last_standby) {

@@ -192,6 +192,11 @@ void net_set_standby(bool on) {
   }
 }
 
+void net_reconnect(const char *why) {
+  log_event(TXT("WLAN: neu verbinden (%s)", "Wi-Fi: reconnecting (%s)"), why);
+  WiFi.disconnect(false, false);           // net_loop merkt den Verlust und verbindet nach 2 s neu
+}
+
 bool net_in_standby() { return s_standby; }
 bool net_standby_recent() { return s_standby || (s_standby_end && millis() - s_standby_end < 60000); }
 uint32_t net_sta_lost_ms() { return s_lost_since ? millis() - s_lost_since : 0; }
