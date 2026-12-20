@@ -63,6 +63,7 @@ Sicherung (1 A) nahe am Abgriff. Diese Versorgung ist ein Vorschlag und im Dauer
 | `bmw_i3/verriegelung/state` | `LOCKED`, `UNLOCKED` (auch wenn nur die Fahrertür offen ist), `None` = noch unbekannt |
 | `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr`, `klappe_vorn`, `klappe_hinten` | `ON` = offen |
 | `bmw_i3/klimatisierung/state` | `ON` = läuft |
+| `bmw_i3/fahrlicht/state` | `ON` = Stand- oder Abblendlicht an. Nur bei wachem Auto (ab 1.12.13) |
 | `bmw_i3/kcan_modul/state` | `ON` = Modul erreichbar |
 | `bmw_i3/fernbefehl/state` | letzter Befehl mit Ergebnis, z. B. `Verriegeln: erledigt` |
 
@@ -73,6 +74,8 @@ Home Assistant legt Schloss, Knöpfe und Sensoren per Discovery an. Im ioBroker 
 heißt, ein Steuergerät hat den Befehl quittiert, aber es kam keine passende Rückmeldung.
 
 Alle vier Befehle sind am i3 94 Ah (2017) über das Dashboard getestet. Noch nicht bekannt sind Hupe, Klimatisierung aus und „alle Türen entriegeln“ (der Befehl öffnet die Fahrertür).
+Die Lichthupe wirkt bisher nur bei eingeschalteter Zündung oder Fahrbereitschaft, beim geparkten Auto nicht (auch nicht nach dem
+Aufsperren). Was die Telematik dafür zusätzlich sendet, ist noch nicht bekannt.
 
 ## Im Stand erreichbar
 

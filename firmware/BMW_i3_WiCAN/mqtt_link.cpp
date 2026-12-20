@@ -126,6 +126,7 @@ static const KcDef KC_BIN[] = {
   { "klappe_vorn",    "Fronthaube",            "Front hood",        "opening", "mdi:car-lifted-pickup" },
   { "klappe_hinten",  "Heckklappe",            "Tailgate",          "opening", "mdi:car-back" },
   { "klimatisierung", "Standklimatisierung",   "Preconditioning",   "running", "mdi:air-conditioner" },
+  { "fahrlicht",      "Fahrlicht",             "Headlights",        "light", "mdi:car-light-dimmed" },
   { "kcan_modul",     "K-CAN-Modul",           "K-CAN module",      "connectivity", nullptr },
 };
 static const struct { const char *key, *de, *en, *icon; uint8_t cmd; } KC_BTN[] = {
@@ -200,6 +201,7 @@ static void kcan_publish() {
       for (const auto &d : D) pub(tp(d.key), k.st.doors & d.bit ? "ON" : "OFF");
     }
     if (k.st.flags & KS_CLIM_VALID) pub(tp("klimatisierung"), k.st.flags & KS_CLIM_ON ? "ON" : "OFF");
+    if (k.online && (k.st.flags & KS_LIGHTS_VALID)) pub(tp("fahrlicht"), k.st.flags & KS_LIGHTS_ON ? "ON" : "OFF");
   }
   if (k.cmd && k.cmd <= KC_FLASH) pub(tp("fernbefehl"), String(kcan_cmd_name(k.cmd)) + ": " + kcan_result_text(k.result));
 }

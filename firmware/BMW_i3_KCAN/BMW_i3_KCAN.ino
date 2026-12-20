@@ -68,6 +68,10 @@ void modul_fill(KpPoll &p) {
   // Bei schlafendem Bus laeuft keine Klimatisierung mehr
   if (car.clim_valid && car.clim_on && bus_recent(BUS_QUIET_MS)) f |= KS_CLIM_ON;
   if (car_not_parked(car, millis())) f |= KS_NOT_PARKED;
+  if (car_lights_known(car, millis())) {     // fuer die Helligkeit der Displays
+    f |= KS_LIGHTS_VALID;
+    if (car.lights_on) f |= KS_LIGHTS_ON;
+  }
   p.st.flags = f;
   p.st.lock = car.lock;
   p.st.lock_raw = car.lock_raw;

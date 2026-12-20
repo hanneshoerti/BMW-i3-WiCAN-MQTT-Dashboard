@@ -76,6 +76,7 @@ int main(int argc, char **argv) {
   ui4_settings_t st = {};
   st.bright_day = 100;
   st.bright_night = 35;
+  st.auto_night = true;
   strcpy(st.board, "V3");
   st.soft_dim = true;
   ui4_create(&st, on_set);

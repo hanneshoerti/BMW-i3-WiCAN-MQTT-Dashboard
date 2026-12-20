@@ -176,6 +176,18 @@ static uint8_t run(Sim s, uint8_t cmd, uint32_t *dur = nullptr) {
   return e.result;
 }
 
+static void test_lights() {
+  Car c;
+  CHECK(!car_lights_known(c, 1000));                           // nie gesehen
+  car_on_frame(c, { 0x21A, 2, { 0x00, 0x3C } }, 1000);         // aus, Tagfahrlicht
+  CHECK(car_lights_known(c, 1500) && !c.lights_on);
+  car_on_frame(c, { 0x21A, 2, { 0x04, 0x1E } }, 2000);         // Standlicht
+  CHECK(c.lights_on);
+  car_on_frame(c, { 0x21A, 2, { 0x85, 0x1E } }, 2100);         // Abblendlicht + Bremse
+  CHECK(c.lights_on);
+  CHECK(car_lights_known(c, 5000) && !car_lights_known(c, 5200));   // nach 3 s ohne Nachricht unbekannt
+}
+
 static void test_exec() {
   Sim w; w.awake = true;
   Sim z;                                                      // schlaeft
@@ -248,6 +260,7 @@ static void test_car() {
 int main() {
   test_proto();
   test_car();
+  test_lights();
   test_exec();
   printf("%d Pruefungen, %d Fehler\n", n, bad);
   return bad ? 1 : 0;

@@ -66,6 +66,7 @@ not enough, and many power banks switch off at such a low current. For a permane
 | `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr` | Doors: front left, front right, rear left, rear right | `ON` = open |
 | `bmw_i3/klappe_vorn/state`, `klappe_hinten` | Front hood, tailgate | `ON` = open |
 | `bmw_i3/klimatisierung/state` | Preconditioning | `ON` = running |
+| `bmw_i3/fahrlicht/state` | Headlights | `ON` = parking lights or low beams on. Only while the car is awake (from 1.12.13) |
 | `bmw_i3/kcan_modul/state` | Module | `ON` = reachable |
 | `bmw_i3/fernbefehl/state` | Last command and its result | e.g. `Lock: done` |
 
@@ -77,6 +78,8 @@ matching feedback came.
 
 All four commands were tested on a 2017 i3 94 Ah through the dashboard. Still unknown: the horn, switching the climate off, and unlocking all doors (the command
 unlocks the driver door).
+Flashing the lights only works with the ignition on or ready to drive so far, not with the car parked (not even after unlocking). What the telematics unit
+sends in addition for that is not known yet.
 
 ## Reachable while parked
 

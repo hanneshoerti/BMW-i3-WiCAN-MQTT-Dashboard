@@ -258,6 +258,7 @@ static void poll_once() {
   strlcpy(d.hm, doc["hm"] | "", sizeof(d.hm));
   d.sod = doc["sod"] | -1L;
   strlcpy(d.kfw, doc["kfw"] | "", sizeof(d.kfw));
+  d.lights = doc["lgt"] | -1;  // fehlt ohne Modul, bei schlafendem Bus und bei aelterer Firmware
   const char *tok = doc["dupd"] | "";
   if (tok[0] && strcmp(tok, s_upd_token)) {          // neues Update angefordert: zuhoeren
     strlcpy(s_upd_token, tok, sizeof(s_upd_token));
