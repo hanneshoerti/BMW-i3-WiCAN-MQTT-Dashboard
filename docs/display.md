@@ -15,6 +15,11 @@ WiCAN.
 > [!NOTE]
 > Die Firmware für das 4-Zoll-Display ist noch nicht auf echter Hardware getestet.
 
+Mit verbundenem Display fragt der WiCAN Spannung und Strom alle 250 ms ab. Das passiert nur, solange das Auto gebraucht wird
+(fahrbereit, lädt, entriegelt oder eine Tür offen; ohne K-CAN-Modul die ersten 5 Minuten nach dem Aufwachen). Beim abgestellten,
+verriegelten Auto fragt er langsam ab, sonst schläft das Auto nie ein. Das ist wichtig, wenn das Display an einem geschalteten Plus
+hängt, das an bleibt, solange das Auto wach ist (z. B. Klemme 30B). Ab 1.12.16.
+
 ## Flashen
 
 Die Datei aus dem neuesten [Release](../../../releases/latest) laden und in Chrome oder Edge mit dem

@@ -59,6 +59,35 @@ void setup() {
   log_event(TXT("Start: " FW_NAME " " FW_VERSION ", Bordnetz %.1f V", "Start: " FW_NAME " " FW_VERSION ", 12 V: %.1f V"), power_vbat());
 }
 
+// Schnelle Abfrage fuers Display nur, wenn das Auto gebraucht wird. Sonst haelt die Abfrage alle 250 ms
+// das Auto wach: Display an Klemme 30B -> Display verbunden -> schnelle Abfrage -> Auto bleibt wach -> 30B
+// bleibt an (1.12.15, Auto schlief nicht mehr, 0,2 kW aus dem Akku). Gebraucht = fahrbereit, laedt,
+// entriegelt oder Tuer offen (K-CAN-Modul). Ohne Schlossstatus: die ersten 5 min nach dem Aufwachen.
+#define DISP_GRACE_MS 300000
+static bool car_in_use() {
+  float v;
+  uint32_t age;
+  if (i3_get(V_READY, v, &age) && age < 60000 && v > 0.5f) return true;
+  if (i3_charging()) return true;
+  KcanInfo k;
+  kcan_info(k);
+  if (k.online && k.st_valid && k.st.lock != KL_UNKNOWN) return k.st.lock != KL_LOCKED || k.st.doors;
+  return power_awake_ms() && power_awake_ms() < DISP_GRACE_MS;
+}
+
+static void display_rate() {
+  static int8_t last = -1;
+  bool disp = net_display_active(), use = disp && car_in_use();
+  i3_set_display_active(use);
+  if (disp && (int8_t)use != last) {
+    if (last >= 0)
+      log_event(use ? TXT("Display: schnelle Abfrage", "Display: fast polling")
+                    : TXT("Display: langsame Abfrage (Auto abgestellt), damit es einschlafen kann",
+                          "Display: slow polling (car parked) so it can go to sleep"));
+    last = use;
+  }
+}
+
 void loop() {
   power_loop();
   net_loop();
@@ -66,6 +95,6 @@ void loop() {
   web_loop();
   mqtt_loop();
   history_loop();
-  i3_set_display_active(net_display_active());
+  display_rate();
   delay(power_standby() ? 10 : 2);
 }
