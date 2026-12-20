@@ -76,7 +76,8 @@ static volatile bool s_allowed = false;
 static volatile bool s_refresh_req = false;
 static volatile uint32_t s_force_until = 0;
 #define FORCE_WINDOW_MS 45000
-static bool can_go() { return s_allowed || (s_force_until && (int32_t)(s_force_until - millis()) > 0); }
+static volatile bool s_live_wake = false;   // Live-Modus beim schlafenden Auto: trotzdem abfragen (weckt es)
+static bool can_go() { return s_allowed || s_live_wake || (s_force_until && (int32_t)(s_force_until - millis()) > 0); }
 static volatile bool s_display = false;
 static volatile bool s_web_live = false;
 static volatile bool s_driver_on = false;
@@ -642,6 +643,11 @@ void i3_refresh_now() { s_refresh_req = true; }
 bool i3_refreshing() { return s_refresh_req || s_force_until != 0; }
 
 void i3_set_display_active(bool active) { s_display = active; }
+
+void i3_set_live_wake(bool on) {
+  if (on && !s_live_wake) log_event(TXT("Live-Modus: weckt das Auto", "Live mode: waking the car"));
+  s_live_wake = on;
+}
 
 void i3_set_web_live(bool active) {
   if (active != s_web_live) log_event(active ? TXT("Live-Modus der Weboberfläche an", "Web live mode on") : TXT("Live-Modus aus", "Live mode off"));

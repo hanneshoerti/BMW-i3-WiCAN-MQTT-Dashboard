@@ -1014,6 +1014,9 @@ void web_begin() {
 void web_loop() {
   server.handleClient();
   i3_set_web_live(live_active());
+  // Live beim schlafenden Auto (12 V messbar, also nicht USB): trotzdem abfragen, das weckt das Auto und
+  // haelt es fuer die Dauer des Live-Modus wach (hoechstens 10 min, endet ohne sichtbare Seite nach 6 s)
+  i3_set_live_wake(live_active() && power_mode() == PM_LOW);
   if (s_restart_pending && (int32_t)(millis() - s_restart_at) >= 0) {
     delay(100);
     ESP.restart();

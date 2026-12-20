@@ -149,6 +149,9 @@ The standby current has not been measured yet. Keep an eye on the 12 V value (`b
 **While charging,** the i3 only answers for 2 to 3 minutes about every 30 minutes. In between, the adapter estimates the state of charge from the charging
 power and marks it as estimated. If you want real values all the time, turn on *Settings → Keep values live while charging*.
 
+**Live** on the status page reads the values every half second for up to 10 minutes and keeps the car awake meanwhile. If the car is asleep,
+Live wakes it up (from 1.12.17). An awake i3 draws about 0.2 kW from the battery.
+
 ## Back to the original firmware
 
 Download the **OBD** file (not Pro, not USB) from the [MeatPi releases](https://github.com/meatpiHQ/wican-fw/releases) and upload it under **Update**. The

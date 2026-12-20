@@ -28,6 +28,8 @@
 #define DASH4_BUILD 2
 #define BOOT_BTN_PIN 0
 #define SCREEN_OFF_MS (5UL * 60UL * 1000UL)   // WiCAN meldet 5 min lang "Auto schlaeft": Backlight aus
+#define CHARGE_DIM_MS (10UL * 60UL * 1000UL)  // laedt 10 min ohne Bedienung: fast dunkel (Display schonen)
+#define CHARGE_DIM_PCT 5
 
 HWCDC USBSerial;
 extern const char I3_FW_ID[] = "I3FW-ID:dashboard4";   // Update ueber WLAN nimmt nur Dateien mit dieser Kennung
@@ -35,8 +37,15 @@ extern const char I3_FW_ID[] = "I3FW-ID:dashboard4";   // Update ueber WLAN nimm
 static ui4_settings_t cfg;
 static bool carActive = false;                // frische Daten: Auto wach, laedt oder Strom fliesst
 static uint32_t lastActive = 0;
+static bool charging = false;                 // frische Daten: Auto laedt
+static bool chgDim = false;                   // beim Laden heruntergeregelt
+static uint32_t chgCalm = 0;                  // seit dann laedt es ohne Bedienung
+static uint32_t lastButton = 0;
 
-static int activeBrightness(const ui4_settings_t *s) { return s->night ? s->bright_night : s->bright_day; }
+static int activeBrightness(const ui4_settings_t *s) {
+  if (chgDim) return CHARGE_DIM_PCT;
+  return s->night ? s->bright_night : s->bright_day;
+}
 
 static void saveSettings() {
   Preferences p;
@@ -72,6 +81,7 @@ static void onWicanData(const i3_data_t *d) {
   }
   // Nicht nur die 12-V-Schwelle: Fliesst Strom aus dem oder in den Akku, faehrt oder laedt das Auto
   carActive = d->awake || d->charging || (d->power.valid && fabsf(d->power.v) >= 0.3f);
+  charging = d->charging;
   ui4_set_waiting(false);
   ui4_set_data(d);
 }
@@ -85,6 +95,7 @@ static void handleButton() {
     since = now;
     longDone = false;
     lastActive = now;
+    lastButton = now;
   } else if (down && !longDone && now - since > 700) {
     longDone = true;
     ui4_toggle_night();
@@ -137,6 +148,7 @@ void loop() {
     if (wican_data_age_ms() > WICAN_STALE_MS) {
       ui4_set_waiting(true);
       carActive = false;
+      charging = false;
     }
     static int lastUpd = -1;
     int upd = wican_update_progress();
@@ -150,6 +162,14 @@ void loop() {
     bool fresh = wican_data_age_ms() <= WICAN_STALE_MS;
     if (carActive || !fresh || upd >= 0 || now - board_last_touch_ms() < 1000) lastActive = now;
     board_set_backlight(now - lastActive < SCREEN_OFF_MS);
+    // Beim Laden bleibt das Display an (Klemme 30B ist an): nach 10 min ohne Bedienung auf 5 % herunter.
+    // Antippen oder BOOT-Taste: wieder normal hell, nach 10 min wieder dunkel.
+    if (!charging || upd >= 0 || now - board_last_touch_ms() < 1000 || now - lastButton < 1000) chgCalm = now;
+    bool dim = now - chgCalm >= CHARGE_DIM_MS;
+    if (dim != chgDim) {
+      chgDim = dim;
+      board_set_brightness(activeBrightness(&cfg));
+    }
     static bool half = false;
     half = !half;
     if (half) ui4_refresh_settings();

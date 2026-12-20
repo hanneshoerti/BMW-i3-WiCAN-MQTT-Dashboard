@@ -20,6 +20,9 @@ Mit verbundenem Display fragt der WiCAN Spannung und Strom alle 250 ms ab. Das p
 verriegelten Auto fragt er langsam ab, sonst schläft das Auto nie ein. Das ist wichtig, wenn das Display an einem geschalteten Plus
 hängt, das an bleibt, solange das Auto wach ist (z. B. Klemme 30B). Ab 1.12.16.
 
+Beim Laden bleibt ein Display an Klemme 30B an. Das 4-Zoll-Display regelt deshalb nach 10 Minuten Laden ohne Bedienung auf 5 %
+Helligkeit herunter. Antippen oder die BOOT-Taste macht es wieder normal hell, nach 10 Minuten wird es wieder dunkel. Ab 1.12.17.
+
 ## Flashen
 
 Die Datei aus dem neuesten [Release](../../../releases/latest) laden und in Chrome oder Edge mit dem
