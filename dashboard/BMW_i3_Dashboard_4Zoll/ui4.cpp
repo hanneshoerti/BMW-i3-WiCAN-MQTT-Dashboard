@@ -1,7 +1,7 @@
 /*
  * ui4.cpp - Hauptansicht fuer das 4-Zoll-Display (480 x 480)
  * ------------------------------------------------------------------------
- *   Kopfzeile (fest):  Status / Uhrzeit / Seitentitel   K-CAN-Modul  WLAN  Tag/Nacht  Zahnrad
+ *   Kopfzeile (fest):  Zahnrad  Tag/Nacht  WLAN  K-CAN-Modul   Status / Seitentitel  Uhrzeit (rechts)
  *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite; oben links Akku- und Motortemperatur,
  *                      oben rechts Aussen- und Innentemperatur; unten links 12-V-Bordnetz,
  *                      unten rechts Durchschnittsverbrauch seit Reset
@@ -577,7 +577,7 @@ static void update_tires() {
 // ---------------------------------------------------------------------
 static void refresh_head();
 
-// Grosse Uhr links oben, jede Sekunde. Ohne Uhrzeit vom WiCAN (oder nach 12 h ohne neue) ausgeblendet.
+// Grosse Uhr rechts oben, jede Sekunde. Ohne Uhrzeit vom WiCAN (oder nach 12 h ohne neue) ausgeblendet.
 static void clock_timer(lv_timer_t *) {
   bool show = s_sod >= 0 && lv_tick_elaps(s_sod_at) < CLOCK_MAX_AGE_MS;
   bool was = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
@@ -610,24 +610,29 @@ static void refresh_head() {
     c = C4_AMBER;
   } else if (s_page != PAGE_DRIVE) t = ui_t(DE[s_page], EN[s_page]);
   else t = s_sod >= 0 ? "" : s_d.hm[0] ? s_d.hm : "BMW i3";   // Seite 1: die grosse Uhr, sonst Uhrzeit oder Name
-  // Mit Uhr steht der Titel klein rechts daneben (Statusmeldungen zweizeilig), ohne Uhr wie bisher
-  bool clk = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_set_style_text_font(s_title, clk && c != C4_VALUE ? &f4_text_18 : &f4_text_24, 0);
-  ui4_set_text(s_title, t);
-  set_color(s_title, c == C4_VALUE && clk ? C4_MUTED : c);
-  if (clk) {
-    lv_obj_set_width(s_title, 290 - (lv_obj_get_x(s_clock) + lv_obj_get_width(s_clock) + 14));
-    lv_obj_align_to(s_title, s_clock, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
-  } else {
-    lv_obj_set_width(s_title, 280);
-    lv_obj_set_pos(s_title, 16, 10);
-  }
   set_color(s_wifi, s_link ? C4_GREEN : C4_RED);
   // K-CAN-Modul: nur mit gekoppeltem Modul. Gruen = meldet sich, rot = nicht, grau = keine frischen Daten
   if (!s_have || s_d.kcan < 0) lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
   else {
     lv_obj_clear_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
     set_color(s_kcan, s_waiting ? C4_MUTED : s_d.kcan > 0 ? C4_GREEN : C4_RED);
+  }
+  // Titel rechtsbuendig zwischen den Symbolen links und der Uhr rechts. Mit Uhr klein und grau
+  // (Statusmeldungen zweizeilig), ohne Uhr gross bis an den rechten Rand.
+  bool clk = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_t *last = lv_obj_has_flag(s_kcan, LV_OBJ_FLAG_HIDDEN) ? s_wifi : s_kcan;
+  lv_obj_update_layout(last);
+  int left = lv_obj_get_x(last) + lv_obj_get_width(last) + 12;
+  lv_obj_set_style_text_font(s_title, clk && c != C4_VALUE ? &f4_text_18 : &f4_text_24, 0);
+  ui4_set_text(s_title, t);
+  set_color(s_title, c == C4_VALUE && clk ? C4_MUTED : c);
+  if (clk) {
+    lv_obj_update_layout(s_clock);
+    lv_obj_set_width(s_title, lv_obj_get_x(s_clock) - 12 - left);
+    lv_obj_align_to(s_title, s_clock, LV_ALIGN_OUT_LEFT_MID, -12, 0);
+  } else {
+    lv_obj_set_width(s_title, W - 16 - left);
+    lv_obj_set_pos(s_title, left, 10);
   }
   ui4_set_text(s_night_ico, s_set.night ? ICO_MOON : ICO_SUN);
   for (int i = 0; i < PAGE_COUNT; i++) set_bg(s_dot[i], i == PAGE_TIRES && s_tire_warn ? C4_AMBER : i == s_page ? C4_VALUE : 0x4a4a4a);
@@ -732,19 +737,20 @@ void ui4_create(const ui4_settings_t *initial, ui4_settings_cb_t on_change) {
   build_tires(s_tile[PAGE_TIRES]);
 
   s_clock = ui4_label(s_screen, "", &f4_num_60, C4_VALUE);
-  lv_obj_set_pos(s_clock, 14, 2);
+  lv_obj_align(s_clock, LV_ALIGN_TOP_RIGHT, -14, 2);
   lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
   s_title = ui4_label(s_screen, "", &f4_text_24, C4_AMBER);
   lv_label_set_long_mode(s_title, LV_LABEL_LONG_WRAP);
-  lv_obj_set_pos(s_title, 16, 10);
+  lv_obj_set_style_text_align(s_title, LV_TEXT_ALIGN_RIGHT, 0);
   lv_timer_create(clock_timer, 1000, NULL);
+  // Links, gespiegelt zur frueheren Anordnung: Zahnrad, Tag/Nacht, WLAN, K-CAN-Modul
+  icon_button(s_screen, 4, ICO_GEAR, gear_cb);
+  s_night_ico = icon_button(s_screen, 58, ICO_SUN, night_cb);
   s_wifi = ui4_label(s_screen, ICO_WIFI, &f4_text_24, C4_RED);
-  lv_obj_set_pos(s_wifi, 330, 10);
+  lv_obj_set_pos(s_wifi, 124, 10);
   s_kcan = ui4_label(s_screen, ICO_CAR, &f4_icon_24, C4_MUTED);
-  lv_obj_align_to(s_kcan, s_wifi, LV_ALIGN_OUT_LEFT_MID, -14, 0);
+  lv_obj_align_to(s_kcan, s_wifi, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
   lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
-  s_night_ico = icon_button(s_screen, 366, ICO_SUN, night_cb);
-  icon_button(s_screen, 420, ICO_GEAR, gear_cb);
 
   for (int i = 0; i < PAGE_COUNT; i++)
     s_dot[i] = rect(s_screen, 240 - PAGE_COUNT * 10 + 6 + i * 20, 464, 8, 8, 0x4a4a4a, 4);
