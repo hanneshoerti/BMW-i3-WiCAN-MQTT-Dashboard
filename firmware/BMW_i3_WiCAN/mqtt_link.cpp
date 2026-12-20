@@ -521,6 +521,7 @@ void mqtt_prepare_sleep() {
   pub(tp("can_aktiv"), "OFF");
   pub(tp("can_bus"), "off");
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
+  pub(tp("schlafgrund"), power_sleep_reason());
   if (kcan_paired()) pub(tp("kcan_modul"), "OFF");
   pub(status_topic(), "sleep");
   s_mqtt.loop();
