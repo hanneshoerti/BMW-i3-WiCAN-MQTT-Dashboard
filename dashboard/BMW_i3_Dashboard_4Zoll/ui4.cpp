@@ -41,6 +41,7 @@ static long s_sod = -1;
 static uint32_t s_sod_at = 0;
 #define CLOCK_MAX_AGE_MS (12UL * 3600UL * 1000UL)
 static bool s_chg_view = false, s_tire_warn = false;
+static void auto_night(int lgt);
 
 // ---------------------------------------------------------------------
 // Bausteine
@@ -242,8 +243,7 @@ static void update_drive() {
   char b[48];
   fmt(d_batt, d.t_avg, "%.0f°");
   set_color(d_batt_ico, temp_color(d));
-  i3_value_t ot = { roundf(d.out_t.v), d.out_t.valid };   // 0,5 aufrunden statt zur geraden Zahl
-  fmt(d_out, ot, "%.0f°");
+  fmt(d_out, d.out_t, "%.1f°");                          // Kombi liefert 0,5-Grad-Schritte
   bool frost = d.out_t.valid && d.out_t.v <= 3.0f;       // wie der Glaettehinweis im Tacho
   if (frost) {
     lv_obj_clear_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
@@ -661,6 +661,36 @@ void ui4_toggle_night() {
   if (s_on_set) s_on_set(&s_set, true);
 }
 
+// Tag/Nacht nach dem Fahrlicht (Feld lgt vom K-CAN-Modul). Umgeschaltet wird nur, wenn sich das Licht
+// aendert und 3 s so bleibt (Lichthupe). Von Hand umgeschaltet gilt bis zur naechsten Aenderung am Licht.
+// Kennt das Modul das Licht 1 min lang nicht (Auto schlaeft), gilt beim naechsten Wecken wieder das Licht.
+#define AUTO_NIGHT_MS  3000
+#define AUTO_FORGET_MS 60000
+static void auto_night(int lgt) {
+  static int applied = -1, cand = -1;
+  static uint32_t since = 0, unknown_at = 0;
+  uint32_t now = lv_tick_get();
+  if (!s_set.auto_night) {
+    applied = cand = -1;
+    return;
+  }
+  if (lgt < 0) {
+    cand = -1;
+    if (!unknown_at) unknown_at = now | 1;
+    else if (now - unknown_at > AUTO_FORGET_MS) applied = -1;
+    return;
+  }
+  unknown_at = 0;
+  if (lgt != cand) {
+    cand = lgt;
+    since = now;
+  }
+  if (cand != applied && now - since >= AUTO_NIGHT_MS) {
+    applied = cand;
+    if (s_set.night != (cand == 1)) ui4_toggle_night();
+  }
+}
+
 static void night_cb(lv_event_t *e) { (void)e; ui4_toggle_night(); }
 static void gear_cb(lv_event_t *e) { (void)e; ui4_toggle_settings(); }
 
@@ -741,6 +771,7 @@ void ui4_set_data(const i3_data_t *d) {
   }
   update_all();
   ui4_settings_set_data(d);
+  auto_night(d->lights);
 }
 
 void ui4_set_waiting(bool w) {

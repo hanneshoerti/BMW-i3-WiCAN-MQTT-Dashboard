@@ -58,6 +58,8 @@ enum KpResult : uint8_t {
 #define KS_CLIM_ON     0x08
 #define KS_NOT_PARKED  0x10
 #define KS_BUS_BAD     0x20   // Verkehr, aber keine lesbaren Frames
+#define KS_LIGHTS_VALID 0x40  // Lichtzustand (0x21A) frisch, ab 1.12.13. Aeltere Module setzen es nie
+#define KS_LIGHTS_ON   0x80   // Stand- oder Abblendlicht an
 
 // KpState.lock
 #define KL_UNKNOWN  0

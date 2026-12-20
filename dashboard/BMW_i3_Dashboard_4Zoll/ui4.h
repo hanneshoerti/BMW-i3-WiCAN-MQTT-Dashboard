@@ -51,6 +51,7 @@ struct ui4_settings_t {
   int bright_day;      // 5..100 %
   int bright_night;
   bool night;
+  bool auto_night;     // Tag/Nacht nach dem Fahrlicht (braucht das K-CAN-Modul)
   bool flipped;        // Anzeige um 180 Grad gedreht
   char api_pin[12];
   char board[24];      // "V3", "V4 ..." fuer die Infozeile

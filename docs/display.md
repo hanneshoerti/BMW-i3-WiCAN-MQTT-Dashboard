@@ -61,6 +61,9 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 - **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
 - **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen. Ganz unten stehen dort Board-Version
   (V3 oder V4) und die Firmware von Display, WiCAN und K-CAN-Modul.
+- **Tag/Nacht nach dem Fahrlicht:** Mit [K-CAN-Modul](fernfunktionen.md) schaltet das Display auf Nacht, sobald Stand- oder Abblendlicht
+  leuchtet, und zurück auf Tag, wenn es ausgeht (3 Sekunden Verzögerung, damit die Lichthupe nichts umschaltet). Sonne/Mond gilt bis zur
+  nächsten Änderung am Licht. Abschalten in den Einstellungen unter Helligkeit („Nacht bei Fahrlicht“). Braucht alle Firmwares ab 1.12.13.
 - **BOOT-Taster:** kurz = nächste Seite, lang = Tag/Nacht.
 - Das Display geht nur aus, wenn der WiCAN 5 Minuten lang meldet, dass das Auto schläft (kein Strom aus dem oder in den Akku, 12 V unter
   der Wach-Schwelle). Antippen schaltet es wieder ein. Beim Fahren, beim Laden und solange keine Daten vom WiCAN kommen, bleibt es an.

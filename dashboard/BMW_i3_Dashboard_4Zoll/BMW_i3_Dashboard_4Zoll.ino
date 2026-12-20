@@ -8,7 +8,7 @@
  *
  *  Bedienung
  *    Wischen links/rechts   Seite wechseln: Fahren, Fahrt, Akku, Reifen
- *    Sonne/Mond             Helligkeit Tag/Nacht
+ *    Sonne/Mond             Helligkeit Tag/Nacht (mit K-CAN-Modul auch automatisch nach dem Fahrlicht)
  *    Zahnrad                Einstellungen
  *    BOOT-Taster            kurz = naechste Seite, lang = Tag/Nacht (geht auch ohne Touch)
  *
@@ -44,6 +44,7 @@ static void saveSettings() {
   p.putInt("day", cfg.bright_day);
   p.putInt("nightb", cfg.bright_night);
   p.putBool("night", cfg.night);
+  p.putBool("autonight", cfg.auto_night);
   p.putBool("flip", cfg.flipped);
   p.putString("apipin", cfg.api_pin);
   p.end();
@@ -103,6 +104,7 @@ void setup() {
   cfg.bright_day = constrain(p.getInt("day", 100), 5, 100);
   cfg.bright_night = constrain(p.getInt("nightb", 35), 5, 100);
   cfg.night = p.getBool("night", false);
+  cfg.auto_night = p.getBool("autonight", true);
   cfg.flipped = p.getBool("flip", false);
   strlcpy(cfg.api_pin, p.getString("apipin", "").c_str(), sizeof(cfg.api_pin));
   int lang = p.getInt("lang", 0);

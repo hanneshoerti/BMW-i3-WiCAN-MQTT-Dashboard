@@ -814,6 +814,9 @@ static void h_api_data() {
     kcan_info(k);
     j += ",\"kcan\":" + String(!k.paired ? -1 : k.online ? 1 : 0);
     if (k.paired && k.fw[0]) j += ",\"kfw\":\"" + jesc(k.fw) + "\"";   // Firmware des Moduls fuers Display
+    // Fahrlicht (fuer Tag/Nacht am Display): nur, wenn das Modul es gerade vom Bus kennt
+    if (k.online && k.st_valid && (k.st.flags & KS_LIGHTS_VALID))
+      j += ",\"lgt\":" + String(k.st.flags & KS_LIGHTS_ON ? 1 : 0);
   }
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");

@@ -62,6 +62,9 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
 - **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
   and the firmware of the display, the WiCAN and the K-CAN module.
+- **Day/night from the headlights:** With the [K-CAN module](remote-functions.md) the display switches to night as soon as the parking lights or low
+  beams are on, and back to day when they go off (3 second delay, so flashing the lights does not switch it). Sun/moon applies until the lights change
+  again. Turn it off in the settings under brightness ("Night with headlights"). Needs all firmwares from 1.12.13.
 - **BOOT button:** short press = next page, long press = day/night.
 - The display only turns off when the WiCAN has reported for 5 minutes that the car is asleep (no current from or into the battery, 12 V below
   the wake threshold). Tap to turn it back on. While driving, while charging and as long as no data comes from the WiCAN, it stays on.

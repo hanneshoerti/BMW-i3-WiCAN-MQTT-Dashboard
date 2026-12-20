@@ -38,6 +38,9 @@ bool car_command_frame(uint8_t cmd, CarFrame &f);
 // Fahrstufe frisch bekannt und nicht P?
 bool car_not_parked(const Car &c, uint32_t now);
 
+// Lichtzustand (0x21A) frisch bekannt? Die Nachricht kommt bei wachem Bus mehrmals pro Sekunde
+bool car_lights_known(const Car &c, uint32_t now);
+
 // Zustand vor dem Senden merken und danach pruefen, ob der Befehl gewirkt hat
 struct CarBefore { bool lights_on; bool lights_known; uint32_t t; };
 void car_before(const Car &c, CarBefore &b, uint32_t now);

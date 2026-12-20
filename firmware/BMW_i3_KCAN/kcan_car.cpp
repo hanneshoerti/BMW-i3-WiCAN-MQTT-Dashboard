@@ -92,8 +92,10 @@ bool car_not_parked(const Car &c, uint32_t now) {
   return c.gear == 0xC2 || c.gear == 0xC1 || c.gear == 0xC5;   // R, N, D
 }
 
+bool car_lights_known(const Car &c, uint32_t now) { return c.lights_ms && now - c.lights_ms < 3000; }
+
 void car_before(const Car &c, CarBefore &b, uint32_t now) {
-  b.lights_known = c.lights_ms && now - c.lights_ms < 3000;
+  b.lights_known = car_lights_known(c, now);
   b.lights_on = b.lights_known && c.lights_on;
   b.t = now;
 }

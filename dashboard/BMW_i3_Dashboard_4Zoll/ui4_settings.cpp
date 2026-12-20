@@ -169,6 +169,21 @@ static void flip_cb(lv_event_t *e) {
   s_cb(s_set, true);
 }
 
+static void auto_night_cb(lv_event_t *e) {
+  s_set->auto_night = lv_obj_has_state((lv_obj_t *)lv_event_get_target(e), LV_STATE_CHECKED);
+  s_cb(s_set, true);
+}
+
+static lv_obj_t *toggle(lv_obj_t *r, bool on, lv_event_cb_t cb) {
+  lv_obj_t *sw = lv_switch_create(r);
+  lv_obj_set_size(sw, 72, 38);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(0x393839), 0);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C4_BLUE), LV_PART_INDICATOR | LV_STATE_CHECKED);
+  if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
+  lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, NULL);
+  return sw;
+}
+
 static lv_obj_t *info_row(lv_obj_t *c, const char *de, const char *en, const char *value) {
   lv_obj_t *r = row(c, LV_FLEX_ALIGN_SPACE_BETWEEN);
   ui_tr_label(r, de, en, &f4_text_18, C4_MUTED);
@@ -195,6 +210,13 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   lv_obj_t *c = card("Helligkeit", "Brightness");
   s_day_pct = slider(c, "Tag", "Day", s_set->bright_day, false);
   s_night_pct = slider(c, "Nacht", "Night", s_set->bright_night, true);
+  lv_obj_t *ar = row(c, LV_FLEX_ALIGN_SPACE_BETWEEN);
+  ui_tr_label(ar, "Nacht bei Fahrlicht", "Night with headlights", &f4_text_24, C4_VALUE);
+  toggle(ar, s_set->auto_night, auto_night_cb);
+  wrap_text(ui_tr_label(c, "Schaltet auf Nacht, sobald Stand- oder Abblendlicht leuchtet. Braucht das K-CAN-Modul. "
+                           "Sonne/Mond gilt bis zur nächsten Änderung am Licht.",
+                        "Switches to night as soon as parking lights or low beams are on. Needs the K-CAN module. "
+                        "Sun/moon applies until the lights change.", &f4_text_18, C4_MUTED));
   if (s_set->soft_dim)
     wrap_text(ui_tr_label(c, "Dieses Board kann das Backlight nicht dimmen. Dunkler wird nur der Bildinhalt.",
                           "This board cannot dim the backlight. Only the picture gets darker.", &f4_text_18, C4_MUTED));
@@ -226,12 +248,7 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   c = card(NULL, NULL);
   r = row(c, LV_FLEX_ALIGN_SPACE_BETWEEN);
   ui_tr_label(r, "Anzeige um 180° drehen", "Rotate display by 180°", &f4_text_24, C4_VALUE);
-  lv_obj_t *sw = lv_switch_create(r);
-  lv_obj_set_size(sw, 72, 38);
-  lv_obj_set_style_bg_color(sw, lv_color_hex(0x393839), 0);
-  lv_obj_set_style_bg_color(sw, lv_color_hex(C4_BLUE), LV_PART_INDICATOR | LV_STATE_CHECKED);
-  if (s_set->flipped) lv_obj_add_state(sw, LV_STATE_CHECKED);
-  lv_obj_add_event_cb(sw, flip_cb, LV_EVENT_VALUE_CHANGED, NULL);
+  toggle(r, s_set->flipped, flip_cb);
 
   // Versionen: Board (V4 dimmt das Backlight, V3 nur den Bildinhalt), Firmware von Display und WiCAN
   c = card("Info", "Info");
