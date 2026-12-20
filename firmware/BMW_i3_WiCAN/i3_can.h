@@ -18,6 +18,7 @@ bool i3_is_allowed();
 void i3_set_display_active(bool active);
 // Weboberflaeche im Live-Modus (Knopf auf der Statusseite) -> alles deutlich oefter abfragen
 void i3_set_web_live(bool active);
+void i3_set_live_wake(bool on);       // Live-Modus beim schlafenden Auto: abfragen und es damit wecken
 
 // letzte Werte sofort im Flash sichern (vor dem Schlafmodus)
 void i3_store_values();

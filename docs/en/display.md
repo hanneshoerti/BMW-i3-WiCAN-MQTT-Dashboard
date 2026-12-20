@@ -20,6 +20,9 @@ charging, unlocked or a door open; without the K-CAN module the first 5 minutes 
 it polls slowly, otherwise the car never goes to sleep. This matters if the display runs from a switched supply that stays on while the
 car is awake (e.g. terminal 30B). From 1.12.16.
 
+While charging, a display on terminal 30B stays on. The 4 inch display therefore turns down to 5 % brightness after 10 minutes of charging
+without being touched. Tapping it or pressing the BOOT button brings back normal brightness, after 10 minutes it dims again. From 1.12.17.
+
 ## Flashing
 
 Download the file from the [latest release](../../../../releases/latest) and write it to address `0x0` with the
