@@ -276,6 +276,23 @@ static const TrEntry TR[] = {
   { "kc_frames",    "Nachrichten",                "messages" },
   { "kc_errs",      "Fehler",                     "errors" },
   { "kc_clk",       "Uhr des Autos (0x2F8)",      "Car clock (0x2F8)" },
+  { "cap_title",    "Mitschnitt",                 "Capture" },
+  { "cap_text",     "Das Modul zeichnet den K-CAN bis zu 10 Minuten auf: jede ID beim ersten Auftauchen, Änderungen im Inhalt "
+                    "und alle Frames der letzten Sekunden. Es hört von selbst auf, kurz nachdem das Außenlicht angeht (z. B. "
+                    "Lichthupe aus der BMW-App), und schickt die Aufnahme dann per Funk hierher.",
+                    "The module records the K-CAN for up to 10 minutes: every ID when it first appears, changes in content and "
+                    "all frames of the last few seconds. It stops by itself shortly after the exterior lights come on (e.g. "
+                    "flashing the lights from the BMW app) and then sends the recording here by radio." },
+  { "cap_start",    "Mitschnitt starten",         "Start capture" },
+  { "cap_end",      "Beenden und holen",          "Stop and fetch" },
+  { "cap_dl",       "Mitschnitt herunterladen",   "Download capture" },
+  { "cap_armed",    "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
+  { "cap_rec",      "Nimmt seit %s auf. Jetzt in der BMW-App die Lichthupe auslösen.",
+                    "Recording for %s. Now flash the lights from the BMW app." },
+  { "cap_recv",     "Aufnahme kommt an:",         "Receiving the recording:" },
+  { "cap_done",     "Aufnahme angekommen.",        "Recording received." },
+  { "cap_fail",     "Mitschnitt fehlgeschlagen",  "Capture failed" },
+  { "cap_have",     "Gespeicherter Mitschnitt: %s KB", "Stored capture: %s KB" },
   { "kc_clk_raw",   "0x2F8 roh",                  "0x2F8 raw" },
   { "kc_clk_own",   "Uhr des Adapters",           "Adapter clock" },
   { "kc_src_car",   "vom Auto",                   "from the car" },

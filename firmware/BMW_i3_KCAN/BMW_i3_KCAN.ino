@@ -25,11 +25,13 @@
 #include "kcan_exec.h"
 #include "kcan_radio.h"
 #include "maint.h"
+#include "kcan_cap.h"
 #include <stdarg.h>
 #include "esp_sleep.h"
 #include "driver/gpio.h"
 #include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
+#include "esp_heap_caps.h"
 
 #define BOOT_AWAKE_MS     60000     // nach dem Start mindestens so lange wach
 #define BUS_QUIET_MS      10000     // Bus so lange still = Auto schlaeft
@@ -46,6 +48,7 @@ static bool s_ota = false;                       // Update ueber Funk angeforder
 extern const char I3_FW_ID[] = "I3FW-ID:kcan";  // Update ueber Funk nimmt nur Dateien mit dieser Kennung
 static bool s_confirmed = false;
 static uint32_t s_serial_at = 0;               // letzte Eingabe am seriellen Monitor (0 = keine)
+static bool s_cap_resend = false;              // Mitschnitt noch einmal schicken (KC_CAP_SEND)
 
 // Wie beim Haupt-Adapter: Eine neue Firmware gilt erst als gut, wenn sie laeuft UND den
 // Haupt-Adapter erreicht. Sonst startet der Bootloader wieder die vorherige.
@@ -54,6 +57,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 // --- Bruecke fuer kcan_radio ------------------------------------------------
 bool modul_active() {
   return bus_recent(BUS_QUIET_MS) || exec_active(ex) || !s_result_seen || millis() < BOOT_AWAKE_MS ||
+         cap_recording() || cap_send_due() ||
          (s_serial_at && millis() - s_serial_at < SERIAL_AWAKE_MS);
 }
 
@@ -103,6 +107,23 @@ bool modul_command(uint8_t cmd, uint32_t id) {
     ex.result = KR_CONFIRMED;
     s_ota = true;
     mlog("Update ueber Funk angefordert");
+  } else if (cmd == KC_CAPTURE || cmd == KC_CAP_SEND) {
+    ex.cmd = cmd;
+    ex.id = id;
+    ex.result = KR_CONFIRMED;
+    if (cmd == KC_CAPTURE) {
+      // Speicher fuer den Mitschnitt: was frei ist, abzueglich Reserve fuer Funk und CAN
+      size_t freeb = heap_caps_get_free_size(MALLOC_CAP_8BIT), budget = freeb > 45000 ? freeb - 45000 : 0;
+      if (cap_start(millis(), FW_VERSION, budget)) mlog("Mitschnitt laeuft (%u Bytes frei)", (unsigned)freeb);
+      else { ex.result = KR_NO_MEMORY; mlog("Mitschnitt: zu wenig Speicher (%u Bytes frei)", (unsigned)freeb); }
+    } else if (cap_recording()) {
+      cap_stop(millis(), KT_STOP);               // schickt sich danach von selbst
+      mlog("Mitschnitt von Hand beendet");
+    } else if (cap_ready()) {
+      s_cap_resend = true;
+    } else {
+      ex.result = KR_NO_CAPTURE;
+    }
   } else if (cmd == KC_MAINT || cmd == KC_UNPAIR) {
     ex.cmd = cmd;
     ex.id = id;
@@ -310,6 +331,15 @@ void loop() {
     radio_ota_run();                             // kommt nur bei Fehler/Abbruch zurueck
   }
   confirm_loop();
+
+  // Mitschnitt: fertig geworden (Ausloeser, Zeit, von Hand) oder neu angefordert -> schicken,
+  // sobald der Haupt-Adapter das Ergebnis des Befehls hat
+  cap_loop(millis());
+  if ((cap_send_due() || s_cap_resend) && s_result_seen && !exec_running(ex)) {
+    if (cap_send_due()) mlog("Mitschnitt fertig: %lu Bytes", (unsigned long)cap_size());
+    s_cap_resend = false;
+    cap_sent(radio_cap_send());
+  }
 
   if (s_pending_sys && s_result_seen) {
     uint8_t c = s_pending_sys;

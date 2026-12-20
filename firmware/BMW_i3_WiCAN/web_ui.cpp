@@ -689,6 +689,11 @@ static String kcan_json() {
     snprintf(b, sizeof(b), "[%d,%d,%d,%d,%d,%d]", lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec);
     j += ",\"nt\":" + String(b) + ",\"ns\":\"" + String(net_time_source()) + "\"";
   }
+  // Mitschnitt: cs Zustand (KcanCap), csec Sekunden darin, cp Fortschritt %, ch gespeicherte Datei (Bytes), ce Grund
+  KcanCapInfo ci;
+  kcan_cap_info(ci);
+  j += ",\"cs\":" + String(ci.st) + ",\"csec\":" + String(ci.secs) + ",\"cp\":" + String(ci.pct) + ",\"ch\":" + String(ci.have);
+  if (ci.err) j += ",\"ce\":\"" + String(kcan_result_text(ci.err)) + "\"";
   j += "}";
   return j;
 }
@@ -883,6 +888,9 @@ static void h_kcan() {
     kcan_pair_stop();
   } else if (d == "unpair") {
     kcan_unpair();
+  } else if (d == "cap_start" || d == "cap_send") {
+    KcanErr e = kcan_cap_command(d == "cap_start");
+    if (e != KE_OK) { send_err(409, kcan_err_text(e)); return; }
   } else if (d == "maint") {
     KcanErr e = kcan_command(KC_MAINT, "Web");
     if (e != KE_OK) { send_err(409, kcan_err_text(e)); return; }
@@ -895,6 +903,30 @@ static void h_kcan() {
     return;
   }
   server.send(200, "application/json", "{\"ok\":1}");
+}
+
+// Mitschnitt des K-CAN als Textdatei (zweimal aus dem Flash: erst Laenge zaehlen, dann senden)
+static void cap_count(const char *l, void *) { s_total += strlen(l) + 1; }
+static void cap_out(const char *l, void *) {
+  sink_send(l, strlen(l));
+  sink_send("\n", 1);
+}
+
+static void h_kcap() {
+  if (!auth()) return;
+  bool de = cfg.lang != 1;
+  s_total = 0;
+  if (!kcan_cap_text(cap_count, nullptr, de)) {
+    server.send(404, "text/plain; charset=utf-8", TXT("Kein Mitschnitt gespeichert", "No capture stored"));
+    return;
+  }
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Content-Disposition", "attachment; filename=\"i3_kcan_mitschnitt.txt\"");
+  server.setContentLength(s_total);
+  server.send(200, "text/plain; charset=utf-8", "");
+  s_out_n = 0;
+  kcan_cap_text(cap_out, nullptr, de);
+  out_flush();
 }
 
 static void h_live() {
@@ -966,6 +998,7 @@ void web_begin() {
   server.on("/api/live", HTTP_POST, h_live);
   server.on("/api/remote", HTTP_POST, h_remote);
   server.on("/api/kcan", HTTP_POST, h_kcan);
+  server.on("/api/kcap.txt", HTTP_GET, h_kcap);
   server.on("/api/dispupd", HTTP_GET, h_dupd_get);
   server.on("/api/kcanupd", HTTP_GET, h_kupd_get);
   server.on("/api/kcanupd/arm", HTTP_POST, h_kupd_arm);

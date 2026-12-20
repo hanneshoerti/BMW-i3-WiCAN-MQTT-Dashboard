@@ -21,6 +21,7 @@ uint32_t radio_react_ms();           // Reaktionszeit im Stand (vom Haupt-Adapte
 
 void radio_forget();                 // Schluessel loeschen
 void radio_ota_run();                // Firmware ueber Funk holen (nach KC_OTA), startet bei Erfolg neu
+bool radio_cap_send();               // Mitschnitt an den Haupt-Adapter schicken (blockiert, einige Sekunden)
 void radio_maint_password(char out[11]);
 
 // vom Hauptprogramm

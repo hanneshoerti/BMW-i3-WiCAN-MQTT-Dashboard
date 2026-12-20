@@ -4,6 +4,7 @@
 #include "kcan_bus.h"
 #include "hw_usb.h"
 #include "modul_log.h"
+#include "kcan_cap.h"
 #include "driver/twai.h"
 
 Car car;
@@ -75,6 +76,7 @@ void bus_loop() {
     f.dlc = m.data_length_code > 8 ? 8 : m.data_length_code;
     memcpy(f.data, m.data, 8);
     if (car_on_frame(car, f, now)) s_changed = true;
+    cap_frame(f, now);
   }
   uint32_t al = 0;
   if (twai_read_alerts(&al, 0) == ESP_OK && (al & TWAI_ALERT_TX_SUCCESS)) s_tx_done = true;

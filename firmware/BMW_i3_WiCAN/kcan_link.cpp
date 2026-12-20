@@ -11,6 +11,7 @@
 #include "esp_now.h"
 #include "esp_wifi.h"
 #include "esp_random.h"
+#include "esp_partition.h"
 
 #define PAIR_MS         120000
 #define DELIVER_MS      25000     // so lange auf das (schlafende) Modul warten
@@ -62,6 +63,20 @@ static uint32_t o_base = 0, o_fill = 0, o_total = 0, o_asked = 0, o_t_arm = 0, o
 static bool o_eof = false;
 static uint8_t o_status = KO_NEED;
 
+// Mitschnitt vom Modul (ab 1.12.15): landet in der sonst ungenutzten Partition "storage" (300 KB).
+// Die Kennung am Dateianfang wird erst geschrieben, wenn alles angekommen ist: Eine halbe Datei gilt nie als Mitschnitt.
+#define CAP_REC_MS   (12UL * 60000UL)  // so lange auf den Mitschnitt warten (Modul nimmt hoechstens 10 min auf)
+#define CAP_IDLE_MS  30000             // Uebertragung: so lange ohne neues Stueck = abgebrochen
+static KcanCap c_st = KCS_IDLE;
+static uint32_t c_t = 0, c_total = 0, c_next = 0, c_have = 0, c_t_rx = 0;
+static uint8_t c_magic[6], c_err = KR_NONE;
+static volatile bool s_ev_cap = false;
+
+static const esp_partition_t *cap_part() {
+  static const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "storage");
+  return p;
+}
+
 // Meldungen fuers Protokoll: der Funk-Task merkt sie nur, geschrieben wird in kcan_loop
 static volatile bool s_ev_paired = false, s_ev_result = false, s_ev_first = false;
 
@@ -73,7 +88,7 @@ static int rng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); retu
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *d, int len) {
   if (len <= 0 || len > 250) return;
   uint8_t t = kp_type(d, len);
-  if (t != KP_POLL && t != KP_PAIR_REQ && t != KP_OTA_REQ) return;
+  if (t != KP_POLL && t != KP_PAIR_REQ && t != KP_OTA_REQ && t != KP_CAP_DATA) return;
   Rx r;
   memcpy(r.mac, info->src_addr, 6);
   r.len = len;
@@ -244,6 +259,65 @@ static void on_ota_req(const Rx &r) {
   send_to(s_mac, &a, sizeof(a));
 }
 
+// Ein Stueck des Mitschnitts. Laeuft im Funk-Task; Loeschen und Schreiben des Flashs ausserhalb der Sperre.
+static void on_cap_data(const Rx &r) {
+  const KpCapData &q = *(const KpCapData *)r.d;
+  uint8_t key[KP_KEY_LEN], mac[6];
+  {
+    Guard g;
+    if (!s_paired || memcmp(r.mac, s_mac, 6) != 0) return;
+    if (!kp_verify(s_key, r.d, r.len) || !kp_order_ok(s_order, q.boot, q.seq)) return;
+    s_seen = millis() | 1;
+    memcpy(key, s_key, sizeof(key));
+    memcpy(mac, s_mac, 6);
+  }
+  const esp_partition_t *p = cap_part();
+  KpCapAck a = {};
+  a.flags = KCA_NEXT;
+  bool ok = true;
+  if (!p || q.total > p->size || q.total < sizeof(KcapHead)) {
+    a.flags = KCA_STOP;
+  } else if (q.offset == 0 && q.len >= 6 && !(c_st == KCS_RECV && c_total == q.total && c_next > 0)) {
+    // neuer Mitschnitt (bzw. noch einmal geschickt): Platz loeschen, Kennung zuletzt
+    c_have = 0;
+    uint32_t sz = (q.total + 4095) & ~4095UL;
+    ok = esp_partition_erase_range(p, 0, sz) == ESP_OK;
+    memcpy(c_magic, q.data, 6);
+    ok = ok && esp_partition_write(p, 6, q.data + 6, q.len - 6) == ESP_OK;
+    Guard g;
+    c_total = q.total;
+    c_next = ok ? q.len : 0;
+    c_st = ok ? KCS_RECV : KCS_FAIL;
+    c_err = KR_NONE;
+    c_t = c_t_rx = millis();
+    s_changes++;
+  } else if (c_st == KCS_RECV && q.total == c_total && q.offset == c_next) {
+    if (q.len) {
+      ok = esp_partition_write(p, q.offset, q.data, q.len) == ESP_OK;
+      Guard g;
+      if (ok) c_next += q.len;
+      c_t_rx = millis();
+    } else if (q.offset == c_total) {
+      ok = esp_partition_write(p, 0, c_magic, 6) == ESP_OK;
+      Guard g;
+      c_st = ok ? KCS_DONE : KCS_FAIL;
+      c_have = ok ? c_total : 0;
+      c_t = millis();
+      s_changes++;
+      s_ev_cap = true;
+      if (ok) a.flags = KCA_DONE;
+    }
+  } else if (c_st == KCS_DONE && q.len == 0 && q.offset == c_total) {
+    a.flags = KCA_DONE;                    // Ende noch einmal (unsere Quittung ging verloren)
+  }
+  if (!ok) a.flags = KCA_STOP;
+  a.next = c_next;
+  kp_head(a.h, KP_CAP_ACK);
+  memcpy(a.nonce, q.nonce, sizeof(a.nonce));
+  kp_sign(key, &a, sizeof(a));
+  send_to(mac, &a, sizeof(a));
+}
+
 // Eigener Task: Die Antwort muss in wenigen ms da sein, auch wenn loop() gerade eine
 // Webseite ausliefert oder auf den MQTT-Server wartet
 static void link_task(void *) {
@@ -253,6 +327,7 @@ static void link_task(void *) {
     uint8_t t = kp_type(r.d, r.len);
     if (t == KP_POLL) on_poll(r);
     else if (t == KP_OTA_REQ) on_ota_req(r);
+    else if (t == KP_CAP_DATA) on_cap_data(r);
     else on_pair_req(r);
   }
 }
@@ -272,6 +347,11 @@ void kcan_begin() {
     }
     p.end();
   }
+  if (const esp_partition_t *cp = cap_part()) {
+    KcapHead h;
+    uint32_t n;
+    if (esp_partition_read(cp, 0, &h, sizeof(h)) == ESP_OK && (n = kcap_size(h)) && n <= cp->size) c_have = n;
+  }
   if (esp_now_init() != ESP_OK) {
     log_event(TXT("K-CAN-Modul: Funk startet nicht", "K-CAN module: radio failed to start"));
     return;
@@ -282,7 +362,7 @@ void kcan_begin() {
 
 void kcan_loop() {
   uint32_t now = millis();
-  bool paired = false, result = false, first = false, pair_end = false, clk_set = false;
+  bool paired = false, result = false, first = false, pair_end = false, clk_set = false, cap_done = false;
   KpTime clk_t = {};
   uint32_t clk_age = 0;
   uint8_t c = 0, res = 0;
@@ -316,6 +396,20 @@ void kcan_loop() {
         clk_set = true;
       }
     }
+    // Mitschnitt: Befehl angekommen? Zeitueberschreitungen
+    if (c_st == KCS_ARMED && (s_c.cmd == KC_CAPTURE || s_c.cmd == KC_CAP_SEND) && s_c.result != KR_RUNNING) {
+      if (s_c.result == KR_CONFIRMED) c_st = KCS_REC;
+      else { c_st = KCS_FAIL; c_err = s_c.result; }
+      c_t = now;
+      s_changes++;
+    }
+    if ((c_st == KCS_REC && now - c_t > CAP_REC_MS) || (c_st == KCS_RECV && now - c_t_rx > CAP_IDLE_MS)) {
+      c_st = KCS_FAIL;
+      c_err = KR_LOST;
+      c_t = now;
+      s_changes++;
+    }
+    if (s_ev_cap) { s_ev_cap = false; cap_done = true; }
     c = s_c.cmd;
     res = s_c.result;
     // Entkoppeln: Das Modul hat seinen Schluessel geloescht (oder antwortet nicht), dann auch hier
@@ -335,6 +429,7 @@ void kcan_loop() {
   else if (first) log_event(TXT("K-CAN-Modul meldet sich", "K-CAN module is in contact"));
   if (pair_end) log_event(TXT("Koppeln beendet, kein Modul gefunden", "Pairing ended, no module found"));
   if (result) log_event("%s: %s", kcan_cmd_name(c), kcan_result_text(res));
+  if (cap_done) log_event(TXT("K-CAN-Mitschnitt angekommen (%lu Bytes)", "K-CAN capture received (%lu bytes)"), (unsigned long)c_have);
 }
 
 void kcan_info(KcanInfo &o) {
@@ -363,7 +458,8 @@ uint32_t kcan_changes() { return s_changes; }
 
 KcanErr kcan_command(uint8_t cmd, const char *source) {
   if (!s_paired) return KE_NOT_PAIRED;
-  if (cmd < KC_UNLOCK || (cmd > KC_FLASH && cmd != KC_MAINT && cmd != KC_UNPAIR && cmd != KC_OTA)) return KE_UNKNOWN;
+  if (cmd < KC_UNLOCK || (cmd > KC_FLASH && cmd != KC_MAINT && cmd != KC_UNPAIR && cmd != KC_OTA && cmd != KC_CAPTURE &&
+                          cmd != KC_CAP_SEND)) return KE_UNKNOWN;
   {
     Guard g;
     if (s_c.result == KR_RUNNING) return KE_BUSY;
@@ -407,6 +503,7 @@ bool kcan_need_radio() {
   if (!s_paired) return s_pair_until != 0;
   uint32_t now = millis();
   if (kcan_busy() || s_pair_until || s_ota == KOS_ARMED || s_ota == KOS_READY || s_ota == KOS_RUN) return true;
+  if (c_st == KCS_ARMED || c_st == KCS_REC || c_st == KCS_RECV) return true;     // Mitschnitt: Modul schickt von selbst
   if (s_seen && now - s_seen < 10000 && (s_st.flags & KS_BUS_AWAKE)) return true;
   if ((int32_t)(now - s_ear_next) >= 0) {
     s_ear_until = now + EAR_OPEN_MS;
@@ -425,6 +522,8 @@ const char *kcan_cmd_name(uint8_t cmd) {
     case KC_MAINT:   return TXT("Wartung", "Maintenance");
     case KC_UNPAIR:  return TXT("Entkoppeln", "Unpair");
     case KC_OTA:     return TXT("Modul-Update", "Module update");
+    case KC_CAPTURE: return TXT("Mitschnitt starten", "Start capture");
+    case KC_CAP_SEND: return TXT("Mitschnitt holen", "Fetch capture");
   }
   return "";
 }
@@ -438,6 +537,8 @@ const char *kcan_result_text(uint8_t r) {
     case KR_BUS_ERROR:   return TXT("Bus nicht lesbar, Anschluss prüfen", "bus not readable, check wiring");
     case KR_DRIVING:     return TXT("gesperrt, Fahrstufe nicht P", "blocked, not in P");
     case KR_UNSUPPORTED: return TXT("kennt das Modul nicht", "not supported by the module");
+    case KR_NO_MEMORY:   return TXT("zu wenig Speicher im Modul", "not enough memory in the module");
+    case KR_NO_CAPTURE:  return TXT("das Modul hat keinen Mitschnitt", "the module has no capture");
     case KR_UNREACHABLE: return TXT("Modul nicht erreichbar", "module not reachable");
     case KR_LOST:        return TXT("kein Ergebnis vom Modul", "no result from the module");
   }
@@ -591,4 +692,37 @@ void kcan_ota_abort() {
 String kcan_ota_error() {
   Guard g;
   return ota_text(o_status);
+}
+
+// ---------------------------------------------------------------------
+// Mitschnitt (ab 1.12.15)
+// ---------------------------------------------------------------------
+KcanErr kcan_cap_command(bool start) {
+  KcanErr e = kcan_command(start ? KC_CAPTURE : KC_CAP_SEND, "Web");
+  if (e != KE_OK) return e;
+  Guard g;
+  c_st = KCS_ARMED;
+  c_err = KR_NONE;
+  c_t = millis();
+  s_changes++;
+  return KE_OK;
+}
+
+void kcan_cap_info(KcanCapInfo &o) {
+  Guard g;
+  o.st = c_st;
+  o.secs = (millis() - c_t) / 1000;
+  o.pct = c_total ? (uint8_t)((uint64_t)c_next * 100 / c_total) : 0;
+  o.have = c_have;
+  o.err = c_err;
+}
+
+static bool cap_flash_read(uint32_t off, void *buf, uint32_t n, void *) {
+  const esp_partition_t *p = cap_part();
+  return p && off + n <= p->size && esp_partition_read(p, off, buf, n) == ESP_OK;
+}
+
+bool kcan_cap_text(kcap_line_t line, void *ctx, bool de) {
+  if (!c_have) return false;
+  return kcap_text(cap_flash_read, line, ctx, de);
 }

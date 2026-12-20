@@ -146,6 +146,21 @@ clock (decoded and raw) and the adapter clock with its source. Needs main adapte
 this port). Commands: `status` (including the time from 0x2F8), `log` (the last 40 entries) and `entkoppeln` (unpair). If the module is asleep, the first input wakes it up, so send the command
 again. It then stays awake for 2 minutes. Opening the monitor may restart the module.
 
+## Capture
+
+To find new commands (for example what the telematics unit sends to flash the lights while the car is parked), the module can record
+the K-CAN without anyone having to reach the module. In the settings under K-CAN module: **Start capture**.
+
+- The module stays awake for up to 10 minutes and records every ID when it first appears, changes in content (up to 20 per ID,
+  all of them for 0x5E0–0x5FF, 0x3A3 and 0x2A2) and all frames of the last few seconds.
+- It stops by itself 3 seconds after the exterior lights come on (0x21A) or 0x5E1 with `60 F1` appears, and sends the recording to the
+  main adapter by radio. The section "All frames" then shows what was on the bus just before. **Stop and fetch** works at any time.
+- **Download capture** returns a text file. It stays stored in the main adapter until the next capture arrives.
+- Needs the main adapter and the module from 1.12.15 (update the module by radio, see above).
+
+To capture the flash command: lock the car and let it fall asleep, start the capture, flash the lights from the BMW app and wait (the
+app often takes one or two minutes), then download the file.
+
 ## Thanks
 
 To **AgentiMi** from the BMW i3 community, who was the first to decode the remote commands on K-CAN4 and shared what he found: the commands for lock, unlock and climate,
