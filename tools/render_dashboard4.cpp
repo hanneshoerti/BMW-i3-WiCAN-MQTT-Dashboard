@@ -96,9 +96,19 @@ int main(int argc, char **argv) {
   d.aux = V(1.4f); d.cons_trip = NA; d.cons_reset = V(15.8f); d.motor_t = V(4); d.cabin_t = V(17);
   d.kcan = 1;                              // K-CAN-Modul gekoppelt und erreichbar
   strcpy(d.hm, "14:32");                  // Uhrzeit vom WiCAN, steht auf Seite 1 statt "BMW i3"
-  d.sod = 14 * 3600 + 32 * 60;             // laufende Uhr links oben
+  d.sod = 14 * 3600 + 32 * 60;             // laufende Uhr rechts oben
   strcpy(d.kfw, "1.12.5");
   ui4_set_waiting(false);
+  {                                        // laengste Statusmeldungen neben der Uhr
+    i3_data_t q = d;
+    q.responding = false;
+    q.sod = 23 * 3600 + 58 * 60;
+    ui4_set_data(&q);
+    shot("not_responding");
+    q.awake = false;
+    ui4_set_data(&q);
+    shot("asleep");
+  }
   ui4_set_data(&d);
   shot("parked");
 
