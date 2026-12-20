@@ -25,6 +25,7 @@
 static float s_vbat = 0.0f;
 static PowerMode s_mode = PM_USB;
 static uint32_t s_low_since = 0;
+static uint32_t s_awake_since = 0;
 static uint32_t s_keep_until = 0;
 static uint32_t s_last_read = 0;
 static bool s_rollback_done = false;
@@ -71,6 +72,7 @@ void power_keep_awake() { s_keep_until = millis() + KEEP_AWAKE_MS; }
 
 float power_vbat() { return s_vbat; }
 PowerMode power_mode() { return s_mode; }
+uint32_t power_awake_ms() { return s_mode == PM_AWAKE && s_awake_since ? millis() - s_awake_since : 0; }
 
 const char *power_mode_text() {
   switch (s_mode) {
@@ -191,6 +193,7 @@ void power_loop() {
                             : m == PM_LOW ? TXT("Auto schläft", "car asleep") : TXT("USB-Versorgung", "USB power"));
     s_mode = m;
     s_low_since = (m == PM_LOW) ? now : 0;
+    s_awake_since = (m == PM_AWAKE) ? now | 1 : 0;
   }
 
   // Senden nur, wenn das Auto wach ist. Ohne messbare Bordnetzspannung
