@@ -332,6 +332,7 @@ details table{margin-top:10px}
  <tr><td>Hotspot</td><td id='y_ap'>--</td></tr><tr><td>MQTT</td><td id='y_m'>--</td></tr>
  <tr><td>{{last_resp}}</td><td id='y_l'>--</td></tr><tr><td>{{energy}}</td><td id='y_e'>--</td></tr>
  <tr><td>{{free_mem}}</td><td id='y_h'>--</td></tr><tr><td>{{uptime}}</td><td id='y_up'>--</td></tr>
+ <tr><td>{{last_sleep}}</td><td id='y_ls'>--</td></tr>
 </table></details>
 <script>
 const $=i=>document.getElementById(i),DEC='{{dec}}',LANG=document.documentElement.lang;let last=0;
@@ -432,7 +433,7 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
  {const k=d.kc||{};$('y_kr').hidden=!k.p;$('y_kv').textContent=k.fw||'--'}$('y_w').textContent=d.sta?d.ssid+', '+d.ip+', '+d.rssi+' dBm':(d.setup?'{{not_set}}':'{{disconnected}}');
  $('y_ap').textContent=d.apssid+', '+d.apip+', '+d.apn+' {{devices}}';$('y_m').textContent=d.mqtt+(d.mqhost?', '+d.mqhost:'');
  $('y_l').textContent=ago(d.lastresp);$('y_e').textContent='{{v12_short}} '+f(d.vbat,1)+' V, '+(d.sleepin?'{{sleep_in}}'.replace('%s',d.sleepin):d.sleep?'{{sleep_on}}':'{{sleep_off}}')+', {{awake_from}} '+f(d.awakev,1)+' V';
- $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up)}
+ $('y_h').textContent=Math.round(d.heap/1024)+' kB';$('y_up').textContent=dur(d.up);$('y_ls').textContent=d.ls||'–'}
 // Fernfunktionen ueber das K-CAN-Modul
 const RCN={1:'entriegeln',2:'verriegeln',3:'klimatisieren',4:'lichthupe'};let RCE='',RCA=null,RCT=0;
 function rcUpd(k){const box=$('rc');box.hidden=!k.p;if(!k.p)return;

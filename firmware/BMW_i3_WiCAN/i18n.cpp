@@ -39,6 +39,7 @@ static const TrEntry TR[] = {
   { "energy",       "Energie",                    "Power management" },
   { "free_mem",     "Freier Speicher",            "Free memory" },
   { "uptime",       "Laufzeit",                   "Uptime" },
+  { "last_sleep",   "Letzter Tiefschlaf",         "Last deep sleep" },
   { "car",          "Auto",                       "Car" },
   { "can_ok",       "CAN antwortet",              "CAN responding" },
   { "can_off",      "CAN aus",                    "CAN off" },

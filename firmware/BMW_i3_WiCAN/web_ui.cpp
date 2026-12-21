@@ -733,6 +733,7 @@ static void h_api() {
   j += ",\"fw\":\"" FW_VERSION "\",\"host\":\"" + jesc(cfg.hostname) + "\"";
   j += ",\"heap\":" + String(ESP.getFreeHeap());
   j += ",\"up\":" + String(millis() / 1000);
+  j += ",\"ls\":\"" + jesc(power_last_sleep()) + "\"";
   j += "}";
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", j);

@@ -75,15 +75,21 @@ static bool car_in_use() {
   return power_awake_ms() && power_awake_ms() < DISP_GRACE_MS;
 }
 
+// Haltezeit: Einzelne Werte wackeln (z. B. Ladeerkennung, fahrbereit gerade nicht frisch). Ohne Haltezeit
+// sprang die Abfrage im Sekundentakt hin und her und fuellte das Protokoll (1.12.16-1.12.19).
+#define DISP_HOLD_MS 120000
 static void display_rate() {
   static int8_t last = -1;
-  bool disp = net_display_active(), use = disp && car_in_use();
+  static uint32_t used_at = 0;
+  uint32_t now = millis();
+  bool disp = net_display_active();
+  if (disp && car_in_use()) used_at = now | 1;
+  bool use = disp && used_at && now - used_at < DISP_HOLD_MS;
   i3_set_display_active(use);
   if (disp && (int8_t)use != last) {
     if (last >= 0)
       log_event(use ? TXT("Display: schnelle Abfrage", "Display: fast polling")
-                    : TXT("Display: langsame Abfrage (Auto abgestellt), damit es einschlafen kann",
-                          "Display: slow polling (car parked) so it can go to sleep"));
+                    : TXT("Display: langsame Abfrage (Auto abgestellt)", "Display: slow polling (car parked)"));
     last = use;
   }
 }
