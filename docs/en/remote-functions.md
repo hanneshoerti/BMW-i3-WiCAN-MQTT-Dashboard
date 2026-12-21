@@ -89,7 +89,8 @@ command takes a few seconds.
 
 - Below 12.2 V (adjustable) the adapter goes fully to sleep to protect the 12 V battery. The same happens after 30 minutes without home Wi-Fi. Commands then only
   work again after the car has been awake once. It reports the reason beforehand via MQTT (`bmw_i3/schlafgrund/state`, not possible when
-  Wi-Fi is lost) and in the log after waking up ("Deep sleep from 19:52 (12.1 V, after 3:12 h): …"). From 1.12.18.
+  Wi-Fi is lost) and in the log after waking up ("Deep sleep from 19:52, 12.1 V, after 3:12 h: …"). From 1.12.20 it also appears on the status page
+  under System ("Last deep sleep") and via MQTT in `bmw_i3/letzter_tiefschlaf/state`.
 - If the adapter thinks Wi-Fi is connected but the MQTT server cannot be reached for 3 minutes, it reconnects Wi-Fi (at most every
   10 minutes). This helps when the router has silently dropped the adapter while it was in power-save mode. From 1.12.19.
 - The standby current of the two devices has not been measured yet. Please keep an eye on `bordnetz` (12 V) for the first few days.

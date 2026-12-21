@@ -54,6 +54,9 @@ static const char *reason_text(uint8_t r) {
 
 const char *power_sleep_reason() { return reason_text(s_reason); }
 
+static char s_last_sleep[80] = "";
+const char *power_last_sleep() { return s_last_sleep; }
+
 // Die Original-WiCAN-Firmware nutzt einen Bootloader mit Rollback: Eine per
 // Weboberflaeche eingespielte Firmware muss sich selbst als "gut" melden,
 // sonst startet beim naechsten Reset wieder die vorherige. Das Arduino-Core
@@ -88,9 +91,9 @@ void power_begin() {
   if (s_note.magic == NOTE_MAGIC) {
     s_note.magic = 0;
     unsigned h = s_note.up_s / 3600, m = s_note.up_s / 60 % 60;
-    log_event(TXT("Tiefschlaf%s%s (%.1f V, nach %u:%02u h): %s", "Deep sleep%s%s (%.1f V, after %u:%02u h): %s"),
-              s_note.at[0] ? TXT(" ab ", " from ") : "", s_note.at[0] ? s_note.at : "", s_note.mv / 1000.0f, h, m,
-              reason_text(s_note.reason));
+    snprintf(s_last_sleep, sizeof(s_last_sleep), TXT("%s%s%.1f V, nach %u:%02u h: %s", "%s%s%.1f V, after %u:%02u h: %s"),
+             s_note.at[0] ? s_note.at : "", s_note.at[0] ? ", " : "", s_note.mv / 1000.0f, h, m, reason_text(s_note.reason));
+    log_event(TXT("Tiefschlaf ab %s", "Deep sleep from %s"), s_last_sleep);
   }
 }
 

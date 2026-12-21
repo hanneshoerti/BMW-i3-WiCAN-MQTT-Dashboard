@@ -443,6 +443,7 @@ static bool try_connect() {
   log_event(TXT("MQTT: verbunden mit %s:%u", "MQTT: connected to %s:%u"), cfg.mqtt_host, cfg.mqtt_port);
   s_last_standby = power_standby();
   pub(status_topic(), s_last_standby ? "standby" : "online");
+  if (power_last_sleep()[0]) pub(tp("letzter_tiefschlaf"), power_last_sleep());   // Grund steht sonst nur im Protokoll
   clear_gone();
   if (cfg.ha_discovery) {
     publish_discovery();

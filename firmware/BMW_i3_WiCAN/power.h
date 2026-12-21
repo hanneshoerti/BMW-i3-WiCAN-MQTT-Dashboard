@@ -21,7 +21,8 @@ void power_loop();
 float power_vbat();               // geglaettete Bordnetzspannung in V
 PowerMode power_mode();
 uint32_t power_awake_ms();
-const char *power_sleep_reason();  // warum der Adapter gerade ganz schlafen geht (fuer MQTT, vor dem Schlaf)         // so lange ist das Auto schon wach (0 = schlaeft / USB)
+const char *power_sleep_reason();
+const char *power_last_sleep();     // letzter Tiefschlaf vor diesem Start (Text), "" = keiner seit dem Einschalten  // warum der Adapter gerade ganz schlafen geht (fuer MQTT, vor dem Schlaf)         // so lange ist das Auto schon wach (0 = schlaeft / USB)
 const char *power_mode_text();    // "USB", "wach", "schläft"
 bool power_car_awake();
 bool power_standby();             // Bereitschaft: Auto schlaeft, Adapter bleibt fuer Fernbefehle erreichbar
