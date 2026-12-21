@@ -34,7 +34,7 @@ static uint32_t s_last_full = 0;
 static uint32_t s_last_flush = 0;
 static ValMask s_pending;          // geaenderte Werte, noch nicht gesendet
 static bool s_disc_cleared = false;
-static bool s_last_awake = false, s_last_charging = false, s_last_can = false;
+static bool s_last_awake = false, s_last_charging = false, s_last_can = false, s_last_disp = false;
 static int s_last_bus = -1;
 static bool s_last_standby = false;
 enum MqState { MQ_OFF, MQ_NO_SERVER, MQ_NO_WIFI, MQ_CONNECTED, MQ_LOST, MQ_ERROR };
@@ -83,6 +83,7 @@ static const ExtraDef EXTRAS[] = {
   { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
   { "binary_sensor", "soc_geschaetzt", "SOC geschätzt",   "SOC estimated",       nullptr, nullptr,          "mdi:approximately-equal", false },
   { "binary_sensor", "can_aktiv", "CAN-Bus aktiv",        "CAN bus active",      nullptr, "connectivity",   "mdi:car-connected", false },
+  { "binary_sensor", "display",   "Display verbunden",    "Display connected",   nullptr, "connectivity",   "mdi:monitor-dashboard", false },
   { "sensor",        "can_bus",   "CAN-Controller",       "CAN controller",      nullptr, nullptr,          "mdi:expansion-card", true },
   { "sensor",        "zuletzt",   "Letzte Abfrage",       "Last update",         nullptr, "timestamp",      nullptr,            false },
   { "sensor",        "ladeende",  "Ladeende",             "Charging end",        nullptr, "timestamp",      nullptr,            false },
@@ -398,6 +399,8 @@ static void publish_status() {
   pub(tp("uptime"), String(millis() / 1000));
   s_last_awake = power_car_awake();
   s_last_charging = i3_charging();
+  pub(tp("display"), net_display_active() ? "ON" : "OFF");
+  s_last_disp = net_display_active();
 
   auto iso = [](time_t t) {
     struct tm tmv;
@@ -478,9 +481,9 @@ void mqtt_loop() {
     return;
   }
   if (!s_mqtt.connected()) {
-    if (!s_fail_since) s_fail_since = now | 1;
+    if (!s_fail_since) s_fail_since = now ? now : 1;
     if (now - s_fail_since >= STUCK_MS && (!s_kick_at || now - s_kick_at >= STUCK_AGAIN_MS)) {
-      s_kick_at = now | 1;
+      s_kick_at = now ? now : 1;
       s_fail_since = 0;
       net_reconnect(TXT("MQTT seit 3 min nicht erreichbar", "MQTT unreachable for 3 min"));
       return;
@@ -511,6 +514,7 @@ void mqtt_loop() {
     publish_values(&m);
   }
   if (power_car_awake() != s_last_awake || i3_charging() != s_last_charging || i3_responding() != s_last_can ||
+      net_display_active() != s_last_disp ||
       i3_bus_code() != s_last_bus || now - s_last_status >= (power_standby() ? 5 * STATUS_MS : STATUS_MS)) {
     s_last_status = now;
     publish_status();

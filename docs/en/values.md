@@ -73,6 +73,7 @@ The keys are German and the same in both languages. Only the display names in Ho
 | 12 V system (measured in the WiCAN) | `bordnetz` | V |
 | Car awake | `auto_wach` | ON/OFF |
 | Car has answered in the last 2 min | `can_aktiv` | ON/OFF |
+| Display connected (polled in the last 5 s) | `display` | ON/OFF |
 | State of the CAN chip | `can_bus` | off / ok / error / bus_off |
 | Last answer from the car | `zuletzt` | timestamp |
 | Wi-Fi signal, IP address, uptime | `rssi`, `ip`, `uptime` | dBm, –, s |

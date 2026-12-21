@@ -181,7 +181,7 @@ static bool standby_possible(uint32_t now) {
   if (!cfg.rc_standby || !kcan_paired() || !config_has_wifi()) { s_reason = SR_NO_STANDBY; return false; }
   if (kcan_busy()) return true;
   if (s_vbat < cfg.rc_min_v) {
-    if (!s_vlow_since) s_vlow_since = now | 1;
+    if (!s_vlow_since) s_vlow_since = now ? now : 1;
     if (!s_standby || now - s_vlow_since >= STANDBY_LOW_MS) { s_reason = SR_LOW_V; return false; }
   } else {
     s_vlow_since = 0;
@@ -236,7 +236,7 @@ void power_loop() {
                             : m == PM_LOW ? TXT("Auto schläft", "car asleep") : TXT("USB-Versorgung", "USB power"));
     s_mode = m;
     s_low_since = (m == PM_LOW) ? now : 0;
-    s_awake_since = (m == PM_AWAKE) ? now | 1 : 0;
+    s_awake_since = (m == PM_AWAKE) ? (now ? now : 1) : 0;
   }
 
   // Senden nur, wenn das Auto wach ist. Ohne messbare Bordnetzspannung

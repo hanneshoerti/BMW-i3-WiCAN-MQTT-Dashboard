@@ -182,7 +182,7 @@ static void on_poll(const Rx &r) {
 
   uint32_t now = millis();
   if (!s_seen) s_ev_first = true;
-  s_seen = now | 1;
+  s_seen = now ? now : 1;
   if (!s_st_valid || p.st.flags != s_st.flags || p.st.lock != s_st.lock || p.st.doors != s_st.doors) s_changes++;
   s_st = p.st;
   s_st_valid = true;
@@ -223,7 +223,7 @@ static void on_ota_req(const Rx &r) {
   if (!s_paired || memcmp(r.mac, s_mac, 6) != 0) return;
   if (!kp_verify(s_key, r.d, r.len) || !kp_order_ok(s_order, q.boot, q.seq)) return;
   uint32_t now = millis();
-  s_seen = now | 1;
+  s_seen = now ? now : 1;
   o_t_req = now;
   a.flags = KO_STOP;
   if (s_ota == KOS_ARMED && q.offset == 0 && q.status == KO_NEED) {
@@ -267,7 +267,7 @@ static void on_cap_data(const Rx &r) {
     Guard g;
     if (!s_paired || memcmp(r.mac, s_mac, 6) != 0) return;
     if (!kp_verify(s_key, r.d, r.len) || !kp_order_ok(s_order, q.boot, q.seq)) return;
-    s_seen = millis() | 1;
+    s_seen = millis() ? millis() : 1;
     memcpy(key, s_key, sizeof(key));
     memcpy(mac, s_mac, 6);
   }
