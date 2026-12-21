@@ -100,6 +100,7 @@ Die Außentemperatur ist der letzte Wert vom Auto. Nach einer langen Standzeit i
 | `mqtt.0.bmw_i3.laden.state` | `ON` / `OFF` |
 | `mqtt.0.bmw_i3.auto_wach.state` | `ON` / `OFF` |
 | `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (Auto antwortet auf dem CAN-Bus) |
+| `mqtt.0.bmw_i3.display.state` | `ON` / `OFF` (Display verbunden; zeigt, wann es Strom hat) |
 | `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
 | `mqtt.0.bmw_i3.klimatisieren.set` | auf `true` setzen = Klimatisieren (nur mit K-CAN-Modul, siehe [fernfunktionen.md](fernfunktionen.md)) |
 

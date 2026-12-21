@@ -79,11 +79,19 @@ static bool car_in_use() {
 // sprang die Abfrage im Sekundentakt hin und her und fuellte das Protokoll (1.12.16-1.12.19).
 #define DISP_HOLD_MS 120000
 static void display_rate() {
-  static int8_t last = -1;
+  static int8_t last = -1, last_disp = -1;
   static uint32_t used_at = 0;
   uint32_t now = millis();
   bool disp = net_display_active();
-  if (disp && car_in_use()) used_at = now | 1;
+  // Wann ist das Display an? (haengt es an einem Schaltsignal, sieht man hier, ob es auch im Stand Strom hat)
+  if ((int8_t)disp != last_disp) {
+    if (last_disp >= 0)
+      log_event(disp ? TXT("Display verbunden (Bordnetz %.1f V, %s)", "Display connected (12 V %.1f V, %s)")
+                     : TXT("Display getrennt (Bordnetz %.1f V, %s)", "Display gone (12 V %.1f V, %s)"),
+                power_vbat(), power_car_awake() ? TXT("Auto wach", "car awake") : TXT("Auto schläft", "car asleep"));
+    last_disp = disp;
+  }
+  if (disp && car_in_use()) used_at = now ? now : 1;
   bool use = disp && used_at && now - used_at < DISP_HOLD_MS;
   i3_set_display_active(use);
   if (disp && (int8_t)use != last) {

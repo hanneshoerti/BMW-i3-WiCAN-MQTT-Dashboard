@@ -233,7 +233,7 @@ static bool sweep(const uint8_t *mac, const uint8_t *key) {
 
 static void contact() {
   if (!s_last_ok || millis() - s_last_ok > LONELY_MS) mlog("Kontakt zum Haupt-Adapter (Kanal %u)", s_ch);
-  s_last_ok = millis() | 1;
+  s_last_ok = millis() ? millis() : 1;
   remember_channel();
 }
 
@@ -419,7 +419,7 @@ void radio_ota_run() {
     }
     if (!got) continue;
     t_answer = millis();
-    s_last_ok = t_answer | 1;
+    s_last_ok = t_answer ? t_answer : 1;
 
     if (d.flags == KO_STOP) {                              // abgebrochen, oder unser Ergebnis ist angekommen
       if (status == KO_NEED) mlog("Update: vom Haupt-Adapter abgebrochen");
@@ -514,7 +514,7 @@ bool radio_cap_send() {
     }
     if (!got) continue;
     t_answer = millis();
-    s_last_ok = t_answer | 1;
+    s_last_ok = t_answer ? t_answer : 1;
     if (a.flags == KCA_DONE) { mlog("Mitschnitt: angekommen"); return true; }
     if (a.flags == KCA_STOP) { mlog("Mitschnitt: vom Haupt-Adapter abgelehnt"); return false; }
     if (a.next <= total) off = a.next;    // weiter (oder noch einmal ab dort)

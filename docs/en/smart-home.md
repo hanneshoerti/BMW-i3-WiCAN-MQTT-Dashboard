@@ -96,6 +96,7 @@ The outside temperature is the last value from the car. After a long time parked
 | `mqtt.0.bmw_i3.laden.state` | Charging, `ON` / `OFF` |
 | `mqtt.0.bmw_i3.auto_wach.state` | Car awake, `ON` / `OFF` |
 | `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (car answers on the CAN bus) |
+| `mqtt.0.bmw_i3.display.state` | `ON` / `OFF` (display connected; shows when it has power) |
 | `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
 | `mqtt.0.bmw_i3.klimatisieren.set` | set to `true` = start climate (only with the [K-CAN module](remote-functions.md)) |
 

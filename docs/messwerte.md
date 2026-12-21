@@ -73,6 +73,7 @@ einstellbar. Die Schlüssel sind in beiden Sprachen gleich, nur die Anzeigenamen
 | 12-V-Bordnetz (Messung im WiCAN) | `bordnetz` | V |
 | Auto wach | `auto_wach` | ON/OFF |
 | Auto hat in den letzten 2 min geantwortet | `can_aktiv` | ON/OFF |
+| Display verbunden (fragt in den letzten 5 s ab) | `display` | ON/OFF |
 | Zustand des CAN-Chips | `can_bus` | off / ok / error / bus_off |
 | Letzte Antwort vom Auto | `zuletzt` | Zeitpunkt |
 | WLAN-Signal, IP-Adresse, Laufzeit | `rssi`, `ip`, `uptime` | dBm, –, s |

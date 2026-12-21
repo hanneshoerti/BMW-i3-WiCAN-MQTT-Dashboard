@@ -186,7 +186,7 @@ void net_set_standby(bool on) {
   } else {
     WiFi.setSleep(false);
     s_ps = false;
-    s_standby_end = millis() | 1;
+    s_standby_end = millis() ? millis() : 1;
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAP(cfg.ap_ssid, cfg.ap_pass[0] ? cfg.ap_pass : nullptr);
   }
@@ -217,7 +217,7 @@ void net_loop() {
   bool up = WiFi.status() == WL_CONNECTED;
   uint32_t now = millis();
   if (up) s_lost_since = 0;
-  else if (!s_lost_since) s_lost_since = now | 1;
+  else if (!s_lost_since) s_lost_since = now ? now : 1;
 
   if (up && !s_sta_was) {
     s_sta_connecting = false;

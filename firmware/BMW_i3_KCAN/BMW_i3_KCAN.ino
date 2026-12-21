@@ -192,7 +192,7 @@ static void serial_cmd(const String &l) {
 static void serial_read(Stream &s, String &l) {
   while (s.available()) {
     char c = s.read();
-    s_serial_at = millis() | 1;
+    s_serial_at = millis() ? millis() : 1;
     if (c != '\n' && c != '\r') { if (l.length() < 40) l += c; continue; }
     String cmd = l;
     l = "";
@@ -263,7 +263,7 @@ static void sleep_step() {
     if (rx_wake) {
       gpio_wakeup_disable((gpio_num_t)PIN_UART_RX);
       esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
-      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) s_serial_at = millis() | 1;
+      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) s_serial_at = millis() ? millis() : 1;
     }
   }
   if (bus_probe()) {
