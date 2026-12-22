@@ -4,7 +4,7 @@
  * ============================================================================
  *  Liest Batterie- und Fahrzeugwerte des BMW i3 (I01) ueber die OBD-Buchse
  *  und stellt sie bereit:
- *    - MQTT mit Home-Assistant-Discovery (ioBroker: Topics praefix/<wert>/state)
+ *    - MQTT mit Home-Assistant-Discovery (ioBroker: Topics siehe mqtt_topics.h)
  *    - Weboberflaeche mit Live-Dashboard, Einstellungen, Update, Diagnose
  *    - Hotspot mit /api/data fuer das optionale AMOLED-Display im Auto
  *    - Fernfunktionen ueber das optionale K-CAN-Modul (firmware/BMW_i3_KCAN)

@@ -85,6 +85,7 @@ dashboard/BMW_i3_Dashboard_4Zoll/   4 inch display
 | File in `tools/` | Purpose |
 |---|---|
 | `test_protocol.cpp` | checks ISO-TP and conversions against a real recording |
+| `test_mqtt.sh` | checks the main adapter's topics, true/false values and commands against an in-memory broker |
 | `test_kcan.sh` | checks the K-CAN module's radio protocol and command sequence |
 | `web_preview.py` | web interface with sample data on a PC (`--shots` for screenshots, `--en`, `--charging`) |
 | `build_demo.py` | builds the online demo |

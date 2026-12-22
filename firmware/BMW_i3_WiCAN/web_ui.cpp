@@ -297,7 +297,7 @@ static void h_config_get() {
   b += row_in("Port", "mqport", String(cfg.mqtt_port), "number");
   b += row_in(TXT("Benutzer", "User"), "mquser", cfg.mqtt_user);
   b += row_pw(TXT("Passwort", "Password"), "mqpass", cfg.mqtt_pass[0]);
-  b += row_in(TXT("Topic-Präfix", "Topic prefix"), "mqpre", cfg.mqtt_prefix, "text", TXT("Topics: präfix/soc/state usw.", "topics: prefix/soc/state etc."));
+  b += row_in(TXT("Topic-Präfix", "Topic prefix"), "mqpre", cfg.mqtt_prefix, "text", TXT("Topics: präfix/Akku/SOC usw.", "topics: prefix/Akku/SOC etc."));
   b += row_cb("Home Assistant Discovery", "hadisc", cfg.ha_discovery,
               TXT("legt alle Sensoren in Home Assistant automatisch an", "creates all sensors in Home Assistant automatically"));
   b += "</div>";
@@ -350,8 +350,8 @@ static void h_config_get() {
   if (kcan_paired()) {
     b += "<div class='card'><h2>" + String(TXT("Fernfunktionen", "Remote functions")) + "</h2><input type='hidden' name='rcform' value='1'>";
     b += row_cb(TXT("Befehle über MQTT", "Commands via MQTT"), "rcmqtt", cfg.rc_mqtt,
-                TXT("Topics präfix/verriegeln/set, entriegeln, klimatisieren, lichthupe. Den MQTT-Server mit Benutzer und Passwort schützen.",
-                    "Topics prefix/verriegeln/set (lock), entriegeln (unlock), klimatisieren (climate), lichthupe (flash). Protect the broker with a password."));
+                TXT("Topics präfix/Ansteuern/Verriegeln, Entriegeln, Klimatisieren, Lichthupe. Den MQTT-Server mit Benutzer und Passwort schützen.",
+                    "Topics prefix/Ansteuern/Verriegeln (lock), Entriegeln (unlock), Klimatisieren (climate), Lichthupe (flash). Protect the broker with a password."));
     b += row_cb(TXT("Im Schlaf erreichbar", "Reachable while asleep"), "rcstby", cfg.rc_standby,
                 TXT("Bei geparktem Auto bleibt das Heim-WLAN sparsam an, damit Befehle ankommen. Aus: Befehle gehen nur, solange das Auto wach ist.",
                     "Keeps the home Wi-Fi on in a low-power mode while parked so commands arrive. Off: commands only work while the car is awake."));

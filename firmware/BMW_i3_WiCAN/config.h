@@ -26,6 +26,7 @@ struct Config {
   char mqtt_user[33];
   char mqtt_pass[65];
   char mqtt_prefix[33];
+  bool mqtt_old;          // Topics von 1.12.x oder aelter stehen noch im Broker (einmal leeren)
   bool ha_discovery;
   uint8_t lang;              // 0 = Deutsch, 1 = English (Namen in Home Assistant)
 
@@ -55,5 +56,6 @@ extern Config cfg;
 
 void config_load();
 void config_save();
+void config_mqtt_old_done();
 void config_factory_reset();
 bool config_has_wifi();

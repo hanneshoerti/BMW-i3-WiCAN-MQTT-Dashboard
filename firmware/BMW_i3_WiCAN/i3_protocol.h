@@ -73,7 +73,7 @@ struct ValMask {
 };
 
 struct ValDef {
-  const char *key;      // MQTT-Topic, JSON-Schluessel, HA unique_id
+  const char *key;      // JSON-Schluessel, HA unique_id (MQTT-Topic dazu: mqtt_topics.h)
   const char *name_de;
   const char *name_en;
   const char *unit;

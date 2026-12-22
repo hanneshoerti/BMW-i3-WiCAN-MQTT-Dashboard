@@ -27,9 +27,13 @@ class String {
   const char *c_str() const { return s.c_str(); }
   bool startsWith(const char *p) const { return s.rfind(p, 0) == 0; }
   String substring(size_t a) const { return a < s.size() ? String(s.substr(a)) : String(); }
+  String substring(size_t a, size_t b) const { return a < b && a < s.size() ? String(s.substr(a, b - a)) : String(); }
+  bool endsWith(const char *p) const { size_t n = strlen(p); return s.size() >= n && !s.compare(s.size() - n, n, p); }
   String &operator+=(const String &o) { s += o.s; return *this; }
   String &operator+=(const char *o) { s += o; return *this; }
   String &operator+=(char c) { s += c; return *this; }
+  bool operator==(const String &o) const { return s == o.s; }
+  bool operator!=(const String &o) const { return s != o.s; }
   bool operator==(const char *o) const { return s == o; }
   bool operator!=(const char *o) const { return s != o; }
 };

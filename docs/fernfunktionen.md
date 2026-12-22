@@ -58,17 +58,16 @@ Sicherung (1 A) nahe am Abgriff. Diese Versorgung ist ein Vorschlag und im Dauer
 
 | Topic | Wert |
 |---|---|
-| `bmw_i3/klimatisieren/set`, `lichthupe/set`, `verriegeln/set`, `entriegeln/set` | `PRESS`, `ON`, `true` oder `1` |
-| `bmw_i3/verriegelung/set` | `LOCK` oder `UNLOCK` |
-| `bmw_i3/verriegelung/state` | `LOCKED`, `UNLOCKED` (auch wenn nur die Fahrertür offen ist), `None` = noch unbekannt |
-| `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr`, `klappe_vorn`, `klappe_hinten` | `ON` = offen |
-| `bmw_i3/klimatisierung/state` | `ON` = läuft |
-| `bmw_i3/fahrlicht/state` | `ON` = Stand- oder Abblendlicht an. Nur bei wachem Auto (ab 1.12.13) |
-| `bmw_i3/kcan_modul/state` | `ON` = Modul erreichbar |
-| `bmw_i3/fernbefehl/state` | letzter Befehl mit Ergebnis, z. B. `Verriegeln: erledigt` |
+| `bmw_i3/Ansteuern/Verriegeln`, `Entriegeln`, `Klimatisieren`, `Lichthupe` | Taster: `true` löst aus (auch `1`, `ON`, `PRESS`), danach springt der Wert auf `false` zurück. `false` löst nie etwas aus |
+| `bmw_i3/Verriegelt` | `true` = verriegelt, `false` = offen (auch wenn nur die Fahrertür entriegelt ist) |
+| `bmw_i3/Tueren/Vorne_Links_offen`, `Vorne_Rechts_offen`, `Hinten_Links_offen`, `Hinten_Rechts_offen`, `Fronthaube_offen`, `Heckklappe_offen` | `true` = offen |
+| `bmw_i3/Klima/Standklimatisierung` | `true` = läuft |
+| `bmw_i3/Fahrlicht` | `true` = Stand- oder Abblendlicht an. Nur bei wachem Auto |
+| `bmw_i3/System/KCAN_Modul_verbunden` | `true` = Modul erreichbar |
+| `bmw_i3/System/Letzter_Fernbefehl` | letzter Befehl mit Ergebnis, z. B. `Verriegeln: erledigt` |
 
-Home Assistant legt Schloss, Knöpfe und Sensoren per Discovery an. Im ioBroker heißen die Datenpunkte z. B.
-`mqtt.0.bmw_i3.klimatisieren.set`: auf `true` setzen. Nach jedem Befehl setzt der Adapter ihn auf `OFF` zurück.
+Home Assistant legt Schloss, Knöpfe und Sensoren per Discovery an. Weil ein Schloss dort nur ein Befehls-Topic haben kann, sperrt es mit dem Wort
+`UNLOCK` an `Ansteuern/Verriegeln` auf. Im ioBroker heißen die Datenpunkte z. B. `mqtt.0.bmw_i3.Ansteuern.Klimatisieren`: auf `true` setzen.
 
 **Ergebnis:** *erledigt* heißt, die Wirkung war am Bus zu sehen (Schloss, Licht, Klimatisierung). *gesendet, Wirkung nicht erkannt*
 heißt, ein Steuergerät hat den Befehl quittiert, aber es kam keine passende Rückmeldung.
@@ -84,12 +83,12 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 2 Sekunden. Ein Befehl braucht so einige Sekunden.
 
 - Unter 12,2 V (einstellbar) schläft der Adapter wieder ganz, um die 12-V-Batterie zu schonen. Ebenso nach 30 Minuten ohne Heim-WLAN.
-  Befehle gehen dann erst wieder, wenn das Auto einmal wach war. Den Grund meldet er vorher per MQTT (`bmw_i3/schlafgrund/state`,
+  Befehle gehen dann erst wieder, wenn das Auto einmal wach war. Den Grund meldet er vorher per MQTT (`bmw_i3/System/Schlafgrund`,
   bei verlorenem WLAN geht das nicht) und nach dem Aufwachen im Protokoll („Tiefschlaf ab 19:52, 12.1 V, nach 3:12 h: …“). Ab 1.12.20 steht das auch auf der Statusseite unter
-  System („Letzter Tiefschlaf“) und per MQTT in `bmw_i3/letzter_tiefschlaf/state`.
+  System („Letzter Tiefschlaf“) und per MQTT in `bmw_i3/System/Letzter_Tiefschlaf`.
 - Ist das WLAN laut Adapter verbunden, der MQTT-Server aber 3 Minuten nicht erreichbar, verbindet er das WLAN neu (höchstens alle
   10 Minuten). Das hilft, wenn der Router den Adapter im Stromsparmodus stillschweigend abgemeldet hat. Ab 1.12.19.
-- Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `bordnetz` im Blick behalten.
+- Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `Bordnetz_12V` im Blick behalten.
 - *Einstellungen → Fernfunktionen → Reaktionszeit im Stand:* 2, 5 oder 10 Sekunden. Je länger, desto weniger Strom braucht das Modul.
   Ein Befehl kommt dafür entsprechend später an.
 - Abschaltbar unter *Einstellungen → Fernfunktionen → Im Schlaf erreichbar*.

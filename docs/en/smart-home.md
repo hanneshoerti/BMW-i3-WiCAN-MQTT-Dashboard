@@ -90,14 +90,16 @@ The outside temperature is the last value from the car. After a long time parked
 
 | Object | Value |
 |---|---|
-| `mqtt.0.bmw_i3.soc.state` | State of charge in % |
-| `mqtt.0.bmw_i3.reichweite.state` | Range in km |
-| `mqtt.0.bmw_i3.leistung.state` | HV power in kW (negative = discharging) |
-| `mqtt.0.bmw_i3.laden.state` | Charging, `ON` / `OFF` |
-| `mqtt.0.bmw_i3.auto_wach.state` | Car awake, `ON` / `OFF` |
-| `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (car answers on the CAN bus) |
-| `mqtt.0.bmw_i3.display.state` | `ON` / `OFF` (display connected; shows when it has power) |
-| `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
-| `mqtt.0.bmw_i3.klimatisieren.set` | set to `true` = start climate (only with the [K-CAN module](remote-functions.md)) |
+| `mqtt.0.bmw_i3.Akku.SOC` | State of charge in % |
+| `mqtt.0.bmw_i3.Akku.Leistung` | HV power in kW (negative = discharging) |
+| `mqtt.0.bmw_i3.Reichweite` | Range in km |
+| `mqtt.0.bmw_i3.Laedt` | `true` = charging |
+| `mqtt.0.bmw_i3.Auto_wach` | `true` = car awake |
+| `mqtt.0.bmw_i3.System.Auto_antwortet` | `true` = car answers requests |
+| `mqtt.0.bmw_i3.System.Display_verbunden` | `true` = display connected; shows when it has power |
+| `mqtt.0.bmw_i3.System.Adapter_Status` | `online` / `standby` / `sleep` / `offline` |
+| `mqtt.0.bmw_i3.Ansteuern.Klimatisieren` | set to `true` = start climate, goes back to `false` (only with the [K-CAN module](remote-functions.md)) |
 
-All topics: see [values.md](values.md).
+Only the folder `Ansteuern` (control) contains commands, everything else is read-only. ioBroker still shows every object as writable.
+
+All topics and moving from 1.12.x: see [values.md](values.md).

@@ -87,6 +87,7 @@ dashboard/BMW_i3_Dashboard_4Zoll/   Display 4 Zoll
 | Datei in `tools/` | Zweck |
 |---|---|
 | `test_protocol.cpp` | prüft ISO-TP und Umrechnungen gegen einen echten Mitschnitt |
+| `test_mqtt.sh` | prüft Topics, true/false und Befehle des Haupt-Adapters gegen einen Broker im Speicher |
 | `test_kcan.sh` | prüft Funkprotokoll und Befehlsablauf des K-CAN-Moduls |
 | `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots, `--en`, `--charging`) |
 | `build_demo.py` | baut die Online-Demo |

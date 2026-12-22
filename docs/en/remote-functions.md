@@ -57,21 +57,20 @@ not enough, and many power banks switch off at such a low current. For a permane
 
 | Topic | Meaning | Value |
 |---|---|---|
-| `bmw_i3/klimatisieren/set` | Start climate | `PRESS`, `ON`, `true` or `1` |
-| `bmw_i3/lichthupe/set` | Flash lights | same |
-| `bmw_i3/verriegeln/set` | Lock | same |
-| `bmw_i3/entriegeln/set` | Unlock | same |
-| `bmw_i3/verriegelung/set` | Lock or unlock | `LOCK` or `UNLOCK` |
-| `bmw_i3/verriegelung/state` | Lock state | `LOCKED`, `UNLOCKED` (also if only the driver door is unlocked), `None` = not known yet |
-| `bmw_i3/tuer_vl/state`, `tuer_vr`, `tuer_hl`, `tuer_hr` | Doors: front left, front right, rear left, rear right | `ON` = open |
-| `bmw_i3/klappe_vorn/state`, `klappe_hinten` | Front hood, tailgate | `ON` = open |
-| `bmw_i3/klimatisierung/state` | Preconditioning | `ON` = running |
-| `bmw_i3/fahrlicht/state` | Headlights | `ON` = parking lights or low beams on. Only while the car is awake (from 1.12.13) |
-| `bmw_i3/kcan_modul/state` | Module | `ON` = reachable |
-| `bmw_i3/fernbefehl/state` | Last command and its result | e.g. `Lock: done` |
+| `bmw_i3/Ansteuern/Verriegeln` | Lock | Button: `true` triggers it (also `1`, `ON`, `PRESS`), then the value goes back to `false`. `false` never triggers anything |
+| `bmw_i3/Ansteuern/Entriegeln` | Unlock | same |
+| `bmw_i3/Ansteuern/Klimatisieren` | Start climate | same |
+| `bmw_i3/Ansteuern/Lichthupe` | Flash lights | same |
+| `bmw_i3/Verriegelt` | Locked | `true` = locked, `false` = unlocked (also if only the driver door is unlocked) |
+| `bmw_i3/Tueren/Vorne_Links_offen`, `Vorne_Rechts_offen`, `Hinten_Links_offen`, `Hinten_Rechts_offen` | Doors: front left, front right, rear left, rear right | `true` = open |
+| `bmw_i3/Tueren/Fronthaube_offen`, `Heckklappe_offen` | Front hood, tailgate | `true` = open |
+| `bmw_i3/Klima/Standklimatisierung` | Preconditioning | `true` = running |
+| `bmw_i3/Fahrlicht` | Headlights | `true` = parking lights or low beams on. Only while the car is awake |
+| `bmw_i3/System/KCAN_Modul_verbunden` | Module | `true` = reachable |
+| `bmw_i3/System/Letzter_Fernbefehl` | Last command and its result | e.g. `Lock: done` |
 
-Home Assistant creates the lock, the buttons and the sensors through discovery. In ioBroker, set for example `mqtt.0.bmw_i3.klimatisieren.set` to `true`. The adapter
-sets it back to `OFF` after every command.
+Home Assistant creates the lock, the buttons and the sensors through discovery. A lock can only have one command topic there, so it unlocks with the word `UNLOCK` on
+`Ansteuern/Verriegeln`. In ioBroker, set for example `mqtt.0.bmw_i3.Ansteuern.Klimatisieren` to `true`.
 
 **Result:** *done* means the effect was seen on the bus (lock, lights, climate). *sent, effect not seen* means a control unit acknowledged the command, but no
 matching feedback came.
@@ -88,12 +87,12 @@ Wi-Fi on in a low-power mode, MQTT status `standby`. The module wakes up briefly
 command takes a few seconds.
 
 - Below 12.2 V (adjustable) the adapter goes fully to sleep to protect the 12 V battery. The same happens after 30 minutes without home Wi-Fi. Commands then only
-  work again after the car has been awake once. It reports the reason beforehand via MQTT (`bmw_i3/schlafgrund/state`, not possible when
+  work again after the car has been awake once. It reports the reason beforehand via MQTT (`bmw_i3/System/Schlafgrund`, not possible when
   Wi-Fi is lost) and in the log after waking up ("Deep sleep from 19:52, 12.1 V, after 3:12 h: …"). From 1.12.20 it also appears on the status page
-  under System ("Last deep sleep") and via MQTT in `bmw_i3/letzter_tiefschlaf/state`.
+  under System ("Last deep sleep") and via MQTT in `bmw_i3/System/Letzter_Tiefschlaf`.
 - If the adapter thinks Wi-Fi is connected but the MQTT server cannot be reached for 3 minutes, it reconnects Wi-Fi (at most every
   10 minutes). This helps when the router has silently dropped the adapter while it was in power-save mode. From 1.12.19.
-- The standby current of the two devices has not been measured yet. Please keep an eye on `bordnetz` (12 V) for the first few days.
+- The standby current of the two devices has not been measured yet. Please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
 - You can turn this off under *Settings → Remote functions → Reachable while asleep*.
