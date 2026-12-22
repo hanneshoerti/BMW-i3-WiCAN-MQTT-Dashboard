@@ -11,7 +11,7 @@
  */
 #include <Arduino.h>
 
-#define DISP_FW_VERSION "1.13.0"   // Firmware beider Displays (gleiche Nummer wie das Release)
+#define DISP_FW_VERSION "1.13.1"   // Firmware beider Displays (gleiche Nummer wie das Release)
 
 // Kennung im Image, in der .ino jedes Displays definiert ("I3FW-ID:dashboard4" bzw. "I3FW-ID:dashboard").
 // Ein Update ueber WLAN wird nur angenommen, wenn die neue Datei dieselbe Kennung enthaelt.
