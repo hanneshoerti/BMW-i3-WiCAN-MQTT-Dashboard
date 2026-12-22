@@ -47,6 +47,7 @@ void config_load() {
   get_str(p, "mquser", cfg.mqtt_user, sizeof(cfg.mqtt_user));
   get_str(p, "mqpass", cfg.mqtt_pass, sizeof(cfg.mqtt_pass));
   get_str(p, "mqpre", cfg.mqtt_prefix, sizeof(cfg.mqtt_prefix));
+  cfg.mqtt_old = cfg.mqtt_host[0] && p.getUChar("mqstruct", 1) < 2;
   cfg.ha_discovery = p.getBool("hadisc", cfg.ha_discovery);
   cfg.lang = p.getUChar("lang", cfg.lang);
   cfg.poll_fast_s = p.getUShort("pfast", cfg.poll_fast_s);
@@ -94,6 +95,7 @@ void config_save() {
   p.putString("mquser", cfg.mqtt_user);
   p.putString("mqpass", cfg.mqtt_pass);
   p.putString("mqpre", cfg.mqtt_prefix);
+  p.putUChar("mqstruct", cfg.mqtt_old ? 1 : 2);
   p.putBool("hadisc", cfg.ha_discovery);
   p.putUChar("lang", cfg.lang);
   p.putUShort("pfast", cfg.poll_fast_s);
@@ -109,6 +111,14 @@ void config_save() {
   p.putUChar("rcreact", cfg.rc_react_s);
   p.putString("apipin", cfg.api_pin);
   p.putString("webpass", cfg.web_pass);
+  p.end();
+}
+
+void config_mqtt_old_done() {
+  cfg.mqtt_old = false;
+  Preferences p;
+  p.begin("i3cfg", false);
+  p.putUChar("mqstruct", 2);
   p.end();
 }
 

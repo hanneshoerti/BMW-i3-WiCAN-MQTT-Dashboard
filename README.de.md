@@ -108,7 +108,7 @@ esptool.py --chip esp32c3 write_flash 0x0 bmw_i3_wican_full.bin
 | Topic-Präfix | `bmw_i3` | |
 
 **Home Assistant:** MQTT-Integration einrichten, dann erscheint das Gerät **BMW i3** mit allen Sensoren. **ioBroker:** Die Objekte entstehen
-automatisch (`mqtt.0.bmw_i3.soc.state` usw.). Beispiel-Karte, Automation und Details: [Smart-Home-Anleitung](docs/smarthome.md).
+automatisch (`mqtt.0.bmw_i3.Akku.SOC` usw.). Beispiel-Karte, Automation und Details: [Smart-Home-Anleitung](docs/smarthome.md).
 
 ## Bilder
 
@@ -144,7 +144,7 @@ Weboberfläche, MQTT und Home Assistant, auch bei geparktem Auto.
 Mit gekoppeltem **K-CAN-Modul** ist das anders: Der Haupt-Adapter bleibt dann sparsam im Heim-WLAN, damit Befehle beim geparkten Auto ankommen. Unter
 12,2 V schläft er ganz. Ein Befehl weckt das Auto natürlich auf.
 
-Der Ruhestrom ist noch nicht gemessen. Behalte die 12-V-Spannung (`bordnetz`) die ersten Tage im Blick.
+Der Ruhestrom ist noch nicht gemessen. Behalte die 12-V-Spannung (`Bordnetz_12V`) die ersten Tage im Blick.
 
 **Beim Laden** antwortet der i3 nur etwa alle 30 Minuten für 2 bis 3 Minuten. Dazwischen rechnet der Adapter den Ladezustand aus der Ladeleistung hoch und
 kennzeichnet ihn als hochgerechnet. Wer durchgehend echte Werte will, schaltet *Einstellungen → Beim Laden aktuell halten* ein.

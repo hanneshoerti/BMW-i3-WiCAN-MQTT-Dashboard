@@ -151,7 +151,7 @@ CONFIG_FORM = """<form><div class='card'><h2>Sprache / Language</h2>
 <div class='row'><label>MQTT aktiv</label><div><input type='checkbox' checked></div></div>
 <div class='row'><label>Server</label><input value='192.168.1.10'><div class='h'>IP oder Name des Brokers (ioBroker, Mosquitto, Home Assistant)</div></div>
 <div class='row'><label>Port</label><input value='1883'></div>
-<div class='row'><label>Topic-Präfix</label><input value='bmw_i3'><div class='h'>Topics: präfix/soc/state usw.</div></div>
+<div class='row'><label>Topic-Präfix</label><input value='bmw_i3'><div class='h'>Topics: präfix/Akku/SOC usw.</div></div>
 <div class='row'><label>Home-Assistant-Discovery</label><div><input type='checkbox' checked></div><div class='h'>legt alle Sensoren in Home Assistant automatisch an</div></div></div>
 <div class='card'><h2>Energie</h2><div class='info'>Der Adapter sendet nur, wenn das Bordnetz über der Wach-Schwelle liegt (DC/DC-Wandler aktiv: Fahren, Laden, Klimatisierung). So weckt er das Auto nie auf.</div>
 <div class='row'><label>Auto wach ab (V)</label><input value='13.2'><div class='h'>Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)</div></div>

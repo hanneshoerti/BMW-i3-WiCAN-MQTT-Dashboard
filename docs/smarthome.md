@@ -94,15 +94,16 @@ Die Außentemperatur ist der letzte Wert vom Auto. Nach einer langen Standzeit i
 
 | Objekt | Wert |
 |---|---|
-| `mqtt.0.bmw_i3.soc.state` | Ladezustand in % |
-| `mqtt.0.bmw_i3.reichweite.state` | Reichweite in km |
-| `mqtt.0.bmw_i3.leistung.state` | HV-Leistung in kW (negativ = Entnahme) |
-| `mqtt.0.bmw_i3.laden.state` | `ON` / `OFF` |
-| `mqtt.0.bmw_i3.auto_wach.state` | `ON` / `OFF` |
-| `mqtt.0.bmw_i3.can_aktiv.state` | `ON` / `OFF` (Auto antwortet auf dem CAN-Bus) |
-| `mqtt.0.bmw_i3.display.state` | `ON` / `OFF` (Display verbunden; zeigt, wann es Strom hat) |
-| `mqtt.0.bmw_i3.status` | `online` / `standby` / `sleep` / `offline` |
-| `mqtt.0.bmw_i3.klimatisieren.set` | auf `true` setzen = Klimatisieren (nur mit K-CAN-Modul, siehe [fernfunktionen.md](fernfunktionen.md)) |
+| `mqtt.0.bmw_i3.Akku.SOC` | Ladezustand in % |
+| `mqtt.0.bmw_i3.Akku.Leistung` | HV-Leistung in kW (negativ = Entnahme) |
+| `mqtt.0.bmw_i3.Reichweite` | Reichweite in km |
+| `mqtt.0.bmw_i3.Laedt` | `true` = lädt |
+| `mqtt.0.bmw_i3.Auto_wach` | `true` = wach |
+| `mqtt.0.bmw_i3.System.Auto_antwortet` | `true` = Auto antwortet auf Abfragen |
+| `mqtt.0.bmw_i3.System.Display_verbunden` | `true` = Display verbunden; zeigt, wann es Strom hat |
+| `mqtt.0.bmw_i3.System.Adapter_Status` | `online` / `standby` / `sleep` / `offline` |
+| `mqtt.0.bmw_i3.Ansteuern.Klimatisieren` | auf `true` setzen = Klimatisieren, springt auf `false` zurück (nur mit K-CAN-Modul, siehe [fernfunktionen.md](fernfunktionen.md)) |
 
-Alle Topics: siehe [messwerte.md](messwerte.md). Die Schlüssel sind dieselben wie im früheren
-ioBroker-Skript (`soc`, `spannung`, `strom`, `soh`, …), Visualisierungen lassen sich also leicht umstellen.
+Geschaltet wird nur im Ordner `Ansteuern`, alles andere ist nur Anzeige. ioBroker zeigt trotzdem jeden Datenpunkt als beschreibbar an.
+
+Alle Topics und der Umstieg von 1.12.x: siehe [messwerte.md](messwerte.md).

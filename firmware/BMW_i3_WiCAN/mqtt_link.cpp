@@ -2,6 +2,7 @@
  * mqtt_link.cpp - siehe mqtt_link.h
  */
 #include "mqtt_link.h"
+#include "mqtt_topics.h"
 #include "config.h"
 #include "version.h"
 #include "net.h"
@@ -49,9 +50,9 @@ String mqtt_device_id() {
   return String(b);
 }
 
-static String tp(const char *key) { return String(cfg.mqtt_prefix) + "/" + key + "/state"; }
-static String status_topic() { return String(cfg.mqtt_prefix) + "/status"; }
-static String set_topic(const char *key) { return String(cfg.mqtt_prefix) + "/" + key + "/set"; }
+static String tp(const char *key) { return String(cfg.mqtt_prefix) + "/" + mqtt_topic(key); }
+static String status_topic() { return tp("status"); }
+static const char *tf(bool b) { return b ? "true" : "false"; }
 
 static bool pub(const String &topic, const String &payload, bool retain = true) {
   return s_mqtt.publish(topic.c_str(), payload.c_str(), retain);
@@ -107,12 +108,11 @@ static String device_json() {
 }
 
 static void publish_entity(const char *comp, const char *key, const char *name, const char *unit,
-                           const char *dev_class, const char *icon, bool diag, const char *stat_cla,
-                           bool bin01 = false) {
+                           const char *dev_class, const char *icon, bool diag, const char *stat_cla) {
   String id = mqtt_device_id();
   String p = "{\"name\":\"" + String(name) + "\",\"uniq_id\":\"" + id + "_" + key + "\","
              "\"stat_t\":\"" + tp(key) + "\",";
-  if (bin01) p += "\"pl_on\":\"1\",\"pl_off\":\"0\",";   // Messwerte als 0/1
+  if (!strcmp(comp, "binary_sensor")) p += "\"pl_on\":\"true\",\"pl_off\":\"false\",";
   if (unit) p += "\"unit_of_meas\":\"" + String(unit) + "\",";
   if (dev_class) p += "\"dev_cla\":\"" + String(dev_class) + "\",";
   if (icon) p += "\"ic\":\"" + String(icon) + "\",";
@@ -150,7 +150,7 @@ static const struct { const char *key, *de, *en, *icon; uint8_t cmd; } KC_BTN[] 
 static String kcan_avail() {
   return "\"avty\":[{\"t\":\"" + status_topic() + "\",\"val_tpl\":\"{{ 'ON' if value in ('online','standby') else 'OFF' }}\","
          "\"pl_avail\":\"ON\",\"pl_not_avail\":\"OFF\"},{\"t\":\"" + tp("kcan_modul") +
-         "\",\"pl_avail\":\"ON\",\"pl_not_avail\":\"OFF\"}],\"avty_mode\":\"all\",";
+         "\",\"pl_avail\":\"true\",\"pl_not_avail\":\"false\"}],\"avty_mode\":\"all\",";
 }
 
 static void kcan_discovery() {
@@ -162,14 +162,16 @@ static void kcan_discovery() {
   for (int i = 0; i < KC_BTN_N; i++) {
     if (!cfg.rc_mqtt || KC_BTN[i].cmd == KC_LOCK || KC_BTN[i].cmd == KC_UNLOCK) continue;   // dafuer gibt es das Schloss
     String p = "{\"name\":\"" + String(en ? KC_BTN[i].en : KC_BTN[i].de) + "\",\"uniq_id\":\"" + id + "_" + KC_BTN[i].key +
-               "\",\"cmd_t\":\"" + set_topic(KC_BTN[i].key) + "\",\"pl_prs\":\"PRESS\",\"ic\":\"" + KC_BTN[i].icon + "\"," +
+               "\",\"cmd_t\":\"" + tp(KC_BTN[i].key) + "\",\"pl_prs\":\"PRESS\",\"ic\":\"" + KC_BTN[i].icon + "\"," +
                kcan_avail() + device_json() + "}";
     s_mqtt.publish(disc_topic("button", KC_BTN[i].key).c_str(), p.c_str(), true);
     s_mqtt.loop();
   }
   if (cfg.rc_mqtt) {
+    // Ein Schloss kann in HA nur ein Befehls-Topic haben: Aufsperren geht hier mit dem Wort UNLOCK an "Verriegeln"
     String p = "{\"name\":\"" + String(en ? "Central locking" : "Zentralverriegelung") + "\",\"uniq_id\":\"" + id + "_verriegelung\",\"stat_t\":\"" +
-               tp("verriegelung") + "\",\"cmd_t\":\"" + set_topic("verriegelung") + "\"," + kcan_avail() + device_json() + "}";
+               tp("verriegelung") + "\",\"stat_locked\":\"true\",\"stat_unlocked\":\"false\",\"cmd_t\":\"" + tp("verriegeln") +
+               "\",\"pl_lock\":\"true\",\"pl_unlk\":\"UNLOCK\"," + kcan_avail() + device_json() + "}";
     s_mqtt.publish(disc_topic("lock", "verriegelung").c_str(), p.c_str(), true);
     s_mqtt.loop();
   }
@@ -184,33 +186,32 @@ static void kcan_clear() {
   }
   for (int i = 0; i < KC_BTN_N; i++) {
     s_mqtt.publish(disc_topic("button", KC_BTN[i].key).c_str(), "", true);
-    s_mqtt.publish(set_topic(KC_BTN[i].key).c_str(), "", true);
+    s_mqtt.publish(tp(KC_BTN[i].key).c_str(), "", true);
     s_mqtt.loop();
   }
   s_mqtt.publish(disc_topic("sensor", "fernbefehl").c_str(), "", true);
   s_mqtt.publish(tp("fernbefehl").c_str(), "", true);
   s_mqtt.publish(disc_topic("lock", "verriegelung").c_str(), "", true);
   s_mqtt.publish(tp("verriegelung").c_str(), "", true);
-  s_mqtt.publish(set_topic("verriegelung").c_str(), "", true);
 }
 
 static void kcan_publish() {
   KcanInfo k;
   kcan_info(k);
   if (!k.paired) return;
-  pub(tp("kcan_modul"), k.online ? "ON" : "OFF");
+  pub(tp("kcan_modul"), tf(k.online));
   if (k.st_valid) {
     uint8_t l = k.st.lock;
-    pub(tp("verriegelung"), l == KL_LOCKED ? "LOCKED" : l == KL_UNKNOWN ? "None" : "UNLOCKED");
+    if (l != KL_UNKNOWN) pub(tp("verriegelung"), tf(l == KL_LOCKED));   // unbekannt: letzten Stand stehen lassen
     if (k.st.flags & KS_DOORS_VALID) {
       static const struct { const char *key; uint8_t bit; } D[] = {
         { "tuer_vl", KD_FL }, { "tuer_vr", KD_FR }, { "tuer_hl", KD_RL }, { "tuer_hr", KD_RR },
         { "klappe_vorn", KD_HOOD }, { "klappe_hinten", KD_TRUNK },
       };
-      for (const auto &d : D) pub(tp(d.key), k.st.doors & d.bit ? "ON" : "OFF");
+      for (const auto &d : D) pub(tp(d.key), tf(k.st.doors & d.bit));
     }
-    if (k.st.flags & KS_CLIM_VALID) pub(tp("klimatisierung"), k.st.flags & KS_CLIM_ON ? "ON" : "OFF");
-    if (k.online && (k.st.flags & KS_LIGHTS_VALID)) pub(tp("fahrlicht"), k.st.flags & KS_LIGHTS_ON ? "ON" : "OFF");
+    if (k.st.flags & KS_CLIM_VALID) pub(tp("klimatisierung"), tf(k.st.flags & KS_CLIM_ON));
+    if (k.online && (k.st.flags & KS_LIGHTS_VALID)) pub(tp("fahrlicht"), tf(k.st.flags & KS_LIGHTS_ON));
   }
   if (k.cmd && k.cmd <= KC_FLASH) pub(tp("fernbefehl"), String(kcan_cmd_name(k.cmd)) + ": " + kcan_result_text(k.result));
 }
@@ -219,14 +220,14 @@ static void kcan_publish() {
 // Ein Befehl darf nie von selbst noch einmal kommen. Sonst sperrt das Auto auf, nur weil der Adapter sich neu
 // verbindet: Mosquitto liefert "retained" Nachrichten beim Abonnieren erneut aus, der ioBroker-Broker je nach
 // Einstellung den letzten Wert jedes Datenpunkts. Deshalb dreifach:
-//   1. vor dem Abonnieren und nach jedem Befehl steht auf dem Topic wieder "OFF",
+//   1. vor dem Abonnieren und nach jedem Befehl steht auf dem Topic wieder "false",
 //   2. Nachrichten mit Retain-Kennung gelten nie als Befehl,
 //   3. in den ersten Sekunden nach dem Abonnieren gilt gar nichts als Befehl.
 #define CMD_SETTLE_MS 5000
 static uint32_t s_sub_at = 0;
 static bool s_was_paired = false;
 static uint8_t s_rx_cmd = KC_NONE;
-static int s_rx_reset = 0;        // Bitmaske: Topic zuruecksetzen (Bit KC_BTN_N = verriegelung)
+static int s_rx_reset = 0;        // Bitmaske: Topic zuruecksetzen
 static bool s_rx_old = false;
 
 static bool is_press(const char *s) {
@@ -249,13 +250,14 @@ static void on_message(char *topic, uint8_t *payload, unsigned int len) {
   v[len] = 0;
   uint8_t cmd = KC_NONE;
   int reset = 0;
-  if (set_topic("verriegelung") == topic) {
-    if (!strcasecmp(v, "LOCK")) cmd = KC_LOCK;
-    else if (!strcasecmp(v, "UNLOCK")) cmd = KC_UNLOCK;
-    if (cmd) reset = 1 << KC_BTN_N;
-  } else {
-    for (int i = 0; i < KC_BTN_N; i++)
-      if (set_topic(KC_BTN[i].key) == topic && is_press(v)) { cmd = KC_BTN[i].cmd; reset = 1 << i; }
+  // ioBroker mit "eigene Topics fuer set und get" haengt an Befehle /set an
+  String t(topic);
+  if (t.endsWith("/set")) t = t.substring(0, t.length() - 4);
+  for (int i = 0; i < KC_BTN_N; i++) {
+    if (tp(KC_BTN[i].key) != t) continue;
+    if (is_press(v)) cmd = KC_BTN[i].cmd;
+    else if (KC_BTN[i].cmd == KC_LOCK && !strcasecmp(v, "UNLOCK")) cmd = KC_UNLOCK;   // Schloss in Home Assistant
+    if (cmd) reset = 1 << i;
   }
   if (!cmd) return;
   s_rx_reset |= reset;
@@ -265,16 +267,14 @@ static void on_message(char *topic, uint8_t *payload, unsigned int len) {
 
 static void reset_topics(int mask) {
   for (int i = 0; i < KC_BTN_N; i++)
-    if (mask & (1 << i)) pub(set_topic(KC_BTN[i].key), "OFF");
-  if (mask & (1 << KC_BTN_N)) pub(set_topic("verriegelung"), "OFF");
+    if (mask & (1 << i)) pub(tp(KC_BTN[i].key), "false");
 }
 
 static void kcan_subscribe() {
   if (!kcan_paired() || !cfg.rc_mqtt) return;
-  reset_topics((1 << (KC_BTN_N + 1)) - 1);
+  reset_topics((1 << KC_BTN_N) - 1);
   s_sub_at = millis();
-  for (int i = 0; i < KC_BTN_N; i++) s_mqtt.subscribe(set_topic(KC_BTN[i].key).c_str());
-  s_mqtt.subscribe(set_topic("verriegelung").c_str());
+  for (int i = 0; i < KC_BTN_N; i++) s_mqtt.subscribe(tp(KC_BTN[i].key).c_str());
 }
 
 static void kcan_mqtt_loop() {
@@ -317,7 +317,7 @@ static void publish_discovery() {
     const ValDef &d = I3_VALS[i];
     const char *name = en ? d.name_en : d.name_de;
     if (d.binary) {
-      publish_entity("binary_sensor", d.key, name, nullptr, d.dev_class, d.icon, d.diag, nullptr, true);
+      publish_entity("binary_sensor", d.key, name, nullptr, d.dev_class, d.icon, d.diag, nullptr);
     } else {
       // Kilometerstand steigt nur: fuer die HA-Statistik "total_increasing"
       const char *sc = i == V_ODO ? "total_increasing" : "measurement";
@@ -340,8 +340,7 @@ static void publish_discovery() {
   log_event(TXT("MQTT: Home-Assistant-Discovery gesendet", "MQTT: Home Assistant discovery sent"));
 }
 
-// Werte, die es nicht mehr gibt (ab 1.9.0): Discovery und letzten Wert (retained) loeschen,
-// damit sie in Home Assistant verschwinden
+// Werte, die es seit 1.9.0 nicht mehr gibt
 struct GoneDef { const char *comp; const char *key; };
 static const GoneDef GONE[] = {
   { "binary_sensor", "tuer_fahrer" }, { "binary_sensor", "tuer_beifahrer" },
@@ -351,12 +350,34 @@ static const GoneDef GONE[] = {
   { "sensor", "widerstand_min" }, { "sensor", "widerstand_max" },
 };
 
-static void clear_gone() {
-  for (const GoneDef &g : GONE) {
-    s_mqtt.publish(disc_topic(g.comp, g.key).c_str(), "", true);
-    s_mqtt.publish(tp(g.key).c_str(), "", true);
+// Einmal nach dem Update von 1.12.x oder aelter: die alten Topics (praefix/<schluessel>/state, .../set, praefix/status) im
+// Broker loeschen. Wirklich nur einmal: im ioBroker-Broker legt auch eine leere Nachricht ein Objekt an, von Hand
+// geloeschte Ordner kaemen sonst bei jedem Verbinden wieder.
+static void clear_old_topics() {
+  String pre = String(cfg.mqtt_prefix) + "/";
+  auto wipe = [&](const String &t) {
+    s_mqtt.publish(t.c_str(), "", true);
     s_mqtt.loop();
+  };
+  for (const GoneDef &g : GONE) {
+    wipe(disc_topic(g.comp, g.key));
+    wipe(pre + g.key + "/state");
   }
+  for (int i = 0; i < V_COUNT; i++) wipe(pre + I3_VALS[i].key + "/state");
+  for (int i = 0; i < EXTRA_COUNT; i++) wipe(pre + EXTRAS[i].key + "/state");
+  wipe(pre + "schlafgrund/state");
+  wipe(pre + "letzter_tiefschlaf/state");
+  wipe(pre + "status");
+  if (kcan_paired()) {
+    for (const KcDef &d : KC_BIN) wipe(pre + d.key + "/state");
+    wipe(pre + "fernbefehl/state");
+    wipe(pre + "verriegelung/state");
+    wipe(pre + "verriegelung/set");
+    for (int i = 0; i < KC_BTN_N; i++) wipe(pre + KC_BTN[i].key + "/set");
+  }
+  if (!s_mqtt.connected()) return;   // abgebrochen: beim naechsten Verbinden noch einmal
+  config_mqtt_old_done();
+  log_event(TXT("MQTT: neue Struktur, alte Topics geleert", "MQTT: new structure, old topics cleared"));
 }
 
 static void clear_discovery() {
@@ -377,18 +398,18 @@ static void publish_values(const ValMask *mask) {   // nullptr = alle
   for (int i = 0; i < V_COUNT; i++) {
     if (mask && !mask->has(i)) continue;
     float v;
-    if (i3_get(i, v)) pub(tp(I3_VALS[i].key), fmt(v, I3_VALS[i].decimals));
+    if (i3_get(i, v)) pub(tp(I3_VALS[i].key), I3_VALS[i].binary ? String(tf(v != 0)) : fmt(v, I3_VALS[i].decimals));
     s_mqtt.loop();
   }
 }
 
 static void publish_status() {
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
-  pub(tp("auto_wach"), power_car_awake() ? "ON" : "OFF");
-  pub(tp("laden"), i3_charging() ? "ON" : "OFF");
-  pub(tp("soc_geschaetzt"), i3_soc_estimated() ? "ON" : "OFF");
+  pub(tp("auto_wach"), tf(power_car_awake()));
+  pub(tp("laden"), tf(i3_charging()));
+  pub(tp("soc_geschaetzt"), tf(i3_soc_estimated()));
   // CAN-Bus aktiv = Auto antwortet auf Abfragen (letzte Antwort < 2 min)
-  pub(tp("can_aktiv"), i3_responding() ? "ON" : "OFF");
+  pub(tp("can_aktiv"), tf(i3_responding()));
   static const char *const BUS[] = { "off", "ok", "error", "bus_off" };
   int bc = i3_bus_code();
   pub(tp("can_bus"), (bc >= 0 && bc <= 3) ? BUS[bc] : "unknown");
@@ -399,7 +420,7 @@ static void publish_status() {
   pub(tp("uptime"), String(millis() / 1000));
   s_last_awake = power_car_awake();
   s_last_charging = i3_charging();
-  pub(tp("display"), net_display_active() ? "ON" : "OFF");
+  pub(tp("display"), tf(net_display_active()));
   s_last_disp = net_display_active();
 
   auto iso = [](time_t t) {
@@ -447,7 +468,7 @@ static bool try_connect() {
   s_last_standby = power_standby();
   pub(status_topic(), s_last_standby ? "standby" : "online");
   if (power_last_sleep()[0]) pub(tp("letzter_tiefschlaf"), power_last_sleep());   // Grund steht sonst nur im Protokoll
-  clear_gone();
+  if (cfg.mqtt_old) clear_old_topics();
   if (cfg.ha_discovery) {
     publish_discovery();
   } else if (!s_disc_cleared) {
@@ -544,13 +565,13 @@ int mqtt_state_code() { return s_state == MQ_CONNECTED ? 1 : s_state == MQ_OFF ?
 
 void mqtt_prepare_sleep() {
   if (!s_mqtt.connected()) return;
-  pub(tp("auto_wach"), "OFF");
-  pub(tp("laden"), "OFF");
-  pub(tp("can_aktiv"), "OFF");
+  pub(tp("auto_wach"), "false");
+  pub(tp("laden"), "false");
+  pub(tp("can_aktiv"), "false");
   pub(tp("can_bus"), "off");
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
   pub(tp("schlafgrund"), power_sleep_reason());
-  if (kcan_paired()) pub(tp("kcan_modul"), "OFF");
+  if (kcan_paired()) pub(tp("kcan_modul"), "false");
   pub(status_topic(), "sleep");
   s_mqtt.loop();
   delay(200);

@@ -3,16 +3,12 @@
  * mqtt_link.h - MQTT mit Home-Assistant-Discovery
  * ------------------------------------------------------------------------
  * Topics (Praefix einstellbar, Standard "bmw_i3"):
- *   bmw_i3/status              online | standby | sleep | offline (Last Will)
- *   bmw_i3/<wert>/state        Messwerte, z. B. bmw_i3/soc/state = 98.7
- *   bmw_i3/auto_wach/state     ON | OFF
- *   bmw_i3/laden/state         ON | OFF
- *   bmw_i3/bordnetz/state      12-V-Spannung
- * Mit gekoppeltem K-CAN-Modul zusaetzlich:
- *   bmw_i3/verriegelung/state  LOCKED | UNLOCKED | None, tuer_vl/state ... ON | OFF
- *   bmw_i3/verriegelung/set    LOCK | UNLOCK
- *   bmw_i3/entriegeln/set, verriegeln/set, klimatisieren/set, lichthupe/set   PRESS, ON, true oder 1
- *   bmw_i3/fernbefehl/state    letzter Befehl und Ergebnis
+ *   bmw_i3/<Ordner>/<Wert>, z. B. bmw_i3/Akku/SOC = 98.7, vollstaendige Liste in mqtt_topics.h
+ *   bmw_i3/System/Adapter_Status   online | standby | sleep | offline (Last Will)
+ *   Ja/Nein-Werte sind immer true | false.
+ * Mit gekoppeltem K-CAN-Modul zusaetzlich Tueren, Verriegelt, Klima/Standklimatisierung und die Befehle:
+ *   bmw_i3/Ansteuern/Entriegeln, Verriegeln, Klimatisieren, Lichthupe   true, 1, ON oder PRESS
+ *   (springt danach auf false zurueck; false loest nie etwas aus)
  * Alle Werte retained, damit Home Assistant / ioBroker nach einem Neustart
  * sofort den letzten Stand haben (auch wenn das Auto schlaeft).
  */

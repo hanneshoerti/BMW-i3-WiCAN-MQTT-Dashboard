@@ -108,7 +108,7 @@ you use the display, it needs the new hotspot password too.
 | Topic prefix | `bmw_i3` | |
 
 **Home Assistant:** set up the MQTT integration, and the device **BMW i3** appears with all sensors. **ioBroker:** the objects are created
-automatically (`mqtt.0.bmw_i3.soc.state` and so on). Sample card, automation and details: [Smart home guide](docs/en/smart-home.md).
+automatically (`mqtt.0.bmw_i3.Akku.SOC` and so on). Sample card, automation and details: [Smart home guide](docs/en/smart-home.md).
 
 ## Screenshots
 
@@ -144,7 +144,7 @@ battery itself: while driving, charging or preconditioning. Below that, the adap
 With a paired **K-CAN module** this changes: the main adapter stays on your home Wi-Fi in a low-power mode so that commands can reach the parked car.
 Below 12.2 V it goes fully to sleep. A command does wake the car, of course.
 
-The standby current has not been measured yet. Keep an eye on the 12 V value (`bordnetz`) for the first few days.
+The standby current has not been measured yet. Keep an eye on the 12 V value (`Bordnetz_12V`) for the first few days.
 
 **While charging,** the i3 only answers for 2 to 3 minutes about every 30 minutes. In between, the adapter estimates the state of charge from the charging
 power and marks it as estimated. If you want real values all the time, turn on *Settings → Keep values live while charging*.

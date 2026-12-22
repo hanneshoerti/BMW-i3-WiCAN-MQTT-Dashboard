@@ -36,6 +36,9 @@ jobs:
           g++ -std=c++17 -Wall -Ifirmware/BMW_i3_WiCAN tools/test_protocol.cpp firmware/BMW_i3_WiCAN/i3_protocol.cpp -o test_protocol
           ./test_protocol
 
+      - name: MQTT pruefen (Topics, true/false, Befehle)
+        run: ./tools/test_mqtt.sh
+
       - name: K-CAN-Modul pruefen (Funkprotokoll, Befehlsablauf)
         run: |
           sudo apt-get update && sudo apt-get install -y libmbedtls-dev
