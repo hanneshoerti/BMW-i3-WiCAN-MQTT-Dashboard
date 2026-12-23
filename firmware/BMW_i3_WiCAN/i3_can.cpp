@@ -9,6 +9,7 @@
 #include "driver/twai.h"
 #include <Preferences.h>
 #include <stdarg.h>
+#include <time.h>
 
 #define REQ_TIMEOUT_MS       1000   // bis zur ersten Antwort bzw. zwischen den Frames
 #define REQ_PENDING_MS       3000   // nach "7F 22 78" (Steuergeraet braucht laenger)
@@ -94,39 +95,53 @@ static uint32_t s_charge_since = 0;
 // ---------------------------------------------------------------------
 // Ereignisprotokoll
 // ---------------------------------------------------------------------
+// Jeder Eintrag merkt sich die Laufzeit (ms). Angezeigt wird die Uhrzeit, sobald der Adapter sie kennt
+// (vom Auto oder NTP), auch fuer Eintraege von davor: Uhrzeit jetzt minus vergangene Zeit.
+// Ohne Uhrzeit wie bisher die Laufzeit (h:mm:ss seit dem Start, mit "+" davor).
 #define LOG_LINES 30
-static char s_log[LOG_LINES][96];
+struct LogEntry { uint32_t ms; char msg[80]; };
+static LogEntry s_log[LOG_LINES];
 static int s_log_head = 0, s_log_n = 0;
 static portMUX_TYPE s_log_mux = portMUX_INITIALIZER_UNLOCKED;
 
 void log_event(const char *fmt, ...) {
-  char msg[80];
+  LogEntry e;
   va_list ap;
   va_start(ap, fmt);
-  vsnprintf(msg, sizeof(msg), fmt, ap);
+  vsnprintf(e.msg, sizeof(e.msg), fmt, ap);
   va_end(ap);
-  uint32_t s = millis() / 1000;
-  char line[96];
-  snprintf(line, sizeof(line), "%02lu:%02lu:%02lu  %s", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60),
-           (unsigned long)(s % 60), msg);
+  e.ms = millis();
   portENTER_CRITICAL(&s_log_mux);
-  strlcpy(s_log[s_log_head], line, sizeof(s_log[0]));
+  s_log[s_log_head] = e;
   s_log_head = (s_log_head + 1) % LOG_LINES;
   if (s_log_n < LOG_LINES) s_log_n++;
   portEXIT_CRITICAL(&s_log_mux);
-  Serial.println(line);
+  uint32_t s = e.ms / 1000;
+  Serial.printf("%02lu:%02lu:%02lu  %s\n", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60), e.msg);
 }
 
 int log_count() { return s_log_n; }
 
 String log_line(int i) {
   if (i < 0 || i >= s_log_n) return String();
-  char line[96];
+  LogEntry e;
   portENTER_CRITICAL(&s_log_mux);
-  int idx = (s_log_head - 1 - i + LOG_LINES) % LOG_LINES;
-  strlcpy(line, s_log[idx], sizeof(line));
+  e = s_log[(s_log_head - 1 - i + LOG_LINES) % LOG_LINES];
   portEXIT_CRITICAL(&s_log_mux);
-  return String(line);
+  char ts[24];
+  time_t now = time(nullptr);
+  if (now > 1700000000) {
+    time_t t = now - (time_t)((millis() - e.ms) / 1000);
+    struct tm lt, ln;
+    localtime_r(&t, &lt);
+    localtime_r(&now, &ln);
+    if (lt.tm_yday == ln.tm_yday && lt.tm_year == ln.tm_year) strftime(ts, sizeof(ts), "%H:%M:%S", &lt);
+    else strftime(ts, sizeof(ts), "%d.%m. %H:%M:%S", &lt);      // aelter als heute: mit Datum
+  } else {
+    uint32_t s = e.ms / 1000;
+    snprintf(ts, sizeof(ts), "+%lu:%02lu:%02lu", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
+  }
+  return String(ts) + "  " + e.msg;
 }
 
 // ---------------------------------------------------------------------
