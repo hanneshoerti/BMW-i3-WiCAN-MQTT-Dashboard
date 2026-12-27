@@ -12,9 +12,6 @@ WiCAN.
 | Datei (USB) | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
 | Datei (Update über WLAN) | `bmw_i3_dashboard_ota.bin` | `bmw_i3_dashboard4_ota.bin` |
 
-> [!NOTE]
-> Die Firmware für das 4-Zoll-Display ist noch nicht auf echter Hardware getestet.
-
 Mit verbundenem Display fragt der WiCAN Spannung und Strom alle 250 ms ab. Das passiert nur, solange das Auto gebraucht wird
 (fahrbereit, lädt, entriegelt oder eine Tür offen; ohne K-CAN-Modul die ersten 5 Minuten nach dem Aufwachen). Beim abgestellten,
 verriegelten Auto fragt er langsam ab, sonst schläft das Auto nie ein. Das ist wichtig, wenn das Display an einem geschalteten Plus

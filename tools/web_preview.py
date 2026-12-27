@@ -307,10 +307,10 @@ def main():
                       ("/dp", "web_diagnose", 1000, 900, False), ("/mehr", "web_more", 1000, 900, False),
                       ("/", "web_remote", 1000, 900, "#rc"), ("/config", "web_kcan", 1000, 900, "#kc")]
         # Auto-Karte in verschiedenen Zustaenden: Werte im Browser aendern, danach nicht mehr abfragen
-        hot = {"motortemp_1": 84, "motortemp_2": 91, "innentemp": 43, "aussentemp": 34, "temp_avg": 46}
-        drive = {"motortemp_1": 48, "motortemp_2": 56, "innentemp": 21, "aussentemp": 18.5, "temp_avg": 24.3}
-        cars = [("web_car", {}, 1000)] if CHARGING else [
-            ("web_car", {}, 1000), ("web_car_open", {"v": hot, "kc": {"d": 63, "l": 2}}, 1000),
+        hot = {"soc": 46, "motortemp_1": 84, "motortemp_2": 91, "innentemp": 43, "aussentemp": 34, "temp_avg": 46}
+        drive = {"soc": 62, "motortemp_1": 48, "motortemp_2": 56, "innentemp": 21, "aussentemp": 18.5, "temp_avg": 24.3}
+        cars = [("web_car", {"v": {"soc": 64}}, 1000)] if CHARGING else [
+            ("web_car", {"v": {"soc": 71}}, 1000), ("web_car_open", {"v": hot, "kc": {"d": 63, "l": 2}}, 1000),
             ("web_car_door", {"v": drive, "kc": {"d": 33, "l": 2}}, 1000),
             ("web_car_tire", {"v": dict(drive, reifen_hl=2.52, reifen_vr=1.95)}, 1000), ("web_car_mobile", {"v": drive}, 400)]
         shots += [("/", n, w, 1200, "#car", mod) for n, mod, w in cars]

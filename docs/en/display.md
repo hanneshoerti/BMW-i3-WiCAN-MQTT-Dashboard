@@ -12,9 +12,6 @@ WiCAN.
 | File (USB) | `bmw_i3_dashboard_full.bin` | `bmw_i3_dashboard4_full.bin` |
 | File (update over Wi-Fi) | `bmw_i3_dashboard_ota.bin` | `bmw_i3_dashboard4_ota.bin` |
 
-> [!NOTE]
-> The firmware for the 4 inch display has not been tested on real hardware yet.
-
 With a display connected, the WiCAN reads voltage and current every 250 ms. It only does so while the car is in use (ready to drive,
 charging, unlocked or a door open; without the K-CAN module the first 5 minutes after the car wakes up). With the car parked and locked
 it polls slowly, otherwise the car never goes to sleep. This matters if the display runs from a switched supply that stays on while the

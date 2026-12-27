@@ -16,18 +16,38 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 
 <p align="center"><a href="docs/web_status_charging.png"><img src="docs/web_top_charging.png" alt="Weboberfläche beim Laden: Ladezustand, Reichweite, Leistung und Fernfunktionen" width="820"></a></p>
 
+## Inhalt
+
+1. [Was du bekommst](#was-du-bekommst)
+2. [So spielt alles zusammen](#so-spielt-alles-zusammen)
+3. [Weboberfläche](#weboberfläche)
+4. [Fernfunktionen](#fernfunktionen)
+5. [Display im Auto](#display-im-auto)
+6. [Alle Messwerte](#alle-messwerte)
+7. [Home Assistant](#home-assistant)
+8. [ioBroker und MQTT](#iobroker-und-mqtt)
+9. [Was du brauchst](#was-du-brauchst)
+10. [Installation](#installation)
+11. [Einrichtung](#einrichtung)
+12. [Aktualisieren](#aktualisieren)
+13. [Weckt das Auto oder entlädt es die Batterie?](#weckt-das-auto-oder-entlädt-es-die-batterie)
+14. [Sicherheit](#sicherheit)
+15. [Häufige Fragen](#häufige-fragen)
+16. [Wie funktioniert das?](#wie-funktioniert-das)
+17. [Zurück zur Original-Firmware](#zurück-zur-original-firmware)
+18. [Dokumentation](#dokumentation), [Mitmachen](#mitmachen) und [Danke](#danke)
+
 ## Was du bekommst
 
 - **Live-Werte:** Ladezustand, Reichweite je Fahrmodus, Leistung, Temperaturen, Verbrauch, Reifendruck, Kilometerstand
 - **Akku-Gesundheit:** SOH, Kapazität, Zellspannungen, Alterung, mit täglichem Verlauf, der zeigt, wie der Akku über die Jahre altert
 - **Laden:** AC ein- und dreiphasig, Spannung, Strom, Leistung, Restzeit, Ladeende
 - **Home Assistant:** alle Sensoren erscheinen von selbst (MQTT-Discovery). ioBroker und jeder andere MQTT-Client gehen auch
-- **[Weboberfläche](docs/weboberflaeche.md)** für Handy und PC, auf Deutsch und Englisch. Das Auto im Bild zeigt Reifendruck, Temperaturen, offene Türen und das Schloss
-- **Fernfunktionen (optional):** Verriegeln, Entriegeln, Klimatisieren, Lichthupe, dazu der Zustand von Schloss, Türen und Klappen
-- **Display im Auto (optional):** AMOLED 1,8" oder Touch 4"
+- **[Weboberfläche](#weboberfläche)** für Handy und PC, auf Deutsch und Englisch. Das Auto im Bild zeigt Ladestand, Reifendruck, Temperaturen, offene Türen und das Schloss
+- **[Fernfunktionen](#fernfunktionen) (optional):** Verriegeln, Entriegeln, Klimatisieren, Lichthupe, dazu der Zustand von Schloss, Türen und Klappen
+- **[Display im Auto](#display-im-auto) (optional):** AMOLED 1,8" oder Touch 4"
 - **Schont die 12-V-Batterie:** Der Adapter fragt nur ab, wenn das Auto wach ist, und schläft mit ihm ein
-
-<p align="center"><img src="docs/overview.svg" alt="Aufbau: Haupt-Adapter, optionales K-CAN-Modul, Smart Home, Browser und Display" width="860"></p>
+- **Updates ohne Kabel:** Adapter, Display und K-CAN-Modul werden alle über dieselbe Weboberfläche aktualisiert
 
 > [!WARNING]
 > **Nutzung auf eigene Gefahr.** Dies ist ein privates Hobbyprojekt, nicht von BMW oder MeatPi. Das Flashen fremder Firmware kann den Adapter
@@ -38,6 +58,229 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 > [!NOTE]
 > **Status: Beta.** Entwickelt und getestet an einem Auto, einem i3 94 Ah von 2017 (BEV, EU). Rückmeldungen zu anderen Baujahren, zum 60-Ah- und
 > 120-Ah-Akku, zum i3s und zum REx sind als [Issue](../../issues) sehr willkommen.
+
+## So spielt alles zusammen
+
+<p align="center"><img src="docs/overview.svg" alt="Aufbau: Haupt-Adapter, optionales K-CAN-Modul, Smart Home, Browser und Display" width="860"></p>
+
+Der **Haupt-Adapter** steckt an der OBD-Buchse und ist die einzige Verbindung ins Netzwerk. Er liest das Auto aus, zeigt die Weboberfläche und
+schickt die Werte per MQTT weiter. Das **K-CAN-Modul** und das **Display** sind Zusätze und reden nur mit ihm.
+
+| Funktion | Haupt-Adapter allein | mit K-CAN-Modul | mit Display |
+|---|:---:|:---:|:---:|
+| Alle Messwerte, Verläufe, Weboberfläche | ✓ | ✓ | ✓ |
+| Home Assistant, ioBroker, MQTT | ✓ | ✓ | ✓ |
+| Türen, Klappen und Schloss sehen | | ✓ | |
+| Verriegeln, Entriegeln, Klimatisieren, Lichthupe | | ✓ | |
+| Bei geparktem Auto über das Heim-WLAN erreichbar | | ✓ | |
+| Uhrzeit direkt vom Auto | | ✓ | |
+| Werte live im Auto, ohne Handy | | | ✓ |
+| Tag und Nacht automatisch nach dem Fahrlicht | | ✓ | ✓ (beides zusammen) |
+
+## Weboberfläche
+
+Die Weboberfläche läuft auf dem Adapter selbst, ohne App und ohne Internet. Du erreichst sie im Heim-WLAN unter `http://bmw-i3.local` und am Hotspot des
+Adapters unter `http://192.168.4.1`. **[In der Live-Demo](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** kannst du alles ausprobieren.
+
+### Das Auto
+
+<p align="center"><a href="docs/weboberflaeche.md#das-auto"><img src="docs/web_car.gif" alt="Auto-Karte in Bewegung: Türen und Klappen gehen auf, das Schloss schließt, das Auto lädt" width="820"></a></p>
+
+- **Reifen:** Druck, Solldruck und Temperatur an jedem Rad. Orange heißt mindestens 0,2 bar zu wenig, Rot mindestens 0,4 bar. Dazu, wie lange die
+  Batterien der Reifensensoren noch halten.
+- **Akku:** Die acht Zellen im Boden füllen sich mit dem Ladezustand. Ihre Farbe zeigt die Temperatur.
+- **Temperaturen:** Motor, Akku, Innenraum und außen. Blau unter 10 °C, Grün bis 40 °C, Orange bis 80 °C, darüber Rot.
+- **Türen, Fronthaube, Heckklappe und Schloss** bewegen sich im Bild mit (mit [K-CAN-Modul](#fernfunktionen)). Offene Teile sind gelb. Beim Verriegeln
+  blinkt das Auto einmal, beim Entriegeln zweimal.
+- **Beim Laden** leuchtet das Auto grün, das Kabel steckt, und die Zelle, die gerade geladen wird, pulsiert.
+
+| Zu wenig Reifendruck | Fahrertür und Heckklappe offen |
+|---|---|
+| <img src="docs/web_car_tire.png" width="410" alt="Vorne rechts rot, hinten links orange"> | <img src="docs/web_car_door.png" width="410" alt="Fahrertür und Heckklappe offen"> |
+| **Alles offen, Motor heiß** | **Beim Laden** |
+| <img src="docs/web_car_open.png" width="410" alt="Alle Türen und Klappen offen, Motor rot"> | <img src="docs/web_car_charging.png" width="410" alt="Auto beim Laden, grün leuchtend"> |
+
+### Statusseite
+
+<p align="center"><img src="docs/web_status.png" alt="Ganze Statusseite" width="760"></p>
+
+- **Verbindungen** ganz oben: Auto, CAN, WLAN, MQTT, Display und K-CAN-Modul auf einen Blick.
+- **Ladezustand und Reichweite:** für Comfort, ECO PRO und ECO PRO+, dazu der Wert, den der Tacho zeigt.
+- **Leistung:** nach rechts Verbrauch bis 125 kW, nach links Rekuperation und Laden bis 50 kW.
+- **Akku:** Gesundheit (SOH), Kapazität im Vergleich zum Neuzustand, Temperaturbereich, Zellspannungen und ihre Streuung, Alterungsfaktor.
+- **Verbrauch:** Nebenverbraucher wie die Heizung, der Durchschnitt dieser Fahrt und seit dem Reset.
+- **Verlauf:** Ladezustand und Leistung der letzten 2 Stunden. Mit Maus oder Finger liest du jeden Punkt ab.
+- **Akku-Verlauf:** Gesundheit und Kapazität mit einem Punkt pro Tag, bis zu 400 Punkte. Er bleibt auch nach einem Neustart erhalten.
+- **Live:** Ein Tipp liest bis zu 10 Minuten lang jede halbe Sekunde, praktisch beim Fahren. *Jetzt abfragen* liest alles einmal neu.
+
+Die letzten bekannten Werte bleiben auch dann stehen, wenn das Auto schläft oder der Adapter neu startet.
+
+### Laden
+
+<p align="center"><img src="docs/web_top_charging.png" alt="Statusseite beim Laden: Ladezustand, Ladeleistung, Ladeende" width="820"></p>
+
+- **Oben:** Ladezustand, Leistung im Akku und wann der Akku voll ist.
+- **Karte AC-Laden:** Leistung, Spannung und Strom je Phase, erlaubter Strom der Wallbox und Netzfrequenz.
+- **Zwischen zwei Antworten:** Der i3 schläft beim Laden zwischendurch ein. Der Adapter rechnet den Ladezustand dann hoch und markiert ihn mit „≈“.
+
+### Mehr Werte, Einstellungen, Diagnose und Handy
+
+| Mehr Werte | Einstellungen |
+|---|---|
+| <img src="docs/web_more.png" width="410" alt="Mehr Werte"> | <img src="docs/web_config.png" width="410" alt="Einstellungen"> |
+| Alle Werte nach Gruppen. Was am Auto noch nicht bestätigt ist, trägt „ungeprüft“. | WLAN, Hotspot, MQTT, Abfragezeiten, Energie, K-CAN-Modul und Sprache. |
+| **Diagnose** | **Am Handy** |
+| <img src="docs/web_diagnose.png" width="410" alt="Diagnose"> | <img src="docs/web_mobile.png" width="200" alt="Statusseite am Handy"> <img src="docs/web_car_mobile.png" width="185" alt="Auto-Karte am Handy"> |
+| Rohantworten aller Anfragen und das Protokoll, falls etwas nicht klappt. | Alles auf einer Seite zum Scrollen, ohne App. |
+
+Alle Einzelheiten: **[Weboberfläche](docs/weboberflaeche.md)**
+
+## Fernfunktionen
+
+<p align="center"><img src="docs/web_remote.png" alt="Karte Fernfunktionen: Zustand von Schloss und Türen, Knöpfe für Klimatisieren, Verriegeln, Entriegeln und Lichthupe" width="760"></p>
+
+Der Haupt-Adapter an der OBD-Buchse liest nur. Für Befehle braucht es einen zweiten ESP32 (MeatPi **WiCAN-USB**) am CAN-Bus des Innenraums, angeschlossen
+am Telematik-Stecker unter der Rücksitzbank. Das Original-Steuergerät bleibt dabei eingesteckt.
+
+| Befehl | Was passiert | Stand |
+|---|---|---|
+| **Klimatisieren** | startet die Standklimatisierung | am i3 94 Ah (2017) getestet |
+| **Verriegeln** | sperrt das Auto zu | getestet |
+| **Entriegeln** | entriegelt die Fahrertür. In der Weboberfläche zweimal antippen | getestet |
+| **Lichthupe** | blinkt kurz auf | bisher nur mit Zündung oder Fahrbereitschaft |
+
+Dazu meldet das Modul, was am Auto los ist: Schloss, alle vier Türen, Fronthaube, Heckklappe, Standklimatisierung und Fahrlicht.
+
+- **Bedienung:** über die Weboberfläche, MQTT, Home Assistant oder ioBroker, auch bei geparktem Auto.
+- **Rückmeldung:** *erledigt* heißt, dass die Wirkung am Bus zu sehen war. Du weißt also, ob das Auto wirklich zu ist.
+- **Tempo:** Ein Befehl braucht einige Sekunden. Steht das Auto schon über eine Stunde, können es bis zu 30 Sekunden sein.
+- **Funk:** Jede Nachricht ist unterschrieben und gilt nur einmal. Mitschneiden und später noch einmal senden wirkt nicht.
+
+<p align="center"><img src="docs/wiring.svg" alt="Anschlussplan: Telematik-Stecker, Spannungswandler und WiCAN-USB" width="820"></p>
+
+**[Anschluss, Einrichtung, Topics und Sicherheit](docs/fernfunktionen.md)**
+
+## Display im Auto
+
+Ein kleines Display zeigt die Werte live beim Fahren. Es holt sie über den Hotspot des Adapters und braucht sonst kein WLAN.
+
+### 4 Zoll (Waveshare ESP32-S3-Touch-LCD-4)
+
+| Fahren | Laden | Fahrt |
+|---|---|---|
+| <img src="docs/display4_drive.png" width="270" alt="Fahren"> | <img src="docs/display4_charging.png" width="270" alt="Laden"> | <img src="docs/display4_trip.png" width="270" alt="Fahrt"> |
+| Leistung mit Zeiger und Spitzenwert, Temperaturen, Ladezustand, Reichweite | Ladezustand, Ladeleistung und die Uhrzeit, zu der der Akku voll ist | Leistung der letzten 3 Minuten, Verbrauch und Nebenverbrauch |
+| **Akku** | **Reifen** | **Einstellungen** |
+| <img src="docs/display4_battery.png" width="270" alt="Akku"> | <img src="docs/display4_tires.png" width="270" alt="Reifen"> | <img src="docs/display4_settings.png" width="270" alt="Einstellungen"> |
+| Gesundheit, Kapazität, Temperaturbereich und Zellspannungen | Druck, Solldruck und Temperatur, mit Warnung bei zu wenig Druck | Helligkeit für Tag und Nacht, Verbindung, PIN und Drehung |
+
+- **Wischen** wechselt die Seite, die große Uhr bleibt immer oben rechts.
+- **Tag und Nacht** schaltet mit dem K-CAN-Modul automatisch um, sobald das Fahrlicht angeht.
+- **Beim Laden** wird das Display nach 10 Minuten fast dunkel. Antippen macht es wieder hell.
+
+### 1,8 Zoll (Waveshare ESP32-S3-Touch-AMOLED-1.8)
+
+| Standheizung | Fahrt | Laden | Details |
+|---|---|---|---|
+| <img src="docs/display_parked.png" width="195" alt="Standheizung"> | <img src="docs/display_drive.png" width="195" alt="Fahrt"> | <img src="docs/display_charging.png" width="195" alt="Laden"> | <img src="docs/display_details.png" width="195" alt="Details"> |
+
+Leistung, Ladezustand, Reichweite und Temperaturen auf einer Seite, dazu eine Detailseite mit Akku-Gesundheit, Kapazität und Zellen.
+
+**[Welche Version passt, Flashen, Stromversorgung und Bedienung](docs/display.md)**
+
+*Alle Bilder zeigen Beispieldaten und wurden am PC erzeugt.*
+
+## Alle Messwerte
+
+Jeder Wert liegt auf einem eigenen MQTT-Topic unter dem Präfix `bmw_i3` (einstellbar).
+
+| Bereich | Werte | Topics (Auswahl) |
+|---|---|---|
+| **Akku** | Ladezustand wie im Tacho und brutto, Spannung, Strom, Leistung, Temperatur (min, max, Mittel) | `Akku/SOC`, `Akku/Spannung`, `Akku/Leistung`, `Akku/Temperatur` |
+| **Akku-Gesundheit** | SOH, Kapazität, Alterungsfaktor, Innenwiderstand, Zellspannung, Zell-SOC und Ruhespannung (jeweils min, max, Mittel) | `Akku/SOH`, `Akku/Kapazitaet`, `Akku/Zellspannung_Min` |
+| **Reichweite** | maximal, wie im Tacho, Comfort, ECO PRO, ECO PRO+ | `Reichweite`, `Fahren/Reichweite_Tacho` |
+| **Fahren** | Verbrauch und Durchschnittstempo dieser Fahrt und seit dem Reset, Nebenverbraucher, Motortemperaturen, Kilometerstand | `Fahren/Verbrauch_Fahrt`, `Fahren/Nebenverbraucher`, `Kilometerstand` |
+| **Laden** | lädt oder nicht, Spannung und Strom je Phase, Leistung, Restzeit, Ladeende, Wallbox und Kabel, Netzfrequenz | `Laedt`, `Laden/Leistung`, `Laden/Ende` |
+| **Reifen** | Druck, Solldruck, Temperatur und Restlaufzeit der Sensorbatterie, für jedes Rad | `Reifen/Druck_VL`, `Reifen/Temperatur_VL` |
+| **Klima** | Außen- und Innentemperatur, Klimakompressor | `Aussentemperatur`, `Innentemperatur` |
+| **Türen und Schloss** ¹ | vier Türen, Fronthaube, Heckklappe, Verriegelung, Standklimatisierung, Fahrlicht | `Verriegelt`, `Tueren/Vorne_Links_offen` |
+| **Adapter** | 12-V-Bordnetz, Auto wach, WLAN-Signal, Laufzeit, Status | `Bordnetz_12V`, `Auto_wach`, `System/Adapter_Status` |
+
+¹ nur mit K-CAN-Modul
+
+Die vollständige Liste mit allen Topics und Einheiten: **[Messwerte und MQTT-Topics](docs/messwerte.md)**. Woher jeder Wert kommt und wie er umgerechnet
+wird, steht in **[protocol.md](docs/protocol.md)**.
+
+## Home Assistant
+
+1. In Home Assistant die MQTT-Integration mit einem Broker einrichten, zum Beispiel dem Add-on „Mosquitto broker“.
+2. In der Weboberfläche des Adapters unter *Einstellungen → MQTT* den Broker eintragen und speichern.
+3. Unter *Einstellungen → Geräte & Dienste → MQTT* erscheint das Gerät **BMW i3** mit allen Sensoren, mit K-CAN-Modul auch mit Schloss und Knöpfen.
+
+Schläft das Auto, bleibt der letzte Ladezustand stehen, statt „nicht verfügbar“ zu zeigen.
+
+**Beispiel: Nachricht bei 80 %**
+
+```yaml
+alias: i3 bei 80 %
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.bmw_i3_ladezustand
+    above: 80
+conditions:
+  - condition: state
+    entity_id: binary_sensor.bmw_i3_ladt
+    state: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "BMW i3 hat 80 % erreicht"
+```
+
+**Beispiel: an kalten Werktagen vorheizen** (mit K-CAN-Modul)
+
+```yaml
+alias: i3 vorheizen
+triggers:
+  - trigger: time
+    at: "06:45:00"
+conditions:
+  - condition: time
+    weekday: [mon, tue, wed, thu, fri]
+  - condition: numeric_state
+    entity_id: sensor.bmw_i3_aussentemperatur
+    below: 5
+actions:
+  - action: button.press
+    target:
+      entity_id: button.bmw_i3_klimatisieren
+```
+
+Eine fertige Karte fürs Dashboard und mehr: **[Smart-Home-Anleitung](docs/smarthome.md)**
+
+## ioBroker und MQTT
+
+Im ioBroker genügt der Adapter **MQTT Broker/Client** (`mqtt.0`). Die Objekte entstehen von selbst, sauber nach Ordnern sortiert:
+
+```
+mqtt.0.bmw_i3
+├── Akku          SOC, SOH, Spannung, Strom, Leistung, Temperatur, Zellen …
+├── Ansteuern     Verriegeln, Entriegeln, Klimatisieren, Lichthupe
+├── Fahren        Reichweiten, Verbrauch, Motortemperatur …
+├── Klima         Standklimatisierung, Kompressor
+├── Laden         Phasen, Leistung, Restzeit, Ladeende …
+├── Reifen        Druck, Soll, Temperatur, Sensorbatterie je Rad
+├── System        Adapter_Status, WLAN_Signal, Laufzeit …
+├── Tueren        Türen, Fronthaube, Heckklappe
+└── Reichweite, Kilometerstand, Aussentemperatur, Innentemperatur, Bordnetz_12V,
+    Auto_wach, Fahrbereit, Laedt, Fahrlicht, Verriegelt
+```
+
+- **Geschaltet wird nur in `Ansteuern`:** Auf `true` setzen löst aus, danach springt der Wert von selbst auf `false`.
+- **Ja/Nein-Werte** sind immer `true` oder `false`, ioBroker legt sie als Bool an.
+- **Alle Werte sind *retained*.** Änderungen kommen höchstens alle 2 Sekunden, alle 10 Minuten kommt alles einmal komplett.
+
+Jeder andere MQTT-Client funktioniert genauso, zum Beispiel Node-RED oder openHAB: einfach `bmw_i3/#` abonnieren.
 
 ## Was du brauchst
 
@@ -110,33 +353,19 @@ esptool.py --chip esp32c3 write_flash 0x0 bmw_i3_wican_full.bin
 **Home Assistant:** MQTT-Integration einrichten, dann erscheint das Gerät **BMW i3** mit allen Sensoren. **ioBroker:** Die Objekte entstehen
 automatisch (`mqtt.0.bmw_i3.Akku.SOC` usw.). Beispiel-Karte, Automation und Details: [Smart-Home-Anleitung](docs/smarthome.md).
 
-## Bilder
+## Aktualisieren
 
-<p align="center"><a href="docs/weboberflaeche.md#das-auto"><img src="docs/web_car.gif" alt="Auto-Karte in Bewegung: Türen und Klappen gehen auf, das Schloss schließt, das Auto lädt" width="760"></a></p>
+Alles läuft über die Weboberfläche des Haupt-Adapters unter **Update**. Einstellungen, Kopplung und Verläufe bleiben erhalten.
 
-| Fahren und Parken | Mehr Werte | Einstellungen | Handy |
-|---|---|---|---|
-| <a href="docs/web_status.png"><img src="docs/web_top.png" width="230" alt="Statusseite"></a> | <img src="docs/web_more.png" width="230" alt="Mehr Werte"> | <img src="docs/web_config.png" width="230" alt="Einstellungen"> | <img src="docs/web_mobile.png" width="120" alt="Am Handy"> |
+| Gerät | Datei | Was dabei passiert |
+|---|---|---|
+| Haupt-Adapter | `bmw_i3_wican_ota.bin` | Er startet neu. Stürzt die neue Firmware in den ersten 60 Sekunden ab, läuft danach wieder die alte |
+| K-CAN-Modul | `bmw_i3_kcan_ota.bin` | Kommt per Funk ans Modul, dauert ein bis zwei Minuten. Ausbauen ist nicht nötig |
+| Display 4" | `bmw_i3_dashboard4_ota.bin` | Das Display muss an und verbunden sein und zeigt den Fortschritt |
+| Display 1,8" | `bmw_i3_dashboard_ota.bin` | wie beim 4"-Display |
 
-**Display 4":** Fahren, Laden, Fahrt, Akku, Reifen
-
-<p><img src="docs/display4_drive.png" width="155" alt="Fahren"> <img src="docs/display4_charging.png" width="155" alt="Laden"> <img src="docs/display4_trip.png" width="155" alt="Fahrt"> <img src="docs/display4_battery.png" width="155" alt="Akku"> <img src="docs/display4_tires.png" width="155" alt="Reifen"></p>
-
-**Display 1,8":** Standheizung, Fahrt, Laden, Details
-
-<p><img src="docs/display_parked.png" width="155" alt="Standheizung"> <img src="docs/display_drive.png" width="155" alt="Fahrt"> <img src="docs/display_charging.png" width="155" alt="Laden"> <img src="docs/display_details.png" width="155" alt="Details"></p>
-
-*Alle Bilder zeigen Beispieldaten und wurden am PC erzeugt.*
-
-## Fernfunktionen (optional)
-
-<p align="center"><img src="docs/web_remote.png" alt="Karte Fernfunktionen: Zustand von Schloss und Türen, Knöpfe für Klimatisieren, Verriegeln, Entriegeln und Lichthupe" width="720"></p>
-
-Der Haupt-Adapter an der OBD-Buchse liest nur. Für Befehle braucht es einen zweiten ESP32 (MeatPi **WiCAN-USB**) am CAN-Bus des Innenraums, angeschlossen am
-Telematik-Stecker unter der Rücksitzbank. Er redet nur mit dem Haupt-Adapter, über eine signierte Funkverbindung. Bedient wird er über dieselbe
-Weboberfläche, MQTT und Home Assistant, auch bei geparktem Auto.
-
-**[Anschluss, Einrichtung, Topics und Sicherheit](docs/fernfunktionen.md)**
+Alle Geräte tragen dieselbe Versionsnummer. Welche Geräte sich bei einer Version wirklich geändert haben, steht im jeweiligen
+[Release](../../releases).
 
 ## Weckt das Auto oder entlädt es die Batterie?
 
@@ -146,13 +375,69 @@ Weboberfläche, MQTT und Home Assistant, auch bei geparktem Auto.
 Mit gekoppeltem **K-CAN-Modul** ist das anders: Der Haupt-Adapter bleibt dann sparsam im Heim-WLAN, damit Befehle beim geparkten Auto ankommen. Unter
 12,2 V schläft er ganz. Ein Befehl weckt das Auto natürlich auf.
 
-Der Ruhestrom ist noch nicht gemessen. Behalte die 12-V-Spannung (`Bordnetz_12V`) die ersten Tage im Blick.
+**Ruhestrom:** Haupt-Adapter in Bereitschaft und K-CAN-Modul ziehen zusammen rund 15 mA (gemessen am Labornetzteil bei 12,5 V, ab 1.13.6). Über lange
+Standzeiten im Auto ist das noch nicht erprobt. Behalte die 12-V-Spannung (`Bordnetz_12V`) die ersten Tage im Blick.
 
 **Beim Laden** antwortet der i3 nur etwa alle 30 Minuten für 2 bis 3 Minuten. Dazwischen rechnet der Adapter den Ladezustand aus der Ladeleistung hoch und
 kennzeichnet ihn als hochgerechnet. Aktuelle Werte zwischendurch gibt es mit **Live** oder *Jetzt abfragen* auf der Statusseite.
 
 **Live** auf der Statusseite liest die Werte bis zu 10 Minuten lang jede halbe Sekunde und hält das Auto dabei wach. Schläft das Auto,
 weckt Live es auf (ab 1.12.17). Ein waches i3 nimmt etwa 0,2 kW aus dem Akku.
+
+## Sicherheit
+
+- **Nur lesen:** Der Haupt-Adapter sendet ausschließlich lesende Diagnose-Anfragen. Er kann am Auto nichts verstellen.
+- **Nur in P:** Das K-CAN-Modul sendet nichts, wenn die Fahrstufe nicht P ist. Sonst hört es nur mit und kann den Bus nicht stören.
+- **Signierter Funk:** Nachrichten zwischen Adapter und Modul sind mit HMAC-SHA256 unterschrieben, den Schlüssel handeln beide beim Koppeln aus.
+- **Keine alten Befehle:** Ein gespeicherter MQTT-Befehl wird nach einem Neustart nie nachgeholt.
+- **Standard-Passwort:** Solange der Hotspot noch `i3dashboard` verwendet, zeigt die Weboberfläche dort nur Werte an. Fernbefehle und Einstellungen gehen dann
+  nur aus dem Heim-WLAN.
+- **Deine Aufgabe:** Wer Zugriff auf deinen MQTT-Server oder dein Heimnetz hat, kann mit K-CAN-Modul das Auto entriegeln. Schütze den MQTT-Server mit Benutzer
+  und Passwort und setze ein Passwort für die Weboberfläche.
+- **Keine Cloud:** Die Daten bleiben bei dir. Es gibt keinen Server von diesem Projekt.
+
+## Häufige Fragen
+
+**Die Reifen sind grau oder die Werte alt. Ist etwas kaputt?**
+Nein. Die Reifensensoren senden nur beim Fahren. Danach bleibt der letzte Wert stehen.
+
+**Der Motor zeigt „--“.**
+Die Motortemperatur gibt es nur bei wachem Auto, und sie wird nicht dauerhaft gespeichert. Nach einem Neustart oder Update des Adapters erscheint sie
+bei der nächsten Fahrt wieder.
+
+**Warum steht vor dem Ladezustand ein „≈“?**
+Der i3 schläft beim Laden zwischendurch ein. So lange rechnet der Adapter den Ladezustand hoch. Sobald das Auto antwortet, ersetzt der echte Wert die
+Schätzung.
+
+**Warum zeigt der Adapter mehr Reichweite als der Tacho?**
+Groß steht die höchste Reichweite aller Fahrmodi, meist ECO PRO+. Der Wert aus dem Tacho steht darunter und in `Fahren/Reichweite_Tacho`.
+
+**Der Adapter ist nicht erreichbar, wenn das Auto parkt.**
+Ohne K-CAN-Modul ist das Absicht: Er schläft mit dem Auto ein. Mit Modul bleibt er im Heim-WLAN, solange die 12-V-Batterie über 12,2 V hat.
+
+**Warum fehlen Türen und Schloss in der Auto-Karte?**
+Sie kommen vom K-CAN-Modul. Ist es nicht erreichbar, blendet die Karte sie aus, statt einen alten Stand zu zeigen.
+
+**Geht es mit dem REx, dem i3s oder einem anderen Akku?**
+Getestet ist ein i3 94 Ah von 2017 ohne REx. 60 Ah und 120 Ah erkennt die Firmware selbst, Rückmeldungen dazu fehlen aber noch. Tank und Benzinreichweite
+des REx liest sie noch nicht aus.
+
+**Kann ich eine andere Sprache einstellen?**
+Ja, Deutsch oder Englisch unter *Einstellungen*. Die Namen in Home Assistant und das Display folgen automatisch.
+
+## Wie funktioniert das?
+
+Der i3 beantwortet an der OBD-Buchse BMW-Diagnoseanfragen mit *erweiterter Adressierung*: Das erste Datenbyte jedes CAN-Frames ist die Adresse des
+Steuergeräts. Die Original-Firmware des Adapters bildet einen ELM327 nach und kann das nicht. Diese Firmware spricht den CAN-Controller direkt an, baut die
+Anfragen selbst und setzt mehrteilige Antworten zusammen.
+
+1. **Auto wach?** Der Adapter misst die 12-V-Spannung. Nur über 13,2 V fragt er ab.
+2. **Fragen:** Schnelle Werte wie Spannung, Strom und Ladezustand kommen alle 10 Sekunden, seltene wie Kapazität und Reichweite alle 5 Minuten.
+3. **Umrechnen und prüfen:** Unsinnige Antworten, etwa die Platzhalter der Reifensensoren im Stand, werden verworfen.
+4. **Verteilen:** per MQTT, in der Weboberfläche und ans Display.
+
+Protokoll, MQTT und Funk werden bei jeder Änderung automatisch getestet, und GitHub baut alle Firmwares neu. Aufbau des Quellcodes, Bauen mit PlatformIO oder
+der Arduino-IDE und Hinweise für eigene Adapter: **[Selbst bauen und Technik](docs/bauen.md)**
 
 ## Zurück zur Original-Firmware
 

@@ -29,7 +29,7 @@ Die Karte **Auto** zeigt Reifen, Temperaturen, Türen, Klappen und Schloss dort,
 ### Temperaturen, von der Seite gesehen
 
 - **Motor** hinten, mit beiden Messpunkten. Für die Farbe zählt der höhere.
-- **Akku** im Boden, der Mittelwert aller Messstellen.
+- **Akku** im Boden, der Mittelwert aller Messstellen. Wie weit die Zellen gefüllt sind, zeigt den Ladezustand: Jede der acht steht für 12,5 % (ab 1.15.1).
 - **Innenraum** hinter den Scheiben und **Außentemperatur** vor dem Auto.
 
 | Farbe | Temperatur |
@@ -56,7 +56,7 @@ Diesen Teil gibt es mit dem optionalen [K-CAN-Modul](fernfunktionen.md).
 
 ### Beim Laden
 
-Das Auto leuchtet grün, das Ladekabel steckt und die Akkuzellen pulsieren.
+Das Auto leuchtet grün und das Ladekabel steckt. Der Akku füllt sich mit dem Ladezustand, und die Zelle, die gerade geladen wird, pulsiert.
 
 <img src="web_car_charging.png" alt="Auto beim Laden, grün leuchtend mit Ladekabel" width="760">
 

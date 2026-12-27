@@ -96,7 +96,8 @@ command takes a few seconds.
   10 minutes). This helps when the router has silently dropped the adapter while it was in power-save mode. From 1.12.19.
 - Up to 1.13.5 a bug kept the main adapter's radio on all the time in standby (24 mA measured at 12 V). From 1.13.6 it sleeps between the router's
   Wi-Fi beacons.
-- The standby current of the two devices has not been measured yet. Please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
+- Standby current: the main adapter in standby and the module together draw about 15 mA (measured on a bench supply at 12.5 V, from 1.13.6). Long
+  parking periods in the car have not been tested yet, so please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
   Once the car has been asleep for an hour, the module asks only every 30 seconds (never less often), so a command then takes up to 30 seconds.
