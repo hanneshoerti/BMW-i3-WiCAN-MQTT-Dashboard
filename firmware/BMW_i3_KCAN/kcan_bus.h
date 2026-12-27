@@ -18,7 +18,8 @@ void bus_set(BusMode m);
 BusMode bus_mode();
 void bus_loop();                     // empfangene Frames auswerten, oft aufrufen
 bool bus_send(const CarFrame &f);    // schaltet in den Normalmodus
-bool bus_awake();                    // lesbarer Frame in den letzten 1,5 s
+bool bus_awake();
+uint32_t bus_quiet_ms();             // so lange kein Frame (seit dem Start, wenn noch keiner kam)                    // lesbarer Frame in den letzten 1,5 s
 bool bus_recent(uint32_t ms);        // ... in den letzten ms
 ExecBus bus_info();
 bool bus_changed();                  // Zustand (Schloss, Tueren, Klima) neu seit dem letzten Aufruf

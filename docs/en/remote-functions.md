@@ -95,6 +95,8 @@ command takes a few seconds.
 - The standby current of the two devices has not been measured yet. Please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
+  Once the car has been asleep for an hour, the module asks only every 30 seconds (never less often), so a command then takes up to 30 seconds.
+  From 1.13.3.
 - You can turn this off under *Settings → Remote functions → Reachable while asleep*.
 
 ## Security
@@ -117,7 +119,8 @@ command takes a few seconds.
 | blocked, not in P | Commands only work in P |
 
 **LEDs on the module:** they show power, contact with the main adapter and bus traffic, but only for the first 10 minutes after plugging it in. To
-check them, briefly disconnect the module from power.
+check them, briefly disconnect the module from power. From 1.13.3 the main adapter's LEDs only light up for the first 10 minutes after starting,
+while the car is awake and when powered via USB.
 
 **Updating the module without removing it:** in the main adapter's web interface, go to *Update → Update the K-CAN module* and choose `bmw_i3_kcan_ota.bin`. The
 main adapter sends it to the module by radio. This takes one to two minutes and also works while the car is parked. Every piece is signed with the pairing key. The

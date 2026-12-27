@@ -8,6 +8,7 @@
 #include "i18n.h"
 #include "kcan_link.h"
 #include "disp_ota.h"
+#include "power.h"
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
@@ -227,6 +228,7 @@ void net_loop() {
 
   bool up = WiFi.status() == WL_CONNECTED;
   uint32_t now = millis();
+  digitalWrite(PIN_LED_CONNECTED, up && power_leds_on() ? LOW : HIGH);   // aktiv LOW
   if (up) s_lost_since = 0;
   else if (!s_lost_since) s_lost_since = now ? now : 1;
 

@@ -90,6 +90,8 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
   10 Minuten). Das hilft, wenn der Router den Adapter im Stromsparmodus stillschweigend abgemeldet hat. Ab 1.12.19.
 - Der Ruhestrom beider Geräte ist noch nicht gemessen. Bitte die ersten Tage `Bordnetz_12V` im Blick behalten.
 - *Einstellungen → Fernfunktionen → Reaktionszeit im Stand:* 2, 5 oder 10 Sekunden. Je länger, desto weniger Strom braucht das Modul.
+  Schläft das Auto schon eine Stunde, fragt das Modul nur noch alle 30 Sekunden (nie seltener), ein Befehl braucht dann bis zu 30 Sekunden.
+  Ab 1.13.3.
   Ein Befehl kommt dafür entsprechend später an.
 - Abschaltbar unter *Einstellungen → Fernfunktionen → Im Schlaf erreichbar*.
 
@@ -113,7 +115,8 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 | gesperrt, Fahrstufe nicht P | Befehle gehen nur in P |
 
 **LEDs am Modul:** Sie zeigen Strom, Kontakt zum Haupt-Adapter und Verkehr am Bus, aber nur in den ersten 10 Minuten nach dem
-Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen.
+Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen. Beim Haupt-Adapter leuchten die LEDs ab 1.13.3 nur in den ersten
+10 Minuten nach dem Start, bei wachem Auto und bei Versorgung über USB.
 
 **Update des Moduls ohne Ausbau:** In der Weboberfläche des Haupt-Adapters unter *Update → K-CAN-Modul aktualisieren* die Datei
 `bmw_i3_kcan_ota.bin` auswählen. Der Haupt-Adapter schickt sie per Funk ans Modul, das dauert ein bis zwei Minuten und geht auch bei geparktem

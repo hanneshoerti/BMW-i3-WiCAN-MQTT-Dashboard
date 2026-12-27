@@ -150,6 +150,7 @@ String log_line(int i) {
 static uint32_t s_led_off_at = 0;
 
 static void led_activity() {
+  if (!power_leds_on()) return;
   digitalWrite(PIN_LED_ACTIVE, LOW);
   s_led_off_at = millis() + 30;
 }
