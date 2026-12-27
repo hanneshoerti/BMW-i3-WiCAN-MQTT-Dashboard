@@ -144,24 +144,6 @@ String log_line(int i) {
 }
 
 // ---------------------------------------------------------------------
-// LEDs
-// ---------------------------------------------------------------------
-static uint32_t s_led_off_at = 0;
-
-static void led_activity() {
-  if (!power_leds_on()) return;
-  digitalWrite(PIN_LED_ACTIVE, LOW);
-  s_led_off_at = millis() + 30;
-}
-
-static void led_service() {
-  if (s_led_off_at && (int32_t)(millis() - s_led_off_at) >= 0) {
-    digitalWrite(PIN_LED_ACTIVE, HIGH);
-    s_led_off_at = 0;
-  }
-}
-
-// ---------------------------------------------------------------------
 // TWAI-Treiber
 // ---------------------------------------------------------------------
 static bool driver_start() {
@@ -242,11 +224,9 @@ static int run_request(const ReqDef &r, uint8_t *out, char *err, size_t err_len)
   while ((int32_t)(deadline - millis()) > 0) {
     twai_message_t m;
     if (twai_receive(&m, pdMS_TO_TICKS(10)) != ESP_OK) {
-      led_service();
       continue;
     }
     if (m.extd || m.rtr || m.identifier != rx_id) continue;
-    led_activity();
     switch (isotp_feed(rx, m.data, m.data_length_code)) {
       case ISOTP_FC_NEEDED: {
         uint8_t fc[8] = { r.ecu, 0x30, 0x00, 0x00, 0, 0, 0, 0 };
@@ -493,7 +473,6 @@ static void can_task(void *arg) {
   uint32_t last_probe = 0;
 
   for (;;) {
-    led_service();
 
     if (s_refresh_req) {
       s_refresh_req = false;

@@ -25,7 +25,6 @@ const char *power_sleep_reason();
 const char *power_last_sleep();     // letzter Tiefschlaf vor diesem Start (Text), "" = keiner seit dem Einschalten  // warum der Adapter gerade ganz schlafen geht (fuer MQTT, vor dem Schlaf)         // so lange ist das Auto schon wach (0 = schlaeft / USB)
 const char *power_mode_text();    // "USB", "wach", "schläft"
 bool power_car_awake();
-bool power_leds_on();              // LEDs nur 10 min nach dem Start, bei wachem Auto oder an USB
 bool power_standby();             // Bereitschaft: Auto schlaeft, Adapter bleibt fuer Fernbefehle erreichbar
 uint32_t power_sleep_in_s();      // Sekunden bis zum Schlafmodus, 0 = keiner geplant
 

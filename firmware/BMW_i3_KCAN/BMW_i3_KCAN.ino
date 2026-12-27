@@ -35,10 +35,9 @@
 
 #define BOOT_AWAKE_MS     60000     // nach dem Start mindestens so lange wach
 #define BUS_QUIET_MS      10000     // Bus so lange still = Auto schlaeft
-#define LED_MS            600000    // LEDs nur so lange nach dem Einstecken (Einbau, Fehlersuche)
 #define CONFIRM_MS        60000
 #define CONFIRM_LIMIT_MS  900000    // neue Firmware ohne Kontakt zum Haupt-Adapter: zurueck zur alten
-#define SERIAL_AWAKE_MS   120000    // nach einer Eingabe am seriellen Monitor so lange wach
+#define SERIAL_AWAKE_MS   120000    // nach einem gueltigen Befehl am seriellen Monitor so lange wach
 
 static Exec ex;
 static bool s_result_seen = true;
@@ -47,7 +46,7 @@ static uint8_t s_pending_sys = KC_NONE;
 static bool s_ota = false;                       // Update ueber Funk angefordert
 extern const char I3_FW_ID[] = "I3FW-ID:kcan";  // Update ueber Funk nimmt nur Dateien mit dieser Kennung
 static bool s_confirmed = false;
-static uint32_t s_serial_at = 0;               // letzte Eingabe am seriellen Monitor (0 = keine)
+static uint32_t s_serial_at = 0;               // letzter gueltiger Befehl am seriellen Monitor (0 = keiner)
 static bool s_cap_resend = false;              // Mitschnitt noch einmal schicken (KC_CAP_SEND)
 
 // Wie beim Haupt-Adapter: Eine neue Firmware gilt erst als gut, wenn sie laeuft UND den
@@ -161,6 +160,8 @@ static void out(const char *fmt, ...) {
 }
 
 static void serial_cmd(const String &l) {
+  // Nur echte Befehle halten wach, nicht jedes Zeichen: Stoerungen auf der Leitung sehen auch wie Eingaben aus
+  if (l == "status" || l == "log") s_serial_at = millis() ? millis() : 1;
   if (l == "status") {
     out(FW_NAME " " FW_VERSION "\ngekoppelt: %s, Kontakt vor: %ld s, Kanal %u\nFrames: %lu, Fehler: %lu, Bus %s\n",
         radio_paired() ? "ja" : "nein", radio_contact_age() == UINT32_MAX ? -1L : (long)(radio_contact_age() / 1000),
@@ -192,8 +193,7 @@ static void serial_cmd(const String &l) {
 static void serial_read(Stream &s, String &l) {
   while (s.available()) {
     char c = s.read();
-    s_serial_at = millis() ? millis() : 1;
-    if (c != '\n' && c != '\r') { if (l.length() < 40) l += c; continue; }
+    if (c != '\n' && c != '\r') { if (c >= ' ' && c <= '~' && l.length() < 40) l += c; continue; }
     String cmd = l;
     l = "";
     cmd.trim();
@@ -237,34 +237,36 @@ static bool may_sleep() {
   return true;
 }
 
+static bool s_slept = false;               // zuletzt geschlafen (fuer den Wachgrund im Protokoll)
+
+static const char *awake_reason() {
+  if (bus_recent(BUS_QUIET_MS)) return "Verkehr auf dem Bus";
+  if (exec_active(ex) || !s_result_seen) return "Befehl";
+  if (cap_recording() || cap_send_due()) return "Mitschnitt";
+  if (s_serial_at && millis() - s_serial_at < SERIAL_AWAKE_MS) return "Befehl am seriellen Monitor";
+  if (radio_searching()) return "sucht Haupt-Adapter";
+  if (HWCDC::isPlugged()) return "USB";
+  return "anderer Grund";
+}
+
 static void sleep_step() {
   static bool was_awake = true;
   if (bus_mode() != BUS_OFF) bus_set(BUS_OFF);
   if (was_awake) mlog("Auto schlaeft, Modul auch");
   was_awake = false;
+  s_slept = true;
   radio_off();
-  digitalWrite(PIN_LED_PWR, LOW);
-  digitalWrite(PIN_LED_CONNECTED, HIGH);
-  digitalWrite(PIN_LED_ACTIVE, HIGH);
   // so oft kurz auf den Bus schauen wie melden: Reaktionszeit im Stand (2, 5 oder 10 s)
   uint32_t ms = radio_sleep_due_ms();
   if (ms > radio_react_ms()) ms = radio_react_ms();
   if (ms >= 20) {
     Serial0.flush();             // Log fertig senden, im Schlaf steht die UART
     esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
-    // Eingabe am seriellen Monitor weckt das Modul (Startbit zieht RX auf LOW).
-    // Nur wenn die Leitung in Ruhe HIGH ist, sonst wuerde es dauernd aufwachen.
-    bool rx_wake = digitalRead(PIN_UART_RX) == HIGH;
-    if (rx_wake) {
-      gpio_wakeup_enable((gpio_num_t)PIN_UART_RX, GPIO_INTR_LOW_LEVEL);
-      esp_sleep_enable_gpio_wakeup();
-    }
+    // Nur der Zeitgeber weckt. Von 1.12.8 bis 1.13.4 weckte auch die serielle Leitung (RX) und hielt das Modul
+    // danach 2 min wach: Ohne Eingabe loeste das staendig aus, das Modul zog auch im Stand ~25-30 mA.
+    // Pegel halten: Im Leichtschlaf trennt das IDF sonst alle Pins, der CAN-Transceiver bliebe nicht sicher im Standby.
+    for (int pin : { PIN_CAN_STBY, PIN_LED_PWR, PIN_LED_CONNECTED, PIN_LED_ACTIVE }) gpio_sleep_sel_dis((gpio_num_t)pin);
     esp_light_sleep_start();
-    if (rx_wake) {
-      gpio_wakeup_disable((gpio_num_t)PIN_UART_RX);
-      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
-      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO) s_serial_at = millis() ? millis() : 1;
-    }
   }
   if (bus_probe()) {
     bus_set(BUS_LISTEN);
@@ -279,22 +281,19 @@ static void sleep_step() {
   }
 }
 
-// Unter der Sitzbank sieht sie niemand: nur in den ersten 10 Minuten nach dem Start.
-// Zum Nachsehen das Modul kurz vom Strom trennen.
-static void leds() {
-  bool on = millis() < LED_MS;
-  digitalWrite(PIN_LED_PWR, on ? HIGH : LOW);
-  digitalWrite(PIN_LED_CONNECTED, on && radio_contact(5000) ? LOW : HIGH);
-  digitalWrite(PIN_LED_ACTIVE, on && bus_awake() && (millis() / 100) % 5 == 0 ? LOW : HIGH);
+// LEDs bleiben immer aus (Wunsch des Besitzers: unter der Sitzbank sieht sie niemand)
+static void leds_off() {
+  pinMode(PIN_LED_PWR, OUTPUT);
+  pinMode(PIN_LED_CONNECTED, OUTPUT);
+  pinMode(PIN_LED_ACTIVE, OUTPUT);
+  digitalWrite(PIN_LED_PWR, LOW);
+  digitalWrite(PIN_LED_CONNECTED, HIGH);
+  digitalWrite(PIN_LED_ACTIVE, HIGH);
 }
 
 void setup() {
   setCpuFrequencyMhz(80);        // reicht fuer CAN und Funk, braucht weniger Strom als 160 MHz
-  pinMode(PIN_LED_PWR, OUTPUT);
-  pinMode(PIN_LED_CONNECTED, OUTPUT);
-  pinMode(PIN_LED_ACTIVE, OUTPUT);
-  digitalWrite(PIN_LED_CONNECTED, HIGH);
-  digitalWrite(PIN_LED_ACTIVE, HIGH);
+  leds_off();
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);      // ohne PC nie blockieren
   Serial0.setTxBufferSize(1024); // Log ueber den CH343 (USB-C des WiCAN-USB), blockiert nicht
@@ -357,7 +356,10 @@ void loop() {
     sleep_step();
   } else {
     if (bus_mode() == BUS_OFF) bus_set(BUS_LISTEN);
-    leds();
+    if (s_slept) {
+      s_slept = false;
+      mlog("Modul bleibt wach: %s", awake_reason());
+    }
     delay(1);
   }
 }

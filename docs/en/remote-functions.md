@@ -118,9 +118,11 @@ command takes a few seconds.
 | bus not readable | Traffic, but no valid messages: check the wiring |
 | blocked, not in P | Commands only work in P |
 
-**LEDs on the module:** they show power, contact with the main adapter and bus traffic, but only for the first 10 minutes after plugging it in. To
-check them, briefly disconnect the module from power. From 1.13.3 the main adapter's LEDs only light up for the first 10 minutes after starting,
-while the car is awake and when powered via USB.
+**LEDs:** from 1.13.5 the LEDs controlled by the firmware stay off on both the module and the main adapter. The web interface shows whether the
+module is running under *Settings → K-CAN module*.
+
+**Standby current:** from 1.12.8 to 1.13.4 a bug kept the module awake almost all the time even while the car was asleep (24 to 30 mA measured at
+12 V). Please update to 1.13.5 or newer.
 
 **Updating the module without removing it:** in the main adapter's web interface, go to *Update → Update the K-CAN module* and choose `bmw_i3_kcan_ota.bin`. The
 main adapter sends it to the module by radio. This takes one to two minutes and also works while the car is parked. Every piece is signed with the pairing key. The
@@ -149,8 +151,8 @@ it arrives, the adapter switches NTP off until the next start. If the iDrive clo
 clock (decoded and raw) and the adapter clock with its source. Needs main adapter and module 1.12.11 or newer.
 
 **On a PC:** serial monitor (115200 baud) on the module's USB-C port. From module firmware 1.12.8 the log shows up there (before, it was not visible through
-this port). Commands: `status` (including the time from 0x2F8), `log` (the last 40 entries) and `entkoppeln` (unpair). If the module is asleep, the first input wakes it up, so send the command
-again. It then stays awake for 2 minutes. Opening the monitor may restart the module.
+this port). Commands: `status` (including the time from 0x2F8), `log` (the last 40 entries) and `entkoppeln` (unpair). From 1.13.5 input no longer wakes a sleeping
+module: briefly disconnect it from power, it then stays awake for at least 1 minute. `status` and `log` keep it awake for another 2 minutes. Opening the monitor may restart the module.
 
 ## Capture
 
