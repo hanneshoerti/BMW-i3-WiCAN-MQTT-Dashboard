@@ -108,7 +108,6 @@ void maint_run() {
   while ((int32_t)(s_until - millis()) > 0 && !(s_restart && (int32_t)(millis() - s_restart) >= 0)) {
     esp_task_wdt_reset();
     srv.handleClient();
-    digitalWrite(PIN_LED_CONNECTED, (millis() / 250) & 1);
     delay(2);
   }
   ESP.restart();

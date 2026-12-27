@@ -114,9 +114,11 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 | Bus nicht lesbar | Verkehr, aber keine gültigen Nachrichten: Anschluss prüfen |
 | gesperrt, Fahrstufe nicht P | Befehle gehen nur in P |
 
-**LEDs am Modul:** Sie zeigen Strom, Kontakt zum Haupt-Adapter und Verkehr am Bus, aber nur in den ersten 10 Minuten nach dem
-Einstecken. Zum Nachsehen das Modul kurz vom Strom trennen. Beim Haupt-Adapter leuchten die LEDs ab 1.13.3 nur in den ersten
-10 Minuten nach dem Start, bei wachem Auto und bei Versorgung über USB.
+**LEDs:** Ab 1.13.5 bleiben die von der Firmware geschalteten LEDs an Modul und Haupt-Adapter immer aus. Ob das Modul läuft, steht in der
+Weboberfläche unter *Einstellungen → K-CAN-Modul*.
+
+**Ruhestrom:** Von 1.12.8 bis 1.13.4 blieb das Modul durch einen Fehler auch bei schlafendem Auto fast ständig wach (gemessen 24 bis 30 mA
+bei 12 V). Bitte auf 1.13.5 oder neuer aktualisieren.
 
 **Update des Moduls ohne Ausbau:** In der Weboberfläche des Haupt-Adapters unter *Update → K-CAN-Modul aktualisieren* die Datei
 `bmw_i3_kcan_ota.bin` auswählen. Der Haupt-Adapter schickt sie per Funk ans Modul, das dauert ein bis zwei Minuten und geht auch bei geparktem
@@ -147,8 +149,8 @@ Zeitstempel falsch. NTP (Heim-WLAN) gilt nur, solange noch keine Zeit vom Auto k
 stehen die Uhr des Autos (entschlüsselt und roh) und die Uhr des Adapters mit ihrer Quelle. Braucht Haupt-Adapter und Modul ab 1.12.11.
 
 **Am PC:** Serieller Monitor (115200 Baud) am USB-C des Moduls. Ab Modul-Firmware 1.12.8 erscheint dort das Protokoll (vorher war es über
-diesen Anschluss nicht zu sehen). Befehle: `status` (auch mit der Uhrzeit aus 0x2F8), `log` (die letzten 40 Einträge) und `entkoppeln`. Schläft das Modul, weckt es die erste
-Eingabe, den Befehl dann noch einmal schicken. Danach bleibt es 2 Minuten wach. Beim Öffnen des Monitors kann das Modul neu starten.
+diesen Anschluss nicht zu sehen). Befehle: `status` (auch mit der Uhrzeit aus 0x2F8), `log` (die letzten 40 Einträge) und `entkoppeln`. Ab 1.13.5 weckt eine
+Eingabe das schlafende Modul nicht mehr: kurz vom Strom trennen, dann ist es mindestens 1 Minute wach. `status` und `log` halten es weitere 2 Minuten wach. Beim Öffnen des Monitors kann das Modul neu starten.
 
 ## Mitschnitt
 

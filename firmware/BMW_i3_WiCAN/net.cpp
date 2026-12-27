@@ -174,7 +174,6 @@ static void on_sta_connected() {
   log_event(TXT("WLAN: verbunden mit \"%s\" (AP ..%02X:%02X, Kanal %u), IP %s, %d dBm",
                 "Wi-Fi: connected to \"%s\" (AP ..%02X:%02X, channel %u), IP %s, %d dBm"),
             WiFi.SSID().c_str(), b ? b[4] : 0, b ? b[5] : 0, (unsigned)WiFi.channel(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
-  digitalWrite(PIN_LED_CONNECTED, LOW);
   if (!s_mdns) {
     s_mdns = MDNS.begin(cfg.hostname);
     if (s_mdns) MDNS.addService("http", "tcp", 80);
@@ -228,7 +227,6 @@ void net_loop() {
 
   bool up = WiFi.status() == WL_CONNECTED;
   uint32_t now = millis();
-  digitalWrite(PIN_LED_CONNECTED, up && power_leds_on() ? LOW : HIGH);   // aktiv LOW
   if (up) s_lost_since = 0;
   else if (!s_lost_since) s_lost_since = now ? now : 1;
 
@@ -253,7 +251,6 @@ void net_loop() {
     on_sta_connected();
   } else if (!up && s_sta_was) {
     log_event(TXT("WLAN: Verbindung verloren", "Wi-Fi: connection lost"));
-    digitalWrite(PIN_LED_CONNECTED, HIGH);
     s_sta_try_at = now + 2000;
   }
   s_sta_was = up;
