@@ -114,6 +114,11 @@ const char *power_mode_text() {
 }
 
 bool power_car_awake() { return s_mode == PM_AWAKE; }
+
+// LEDs sieht im Stand niemand (OBD-Buchse), sie kosten aber Strom: nur in den ersten 10 min nach dem Start
+// (Einbau, Fehlersuche), bei wachem Auto und an USB (am Schreibtisch).
+#define LED_MS 600000
+bool power_leds_on() { return millis() < LED_MS || s_mode != PM_LOW; }
 bool power_standby() { return s_standby; }
 
 static bool sleep_blocked(uint32_t now) {
@@ -219,6 +224,7 @@ void power_loop() {
 
   if (now - s_last_read < 1000) return;
   s_last_read = now;
+  digitalWrite(PIN_LED_PWR, power_leds_on() && !s_standby ? HIGH : LOW);
 
   float v = read_vbat_once();
   s_vbat = (s_vbat < 1.0f || v < 1.0f) ? v : s_vbat * 0.7f + v * 0.3f;

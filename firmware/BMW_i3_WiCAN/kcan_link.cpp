@@ -19,7 +19,7 @@
 #define ONLINE_MS       40000     // Modul meldet sich im Schlaf alle 2-10 s
 #define ONLINE_STBY_MS  (13UL * 60000UL)   // in Bereitschaft hoert der Adapter nur alle 5 min zu
 #define EAR_EVERY_MS    (5UL * 60000UL)
-#define EAR_OPEN_MS     11500     // laenger als die laengste Reaktionszeit des Moduls (10 s); schliesst, sobald es sich meldet
+#define EAR_OPEN_MS     31500     // laenger als die laengste Abfragepause des Moduls (30 s ab 1.13.3); schliesst, sobald es sich meldet
 
 struct Rx { uint8_t mac[6]; uint8_t len; uint8_t d[250]; };
 
