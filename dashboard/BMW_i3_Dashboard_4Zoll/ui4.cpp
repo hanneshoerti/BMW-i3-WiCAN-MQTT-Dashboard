@@ -5,7 +5,7 @@
  *   Seite 1  Fahren    Leistungsskala, Ladezustand, Reichweite; oben links Akku- und Motortemperatur,
  *                      oben rechts Aussen- und Innentemperatur; unten links 12-V-Bordnetz,
  *                      unten rechts Durchschnittsverbrauch seit Reset
- *                      (beim Laden: Ladezustand in der Skala, Restzeit, Ladeleistung)
+ *                      (beim Laden: Ladezustand in der Skala, Ladeleistung, fertig um / Restzeit)
  *   Seite 2  Fahrt     Leistung der letzten 3 Minuten, Verbrauch, Nebenverbraucher
  *   Seite 3  Akku      SOH, Kapazitaet, Temperatur, Zellen
  *   Seite 4  Reifen    Druck, Solldruck, Temperatur
@@ -22,10 +22,12 @@
 #define H 480
 #define HEAD_H 46
 #define TILE_H 408           // Seitenbereich unter der Kopfzeile, darunter die Seitenpunkte
-#define MID_VAL_Y 66         // Seite 1: Motor / Innenraum unter Akku / Aussen
-#define MID_LBL_Y 99
-#define LOW_LBL_Y 232        // Seite 1: 12-V-Bordnetz / Verbrauch seit Reset
-#define LOW_VAL_Y 254
+#define TOP_VAL_Y 26         // Seite 1: Akku / Aussen, Beschriftung darunter
+#define TOP_LBL_Y 54
+#define MID_VAL_Y 81         // Seite 1: Motor / Innenraum
+#define MID_LBL_Y 109
+#define LOW_LBL_Y 261        // Seite 1: 12-V-Bordnetz / Verbrauch seit Reset, Beschriftung darueber
+#define LOW_VAL_Y 283
 
 static lv_obj_t *s_screen, *s_tiles, *s_tile[PAGE_COUNT], *s_dot[PAGE_COUNT];
 static lv_obj_t *s_title, *s_clock, *s_wifi, *s_kcan, *s_night_ico;
@@ -42,6 +44,12 @@ static uint32_t s_sod_at = 0;
 #define CLOCK_MAX_AGE_MS (12UL * 3600UL * 1000UL)
 static bool s_chg_view = false, s_tire_warn = false;
 static void auto_night(int lgt);
+
+// Sekunden seit Mitternacht, -1 = keine (oder zu alte) Uhrzeit vom WiCAN
+static long clock_sod() {
+  if (s_sod < 0 || lv_tick_elaps(s_sod_at) >= CLOCK_MAX_AGE_MS) return -1;
+  return (s_sod + (long)(lv_tick_elaps(s_sod_at) / 1000)) % 86400;
+}
 
 // ---------------------------------------------------------------------
 // Bausteine
@@ -63,9 +71,13 @@ static void set_color(lv_obj_t *l, uint32_t c) {
   if (lv_obj_get_style_text_color(l, 0).full != n.full) lv_obj_set_style_text_color(l, n, 0);
 }
 
-static void set_bg(lv_obj_t *o, uint32_t c, lv_part_t part = LV_PART_MAIN) {
+static void set_bg(lv_obj_t *o, uint32_t c) {
   lv_color_t n = lv_color_hex(c);
-  if (lv_obj_get_style_bg_color(o, part).full != n.full) lv_obj_set_style_bg_color(o, n, part);
+  if (lv_obj_get_style_bg_color(o, 0).full != n.full) lv_obj_set_style_bg_color(o, n, 0);
+}
+
+static uint32_t dark(uint32_t c) {          // Anfang des Farbverlaufs
+  return c == C4_GREEN ? C4_GREEN_LO : c == C4_AMBER ? C4_AMBER_LO : c == C4_RED ? C4_RED_LO : C4_BLUE_LO;
 }
 
 static lv_obj_t *box(lv_obj_t *parent, int x, int y, int w, int h) {
@@ -86,20 +98,54 @@ static lv_obj_t *rect(lv_obj_t *parent, int x, int y, int w, int h, uint32_t col
   return o;
 }
 
-static lv_obj_t *bar(lv_obj_t *parent, int x, int y, int w, int h, int max) {
-  lv_obj_t *b = lv_bar_create(parent);
-  lv_obj_remove_style_all(b);
-  lv_obj_set_pos(b, x, y);
-  lv_obj_set_size(b, w, h);
-  lv_bar_set_range(b, 0, max);
-  lv_obj_set_style_bg_color(b, lv_color_hex(C4_TRACK), 0);
-  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(b, h / 2, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(C4_GREEN), LV_PART_INDICATOR);
-  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_INDICATOR);
-  lv_obj_set_style_radius(b, h / 2, LV_PART_INDICATOR);
-  lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE);
-  return b;
+// Balken aus feinen Strichen, gleiche Optik wie die Skala. Leuchtet von..bis (0..1), davor/danach dunkel;
+// zone_a..zone_b (optional) zeigt einen guten Bereich in der dunklen Farbe.
+#define TB_PITCH 8
+#define TB_W 3
+struct TickBar {
+  lv_obj_t *obj;
+  float from, to, zone_a, zone_b;
+  uint32_t lo, hi;
+  int h;                                   // Hoehe eines dunklen Strichs, leuchtende duerfen hoeher sein
+};
+
+static void tickbar_draw(lv_event_t *e) {
+  const TickBar *b = (const TickBar *)lv_event_get_user_data(e);
+  lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
+  lv_area_t o;
+  lv_obj_get_coords(b->obj, &o);
+  const int n = (lv_area_get_width(&o) - TB_W) / TB_PITCH + 1;
+  const int full = lv_area_get_height(&o), pad = (full - b->h) / 2;
+  int first = (int)lroundf(b->from * n), last = (int)lroundf(b->to * n) - 1;
+  if (b->to > b->from && last < first) last = first;
+  lv_draw_rect_dsc_t r;
+  lv_draw_rect_dsc_init(&r);
+  for (int i = 0; i < n; i++) {
+    bool on = i >= first && i <= last;
+    float p = (float)i / (n - 1);
+    lv_area_t a = { (lv_coord_t)(o.x1 + i * TB_PITCH), (lv_coord_t)(o.y1 + (on ? 0 : pad)),
+                    (lv_coord_t)(o.x1 + i * TB_PITCH + TB_W - 1), (lv_coord_t)(o.y2 - (on ? 0 : pad)) };
+    if (on) r.bg_color = lv_color_mix(lv_color_hex(b->hi), lv_color_hex(b->lo),
+                                      pad ? 255 : (uint8_t)(255 * (i - first) / LV_MAX(last - first, 1)));
+    else r.bg_color = lv_color_hex(p >= b->zone_a && p <= b->zone_b ? b->lo : C4_TRACK);
+    lv_draw_rect(ctx, &r, &a);
+  }
+}
+
+static void tickbar_create(TickBar *b, lv_obj_t *parent, int x, int y, int w, int h, int h_lit) {
+  *b = { box(parent, x, y, w, h_lit), 0, 0, 1, 0, C4_GREEN_LO, C4_GREEN, h };
+  lv_obj_add_event_cb(b->obj, tickbar_draw, LV_EVENT_DRAW_MAIN, b);
+}
+
+static void tickbar_set(TickBar *b, float from, float to, uint32_t hi) {
+  from = LV_CLAMP(0.0f, from, 1.0f);
+  to = LV_CLAMP(0.0f, to, 1.0f);
+  if (fabsf(from - b->from) < 0.0005f && fabsf(to - b->to) < 0.0005f && hi == b->hi) return;
+  b->from = from;
+  b->to = to;
+  b->hi = hi;
+  b->lo = dark(hi);
+  lv_obj_invalidate(b->obj);
 }
 
 // ZAHL Einheit auf gemeinsamer Grundlinie. align: wie die Gruppe in ihrem Bereich sitzt
@@ -131,11 +177,11 @@ static void fmt(lv_obj_t *l, const i3_value_t &v, const char *f) {
 }
 
 // Rasterfeld auf Seite 2 und 3: 3 Spalten, Beschriftung oben, Wert darunter
-static Val cell(lv_obj_t *parent, int col, int row, const char *de, const char *en, const char *unit) {
-  int x = 16 + col * 154, y = 232 + row * 88;
+static Val cell(lv_obj_t *parent, int col, int y, const char *de, const char *en, const char *unit) {
+  int x = 16 + col * 154;
   lv_obj_t *l = ui_tr_label(parent, de, en, &f4_text_18, C4_MUTED);
   lv_obj_set_pos(l, x, y);
-  return value(parent, x, y + 25, 146, LV_FLEX_ALIGN_START, &f4_num_36, unit, &f4_text_18);
+  return value(parent, x, y + 26, 150, LV_FLEX_ALIGN_START, &f4_num_38, unit, &f4_text_18);
 }
 
 static uint32_t temp_color(const i3_data_t &d) {
@@ -150,17 +196,21 @@ static uint32_t soc_color(float p) { return p <= 15 ? C4_RED : p <= 30 ? C4_AMBE
 // Seite 1: Fahren / Laden
 // ---------------------------------------------------------------------
 static lv_obj_t *d_mode, *d_big, *d_unit, *d_elec, *d_rest;
-static lv_obj_t *d_batt_ico, *d_batt, *d_out_ico, *d_out, *d_motor, *d_cabin, *d_vbat, *d_cons;
+static lv_obj_t *d_batt, *d_out_ico, *d_out, *d_motor, *d_cabin, *d_vbat, *d_cons;
 static Val d_left, d_right;
-static lv_obj_t *d_left_lbl, *d_bar;
+static TickBar d_bar;
+static const char *s_mode = "";           // Wort ueber der Zahl, eine Statusmeldung hat Vorrang (refresh_head)
+static lv_obj_t *d_out_lbl;
+static float s_peak = 0;                 // hoechste Leistung dieser Fahrt (kW)
 
-static uint32_t color_power(int tick) {
-  if (tick < RING_POWER_ZERO) return C4_GREEN;
-  if (tick <= RING_POWER_ZERO + 21) return C4_BLUE;      // bis 50 kW
-  if (tick <= RING_POWER_ZERO + 28) return C4_AMBER;     // bis 75 kW
-  return C4_RED;
+static void color_power(bool up, uint32_t *from, uint32_t *to) {
+  *to = up ? C4_BLUE : C4_GREEN;
+  *from = dark(*to);
 }
-static uint32_t color_soc(int) { return s_d.soc.valid ? soc_color(s_d.soc.v) : C4_GREEN; }
+static void color_soc(bool, uint32_t *from, uint32_t *to) {
+  *to = s_d.soc.valid ? soc_color(s_d.soc.v) : C4_GREEN;
+  *from = dark(*to);
+}
 
 static const char *const SCALE_POWER[RING_LABELS] = { "50", "25", "10", "0", "10", "25", "50", "75", "125" };
 static const char *const SCALE_SOC[RING_LABELS] = { "0", "", "25", "", "50", "", "75", "", "100" };
@@ -172,66 +222,60 @@ static void set_charge_view(bool chg) {
   ring_set_pulse(chg);
   ui4_set_text(d_unit, chg ? "%" : "kW");
   ui4_set_text(d_left.unit, chg ? "kW" : "%");
+  lv_obj_set_style_text_font(d_big, chg ? &f4_num_112 : &f4_num_128, 0);   // "100.0" muss in die Skala passen
+  lv_obj_align(d_big, LV_ALIGN_TOP_MID, 0, chg ? 151 : 145);
   if (chg) {
-    lv_obj_add_flag(d_bar, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(d_bar.obj, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(d_rest, LV_OBJ_FLAG_HIDDEN);
   } else {
-    lv_obj_clear_flag(d_bar, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(d_bar.obj, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(d_rest, LV_OBJ_FLAG_HIDDEN);
   }
 }
 
 static void build_drive(lv_obj_t *p) {
-  ring_create(p, 240, 180, 178);                         // Mitte der Skala
+  ring_create(p, 240, 181, 172);                         // Mitte der Skala
 
   d_mode = ui4_label(p, "", &f4_text_24, C4_MUTED);
-  lv_obj_align(d_mode, LV_ALIGN_TOP_MID, 0, 96);
-  d_big = ui4_label(p, "--", &f4_num_104, C4_VALUE);
-  lv_obj_align(d_big, LV_ALIGN_TOP_MID, 0, 138);
+  lv_obj_align(d_mode, LV_ALIGN_TOP_MID, 0, 101);
+  d_big = ui4_label(p, "--", &f4_num_128, C4_VALUE);
   d_unit = ui4_label(p, "kW", &f4_text_24, C4_MUTED);
-  lv_obj_align(d_unit, LV_ALIGN_TOP_MID, 0, 222);
-  d_elec = ui4_label(p, "", &f4_text_24, C4_VALUE);
-  lv_obj_align(d_elec, LV_ALIGN_TOP_MID, 0, 272);
+  lv_obj_align(d_unit, LV_ALIGN_TOP_MID, 0, 246);
+  d_elec = ui4_label(p, "", &f4_text_20, C4_MUTED);
+  lv_obj_align(d_elec, LV_ALIGN_TOP_MID, 0, 284);
 
-  // Ecken neben der Skala: Akkutemperatur links, Aussentemperatur rechts
-  d_batt_ico = ui4_label(p, ICO_THERMO, &f4_text_24, C4_MUTED);
-  lv_obj_set_pos(d_batt_ico, 16, 10);
-  d_batt = ui4_label(p, "--", &f4_num_36, C4_VALUE);
-  lv_obj_set_pos(d_batt, 36, 9);
-  lv_obj_set_pos(ui_tr_label(p, "Akku", "Battery", &f4_text_18, C4_MUTED), 16, 42);
-
-  d_out = ui4_label(p, "--", &f4_num_36, C4_VALUE);
-  lv_obj_align(d_out, LV_ALIGN_TOP_RIGHT, -16, 9);
-  lv_obj_align(ui_tr_label(p, "Außen", "Outside", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, 42);
-  d_out_ico = ui4_label(p, ICO_SNOW, &f4_text_24, C4_BLUE);
+  // Obere Ecken: Akku und Motor links, Aussen und Innen rechts (Wert oben, Beschriftung darunter)
+  d_batt = ui4_label(p, "--", &f4_num_32, C4_VALUE);
+  lv_obj_set_pos(d_batt, 16, TOP_VAL_Y);
+  lv_obj_set_pos(ui_tr_label(p, "Akku", "Battery", &f4_text_18, C4_MUTED), 16, TOP_LBL_Y);
+  d_out = ui4_label(p, "--", &f4_num_32, C4_VALUE);
+  lv_obj_align(d_out, LV_ALIGN_TOP_RIGHT, -16, TOP_VAL_Y);
+  d_out_lbl = ui_tr_label(p, "Außen", "Outside", &f4_text_18, C4_MUTED);
+  lv_obj_align(d_out_lbl, LV_ALIGN_TOP_RIGHT, -16, TOP_LBL_Y);
+  d_out_ico = ui4_label(p, ICO_SNOW, &f4_text_18, C4_BLUE);   // neben der Beschriftung, oben waere der Ring im Weg
   lv_obj_add_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
-
-  // Darunter wie oben (Wert, Beschriftung darunter): Motor links, Innenraum rechts
-  d_motor = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  d_motor = ui4_label(p, "--", &f4_num_32, C4_VALUE);
   lv_obj_set_pos(d_motor, 16, MID_VAL_Y);
   lv_obj_set_pos(ui_tr_label(p, "Motor", "Motor", &f4_text_18, C4_MUTED), 16, MID_LBL_Y);
-  d_cabin = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  d_cabin = ui4_label(p, "--", &f4_num_32, C4_VALUE);
   lv_obj_align(d_cabin, LV_ALIGN_TOP_RIGHT, -16, MID_VAL_Y);
   lv_obj_align(ui_tr_label(p, "Innen", "Cabin", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, MID_LBL_Y);
 
   // Untere Ecken neben den Enden der Skala (Beschriftung oben, Wert darunter):
   // 12-V-Bordnetz links, Durchschnittsverbrauch seit Reset (Bordcomputer) rechts
   lv_obj_set_pos(ui_tr_label(p, "12 V", "12 V", &f4_text_18, C4_MUTED), 16, LOW_LBL_Y);
-  d_vbat = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  d_vbat = ui4_label(p, "--", &f4_num_32, C4_VALUE);
   lv_obj_set_pos(d_vbat, 16, LOW_VAL_Y);
   lv_obj_align(ui_tr_label(p, "Ø kWh", "Avg kWh", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, LOW_LBL_Y);
-  d_cons = ui4_label(p, "--", &f4_num_36, C4_VALUE);
+  d_cons = ui4_label(p, "--", &f4_num_32, C4_VALUE);
   lv_obj_align(d_cons, LV_ALIGN_TOP_RIGHT, -16, LOW_VAL_Y);
 
   // Unten: Ladezustand (beim Laden: Ladeleistung) und Reichweite
-  d_left_lbl = ui4_label(p, "", &f4_text_18, C4_MUTED);
-  lv_obj_set_pos(d_left_lbl, 16, 306);
-  d_left = value(p, 16, 328, 220, LV_FLEX_ALIGN_START, &f4_num_60, "%", &f4_text_24);
-  lv_obj_align(ui_tr_label(p, "Reichweite", "Range", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_RIGHT, -16, 306);
-  d_right = value(p, 244, 328, 220, LV_FLEX_ALIGN_END, &f4_num_60, "km", &f4_text_24);
-  d_bar = bar(p, 16, 386, 448, 12, 1000);
+  d_left = value(p, 16, 326, 260, LV_FLEX_ALIGN_START, &f4_num_58, "%", &f4_text_24);
+  d_right = value(p, 284, 326, 180, LV_FLEX_ALIGN_END, &f4_num_58, "km", &f4_text_24);
+  tickbar_create(&d_bar, p, 16, 384, 451, 14, 14);
   d_rest = ui4_label(p, "", &f4_text_24, C4_VALUE);
-  lv_obj_align(d_rest, LV_ALIGN_TOP_MID, 0, 380);
+  lv_obj_align(d_rest, LV_ALIGN_TOP_MID, 0, 378);
   set_charge_view(false);
 }
 
@@ -242,12 +286,13 @@ static void update_drive() {
   }
   char b[48];
   fmt(d_batt, d.t_avg, "%.0f°");
-  set_color(d_batt_ico, temp_color(d));
+  uint32_t tc = temp_color(d);                           // zu kalt / zu warm: gelb oder rot
+  set_color(d_batt, tc == C4_AMBER || tc == C4_RED ? tc : C4_VALUE);
   fmt(d_out, d.out_t, "%.1f°");                          // Kombi liefert 0,5-Grad-Schritte
   bool frost = d.out_t.valid && d.out_t.v <= 3.0f;       // wie der Glaettehinweis im Tacho
   if (frost) {
     lv_obj_clear_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align_to(d_out_ico, d_out, LV_ALIGN_OUT_LEFT_MID, -6, 0);
+    lv_obj_align_to(d_out_ico, d_out_lbl, LV_ALIGN_OUT_LEFT_MID, -5, 0);
   } else lv_obj_add_flag(d_out_ico, LV_OBJ_FLAG_HIDDEN);
   fmt(d_right.num, d.range, "%.0f");
   i3_value_t mt = { roundf(d.motor_t.v), d.motor_t.valid }, ct = { roundf(d.cabin_t.v), d.cabin_t.valid };
@@ -258,23 +303,32 @@ static void update_drive() {
   set_color(d_vbat, vb.valid && vb.v < 11.8f ? C4_AMBER : C4_VALUE);
   fmt(d_cons, d.cons_reset, "%.1f");
 
+  // Punkt am Ring: hoechste Leistung, seit das Auto wach ist. Schlaeft oder laedt es, beginnt eine neue Fahrt
+  if (d.charging || !d.awake) s_peak = 0;
+  else if (d.power.valid && -d.power.v > s_peak) s_peak = -d.power.v;
+  ring_set_peak(s_peak >= 1.0f ? ring_power_to_tick(s_peak) : -1);
+
   if (d.charging) {
-    ui4_set_text(d_mode, ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging"));
+    s_mode = ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging");
     fmt(d_big, d.soc, "%.1f");
     ui4_set_text(d_unit, d.soc_est ? ui_t("% geschätzt", "% estimated") : "%");
     ring_set_target(d.soc.valid ? d.soc.v * (RING_TICKS - 1) / 100.0f : 0);
     if (d.ac_volt.valid && d.ac_curr.valid && d.ac_curr.v > 0.5f)
-      snprintf(b, sizeof(b), "%.0f V · %.1f A", d.ac_volt.v, d.ac_curr.v);
-    else if (d.volt.valid && d.curr.valid) snprintf(b, sizeof(b), "%.0f V · %.1f A", d.volt.v, d.curr.v);
+      snprintf(b, sizeof(b), "%.0f V   %.1f A", d.ac_volt.v, d.ac_curr.v);
+    else if (d.volt.valid && d.curr.valid) snprintf(b, sizeof(b), "%.0f V   %.1f A", d.volt.v, d.curr.v);
     else b[0] = 0;
     ui4_set_text(d_elec, b);
-    ui4_set_text(d_left_lbl, ui_t("Ladeleistung", "Charging power"));
     i3_value_t p = d.power;
     if (p.valid && p.v < 0) p.v = 0;
     fmt(d_left.num, p, "%.1f");
     if (d.chg_remain.valid && d.chg_remain.v > 0) {
       int m = (int)d.chg_remain.v;
-      snprintf(b, sizeof(b), ui_t("noch %d:%02d h", "%d:%02d h left"), m / 60, m % 60);
+      long now = clock_sod();
+      if (now >= 0) {
+        int end = (int)((now / 60 + m) % 1440);
+        snprintf(b, sizeof(b), ui_t("fertig um %d:%02d, noch %d:%02d h", "done at %d:%02d, %d:%02d h left"), end / 60, end % 60,
+                 m / 60, m % 60);
+      } else snprintf(b, sizeof(b), ui_t("noch %d:%02d h", "%d:%02d h left"), m / 60, m % 60);
     } else b[0] = 0;
     ui4_set_text(d_rest, b);
     return;
@@ -286,31 +340,28 @@ static void update_drive() {
     snprintf(b, sizeof(b), m >= 9.95f ? "%.0f" : "%.1f", m);
     ui4_set_text(d_big, b);
     ring_set_target(ring_power_to_tick(-kw));
-    ui4_set_text(d_mode, !d.awake ? "" : m < 0.05f ? ui_t("Bereit", "Ready")
-                         : kw > 0 ? ui_t("Rekuperation", "Regen") : ui_t("Verbrauch", "Power"));
+    s_mode = !d.awake ? "" : m < 0.05f ? ui_t("Bereit", "Ready")
+             : kw > 0 ? ui_t("Rekuperation", "Regen") : ui_t("Verbrauch", "Power");
   } else {
     ui4_set_text(d_big, "--");
-    ui4_set_text(d_mode, "");
+    s_mode = "";
     ring_set_target(RING_POWER_ZERO);
   }
-  if (d.volt.valid && d.curr.valid) snprintf(b, sizeof(b), "%.0f V · %.0f A", d.volt.v, fabsf(d.curr.v));
+  if (d.volt.valid && d.curr.valid) snprintf(b, sizeof(b), "%.0f V   %.0f A", d.volt.v, fabsf(d.curr.v));
   else b[0] = 0;
   ui4_set_text(d_elec, b);
 
-  ui4_set_text(d_left_lbl, d.soc_est ? ui_t("Ladezustand (geschätzt)", "Charge (estimated)") : ui_t("Ladezustand", "Charge"));
+  ui4_set_text(d_left.unit, d.soc_est ? ui_t("% geschätzt", "% estimated") : "%");
   fmt(d_left.num, d.soc, "%.1f");
-  if (d.soc.valid) {
-    lv_bar_set_value(d_bar, (int)(d.soc.v * 10), LV_ANIM_OFF);
-    set_bg(d_bar, soc_color(d.soc.v), LV_PART_INDICATOR);
-  }
+  if (d.soc.valid) tickbar_set(&d_bar, 0, d.soc.v / 100.0f, soc_color(d.soc.v));
 }
 
 // ---------------------------------------------------------------------
 // Seite 2: Fahrt
 // ---------------------------------------------------------------------
-#define GRAPH_N  149
-#define GRAPH_MS 1208        // 149 Balken = 3 Minuten
-#define GRAPH_W  447
+#define GRAPH_N  112
+#define GRAPH_MS 1607        // 112 Balken = 3 Minuten
+#define GRAPH_W  448
 #define GRAPH_H  160
 static lv_obj_t *t_graph, *t_up;
 static float s_hist[GRAPH_N];            // + = Verbrauch, - = Rekuperation/Laden
@@ -343,23 +394,25 @@ static void graph_draw(lv_event_t *e) {
     int h = (int)lroundf(fabsf(v) * GRAPH_H / (up + down));
     if (h < 1) continue;
     lv_area_t a;
-    a.x1 = o.x1 + i * 3;
+    a.x1 = o.x1 + i * 4;
     a.x2 = a.x1 + 1;
     if (v > 0) { a.y2 = o.y1 + zero - 1; a.y1 = a.y2 - h + 1; }
     else { a.y1 = o.y1 + zero + 1; a.y2 = a.y1 + h - 1; }
-    r.bg_color = lv_color_hex(v > 0 ? C4_BLUE : C4_GREEN);
+    uint32_t c = v > 0 ? C4_BLUE : C4_GREEN;             // je mehr Leistung, desto heller
+    float q = fabsf(v) / (v > 0 ? up : down);
+    r.bg_color = lv_color_mix(lv_color_hex(c), lv_color_hex(dark(c)), (uint8_t)(LV_MIN(q, 1.0f) * 255));
     lv_draw_rect(ctx, &r, &a);
   }
   lv_area_t z = { o.x1, (lv_coord_t)(o.y1 + zero), o.x2, (lv_coord_t)(o.y1 + zero) };
-  r.bg_color = lv_color_hex(C4_MUTED);
+  r.bg_color = lv_color_hex(C4_MARK);
   lv_draw_rect(ctx, &r, &z);
 }
 
 static void graph_labels() {
-  float up, down;
-  graph_scale(&up, &down);
+  float m = 0;
+  for (float v : s_hist) m = LV_MAX(m, v);
   char b[24];
-  snprintf(b, sizeof(b), "%.0f kW", up);
+  snprintf(b, sizeof(b), "max %.0f kW", m);
   ui4_set_text(t_up, b);
 }
 
@@ -377,19 +430,19 @@ static void graph_timer(lv_timer_t *t) {
 }
 
 static void build_trip(lv_obj_t *p) {
-  lv_obj_set_pos(ui_tr_label(p, "Leistung, letzte 3 Minuten", "Power, last 3 minutes", &f4_text_18, C4_MUTED), 16, 10);
-  t_up = ui4_label(p, "10 kW", &f4_text_18, C4_MUTED);
-  lv_obj_align(t_up, LV_ALIGN_TOP_RIGHT, -16, 10);
-  t_graph = box(p, 16, 40, GRAPH_W, GRAPH_H);
+  lv_obj_set_pos(ui_tr_label(p, "Leistung, letzte 3 Minuten", "Power, last 3 minutes", &f4_text_18, C4_MUTED), 16, 22);
+  t_up = ui4_label(p, "", &f4_text_18, C4_MUTED);
+  lv_obj_align(t_up, LV_ALIGN_TOP_RIGHT, -16, 22);
+  t_graph = box(p, 16, 50, GRAPH_W, GRAPH_H);
   lv_obj_add_event_cb(t_graph, graph_draw, LV_EVENT_DRAW_MAIN, NULL);
   lv_timer_create(graph_timer, GRAPH_MS, NULL);
 
-  t_trip = cell(p, 0, 0, "Ø diese Fahrt", "Avg. this trip", "kWh/100");
-  t_reset = cell(p, 1, 0, "Ø seit Reset", "Avg. since reset", "kWh/100");
-  t_aux = cell(p, 2, 0, "Nebenverbrauch", "Auxiliaries", "kW");
-  t_motor = cell(p, 0, 1, "Motor", "Motor", "°C");
-  t_cabin = cell(p, 1, 1, "Innenraum", "Cabin", "°C");
-  t_vbat = cell(p, 2, 1, "12-V-Bordnetz", "12 V system", "V");
+  t_trip = cell(p, 0, 238, "Ø diese Fahrt", "Avg. this trip", "kWh/100");
+  t_reset = cell(p, 1, 238, "Ø seit Reset", "Avg. since reset", "kWh/100");
+  t_aux = cell(p, 2, 238, "Nebenverbrauch", "Auxiliaries", "kW");
+  t_motor = cell(p, 0, 326, "Motor", "Motor", "°C");
+  t_cabin = cell(p, 1, 326, "Innenraum", "Cabin", "°C");
+  t_vbat = cell(p, 2, 326, "12-V-Bordnetz", "12 V system", "V");
 }
 
 static void update_trip() {
@@ -413,73 +466,66 @@ static void update_trip() {
 #define TEMP_LO (-20)
 #define TEMP_HI 50
 static Val b_soh, b_cap, b_cmin, b_cmax, b_diff, b_schv, b_volt, b_amp;
-static lv_obj_t *b_soh_bar, *b_cap_bar, *b_cap_pct, *b_temp, *b_band;
+static lv_obj_t *b_cap_lbl, *b_temp;
+static TickBar b_soh_bar, b_cap_bar, b_temp_bar;
 
-static int temp_x(float t) {
-  t = t < TEMP_LO ? TEMP_LO : t > TEMP_HI ? TEMP_HI : t;
-  return (int)lroundf((t - TEMP_LO) * 448 / (TEMP_HI - TEMP_LO));
+static float temp_pos(float t) {           // 0..1 auf dem Temperaturband
+  return (LV_CLAMP((float)TEMP_LO, t, (float)TEMP_HI) - TEMP_LO) / (TEMP_HI - TEMP_LO);
 }
 
 static void build_battery(lv_obj_t *p) {
-  lv_obj_set_pos(ui_tr_label(p, "Gesundheit (SOH)", "Health (SOH)", &f4_text_18, C4_MUTED), 16, 10);
-  b_soh = value(p, 16, 34, 208, LV_FLEX_ALIGN_START, &f4_num_60, "%", &f4_text_24);
-  b_soh_bar = bar(p, 16, 92, 208, 10, 100);
-  lv_obj_set_pos(ui_tr_label(p, "Kapazität", "Capacity", &f4_text_18, C4_MUTED), 256, 10);
-  b_cap = value(p, 256, 34, 208, LV_FLEX_ALIGN_START, &f4_num_60, "Ah", &f4_text_24);
-  b_cap_bar = bar(p, 256, 92, 208, 10, 1000);
-  b_cap_pct = ui4_label(p, "", &f4_text_18, C4_MUTED);
-  lv_obj_align(b_cap_pct, LV_ALIGN_TOP_RIGHT, -16, 10);
+  lv_obj_set_pos(ui_tr_label(p, "Gesundheit (SOH)", "Health (SOH)", &f4_text_18, C4_MUTED), 16, 22);
+  b_soh = value(p, 16, 52, 208, LV_FLEX_ALIGN_START, &f4_num_58, "%", &f4_text_24);
+  tickbar_create(&b_soh_bar, p, 16, 111, 211, 14, 14);
+  b_cap_lbl = ui4_label(p, "", &f4_text_18, C4_MUTED);
+  lv_obj_set_pos(b_cap_lbl, 256, 22);
+  b_cap = value(p, 256, 52, 208, LV_FLEX_ALIGN_START, &f4_num_58, "Ah", &f4_text_24);
+  tickbar_create(&b_cap_bar, p, 256, 111, 211, 14, 14);
 
-  // Temperaturband: kaelteste bis waermste Stelle im Akku
-  lv_obj_set_pos(ui_tr_label(p, "Temperatur", "Temperature", &f4_text_18, C4_MUTED), 16, 128);
+  // Temperaturband: kaelteste bis waermste Stelle im Akku, guter Bereich dunkelgruen
+  lv_obj_set_pos(ui_tr_label(p, "Temperatur", "Temperature", &f4_text_18, C4_MUTED), 16, 156);
   b_temp = ui4_label(p, "--", &f4_text_24, C4_VALUE);
-  lv_obj_align(b_temp, LV_ALIGN_TOP_RIGHT, -16, 122);
-  rect(p, 16, 160, 448, 10, C4_TRACK, 5);
-  b_band = rect(p, 16, 157, 16, 16, C4_MUTED, 8);
-  lv_obj_add_flag(b_band, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_align(b_temp, LV_ALIGN_TOP_RIGHT, -16, 150);
+  tickbar_create(&b_temp_bar, p, 16, 183, 451, 14, 22);
+  b_temp_bar.zone_a = temp_pos(BATT_TEMP_COLD_C);
+  b_temp_bar.zone_b = temp_pos(BATT_TEMP_AMBER_C);
   for (int t : { -20, 0, 35, 50 }) {
     char b[8];
     snprintf(b, sizeof(b), "%d°", t);
     lv_obj_t *l = ui4_label(p, b, &f4_text_18, C4_MUTED);
-    if (t == -20) lv_obj_set_pos(l, 16, 178);
-    else if (t == 50) lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -16, 178);
-    else lv_obj_align(l, LV_ALIGN_TOP_MID, 16 + temp_x(t) - 240, 178);
+    if (t == -20) lv_obj_set_pos(l, 16, 212);
+    else if (t == 50) lv_obj_align(l, LV_ALIGN_TOP_RIGHT, -16, 212);
+    else lv_obj_align(l, LV_ALIGN_TOP_MID, 16 + (int)lroundf(temp_pos(t) * 448) - 240, 212);
   }
 
-  b_cmin = cell(p, 0, 0, "Zelle min", "Cell min", "V");
-  b_cmax = cell(p, 1, 0, "Zelle max", "Cell max", "V");
-  b_diff = cell(p, 2, 0, "Differenz", "Difference", "mV");
-  b_schv = cell(p, 0, 1, "SOC brutto", "SOC gross", "%");
-  b_volt = cell(p, 1, 1, "Spannung", "Voltage", "V");
-  b_amp = cell(p, 2, 1, "Strom", "Current", "A");
+  b_cmin = cell(p, 0, 262, "Zelle min", "Cell min", "V");
+  b_cmax = cell(p, 1, 262, "Zelle max", "Cell max", "V");
+  b_diff = cell(p, 2, 262, "Differenz", "Difference", "mV");
+  b_schv = cell(p, 0, 340, "SOC brutto", "SOC gross", "%");
+  b_volt = cell(p, 1, 340, "Spannung", "Voltage", "V");
+  b_amp = cell(p, 2, 340, "Strom", "Current", "A");
 }
 
 static void update_battery() {
   const i3_data_t &d = s_d;
   char b[40];
   fmt(b_soh.num, d.soh, "%.0f");
-  if (d.soh.valid) {
-    lv_bar_set_value(b_soh_bar, (int)d.soh.v, LV_ANIM_OFF);
-    set_bg(b_soh_bar, d.soh.v < 70 ? C4_RED : d.soh.v < 80 ? C4_AMBER : C4_GREEN, LV_PART_INDICATOR);
-  }
+  if (d.soh.valid) tickbar_set(&b_soh_bar, 0, d.soh.v / 100.0f, d.soh.v < 70 ? C4_RED : d.soh.v < 80 ? C4_AMBER : C4_GREEN);
   fmt(b_cap.num, d.cap, "%.1f");
   if (d.cap.valid) {
     int nom = d.nom_ah > 0 ? d.nom_ah : (d.cap.v > 100 ? 120 : d.cap.v > 65 ? 94 : 60);
     float q = d.cap.v / nom;
-    lv_bar_set_value(b_cap_bar, (int)(q * 1000), LV_ANIM_OFF);
-    set_bg(b_cap_bar, q < 0.7f ? C4_RED : q < 0.8f ? C4_AMBER : C4_GREEN, LV_PART_INDICATOR);
-    snprintf(b, sizeof(b), ui_t("neu %d", "new %d"), nom);
-    ui4_set_text(b_cap_pct, b);
-  }
+    tickbar_set(&b_cap_bar, 0, q, q < 0.7f ? C4_RED : q < 0.8f ? C4_AMBER : C4_GREEN);
+    snprintf(b, sizeof(b), ui_t("Kapazität, neu %d Ah", "Capacity, new %d Ah"), nom);
+    ui4_set_text(b_cap_lbl, b);
+  } else ui4_set_text(b_cap_lbl, ui_t("Kapazität", "Capacity"));
   if (d.t_min.valid && d.t_max.valid) {
     if (fabsf(d.t_max.v - d.t_min.v) < 0.05f) snprintf(b, sizeof(b), "%.1f °C", d.t_min.v);
     else snprintf(b, sizeof(b), ui_t("%.1f bis %.1f °C", "%.1f to %.1f °C"), d.t_min.v, d.t_max.v);
     ui4_set_text(b_temp, b);
-    int x1 = temp_x(d.t_min.v), x2 = temp_x(d.t_max.v), w = LV_MAX(x2 - x1, 16);
-    lv_obj_set_pos(b_band, 16 + LV_MIN(LV_MAX((x1 + x2 - w) / 2, 0), 448 - w), 157);
-    lv_obj_set_width(b_band, w);
-    set_bg(b_band, temp_color(d));
-    lv_obj_clear_flag(b_band, LV_OBJ_FLAG_HIDDEN);
+    uint32_t c = temp_color(d);
+    tickbar_set(&b_temp_bar, temp_pos(d.t_min.v), temp_pos(d.t_max.v) + 0.001f, c);
+    b_temp_bar.lo = C4_GREEN_LO;                         // der gute Bereich bleibt gruen
   }
   fmt(b_cmin.num, d.c_min, "%.3f");
   fmt(b_cmax.num, d.c_max, "%.3f");
@@ -496,37 +542,31 @@ static void update_battery() {
 static Val r_val[4];
 static lv_obj_t *r_sub[4], *r_wheel[4], *r_sum;
 
-static lv_obj_t *outline(lv_obj_t *p, int x, int y, int w, int h, int r) {
-  lv_obj_t *o = box(p, x, y, w, h);
-  lv_obj_set_style_border_color(o, lv_color_hex(0x5a595a), 0);
-  lv_obj_set_style_border_width(o, 2, 0);
-  lv_obj_set_style_radius(o, r, 0);
-  return o;
-}
-
 static void build_tires(lv_obj_t *p) {
-  // Auto von oben, Front oben
-  outline(p, 184, 22, 112, 282, 34);
-  outline(p, 196, 84, 88, 40, 12);       // Frontscheibe
-  outline(p, 196, 248, 88, 26, 10);      // Heckscheibe
-  outline(p, 196, 136, 88, 100, 10);     // Dach
-  lv_obj_align(ui_tr_label(p, "vorn", "front", &f4_text_18, C4_MUTED), LV_ALIGN_TOP_MID, 0, 46);
+  static const char *const DE[4] = { "Vorn links", "Vorn rechts", "Hinten links", "Hinten rechts" };
+  static const char *const EN[4] = { "Front left", "Front right", "Rear left", "Rear right" };
+  lv_obj_t *car = lv_img_create(p);                      // Auto von oben, Front oben
+  lv_img_set_src(car, &f4_car);
+  lv_obj_set_style_img_recolor(car, lv_color_hex(C4_ICON), 0);
+  lv_obj_set_style_img_recolor_opa(car, LV_OPA_COVER, 0);
+  lv_obj_set_pos(car, 168, 28);
   for (int i = 0; i < 4; i++) {
     bool right = i & 1, rear = i > 1;
-    int y = rear ? 196 : 40;
-    r_wheel[i] = rect(p, right ? 300 : 166, y + 4, 14, 54, C4_TRACK, 5);
-    r_val[i] = value(p, right ? 332 : 16, y - 4, 132, right ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START, &f4_num_60, "bar",
-                     &f4_text_18);
+    int y = rear ? 216 : 46;
+    lv_align_t al = right ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_TOP_LEFT;
+    int x = right ? -16 : 16;
+    lv_obj_align(ui_tr_label(p, DE[i], EN[i], &f4_text_18, C4_MUTED), al, x, y + 2);
+    r_wheel[i] = rect(p, right ? 301 : 166, y + 24, 13, 50, C4_TRACK, 5);
+    r_val[i] = value(p, right ? 324 : 16, y + 30, 140, right ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START, &f4_num_58, "bar",
+                     &f4_text_20);
     r_sub[i] = ui4_label(p, "", &f4_text_18, C4_MUTED);
-    lv_obj_set_width(r_sub[i], 140);
-    lv_obj_set_style_text_align(r_sub[i], right ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_pos(r_sub[i], right ? 324 : 16, y + 48);
+    lv_obj_align(r_sub[i], al, x, y + 88);
   }
   r_sum = ui4_label(p, "", &f4_text_24, C4_VALUE);
   lv_obj_set_width(r_sum, 448);
   lv_obj_set_style_text_align(r_sum, LV_TEXT_ALIGN_CENTER, 0);
   lv_label_set_long_mode(r_sum, LV_LABEL_LONG_WRAP);
-  lv_obj_align(r_sum, LV_ALIGN_TOP_MID, 0, 334);
+  lv_obj_align(r_sum, LV_ALIGN_TOP_MID, 0, 360);
 }
 
 static void update_tires() {
@@ -552,7 +592,7 @@ static void update_tires() {
     int n = 0;
     b[0] = 0;
     if (d.tire_soll[i].valid) n += snprintf(b, sizeof(b), ui_t("Soll %.1f", "Target %.1f"), d.tire_soll[i].v);
-    if (d.tire_t[i].valid) snprintf(b + n, sizeof(b) - n, "%s%.0f °C", n ? " · " : "", d.tire_t[i].v);
+    if (d.tire_t[i].valid) snprintf(b + n, sizeof(b) - n, "%s%.0f °C", n ? ", " : "", d.tire_t[i].v);
     ui4_set_text(r_sub[i], b);
   }
   s_tire_warn = n_bad > 0;
@@ -579,11 +619,11 @@ static void refresh_head();
 
 // Grosse Uhr rechts oben, jede Sekunde. Ohne Uhrzeit vom WiCAN (oder nach 12 h ohne neue) ausgeblendet.
 static void clock_timer(lv_timer_t *) {
-  bool show = s_sod >= 0 && lv_tick_elaps(s_sod_at) < CLOCK_MAX_AGE_MS;
+  long t = clock_sod();
+  bool show = t >= 0;
   bool was = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
   if (show) {
-    long t = (s_sod + (long)(lv_tick_elaps(s_sod_at) / 1000)) % 86400;
-    char b[8];
+    char b[24];
     snprintf(b, sizeof(b), "%ld:%02ld", t / 3600, (t / 60) % 60);
     ui4_set_text(s_clock, b);
     lv_obj_clear_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
@@ -622,20 +662,29 @@ static void refresh_head() {
   bool clk = !lv_obj_has_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
   lv_obj_t *last = lv_obj_has_flag(s_kcan, LV_OBJ_FLAG_HIDDEN) ? s_wifi : s_kcan;
   lv_obj_update_layout(last);
-  int left = lv_obj_get_x(last) + lv_obj_get_width(last) + 12;
+  int left = lv_obj_get_x(last) + lv_obj_get_width(last) + 8;
+  // Seite 1 hat neben der Uhr keinen Platz: Statusmeldungen stehen dort im Ring
+  bool in_ring = clk && c != C4_VALUE;
+  ui4_set_text(d_mode, in_ring ? t : s_mode);
+  set_color(d_mode, in_ring ? c : s_chg_view ? C4_GREEN : C4_MUTED);
+  if (in_ring && s_page == PAGE_DRIVE) t = "";
   lv_obj_set_style_text_font(s_title, clk && c != C4_VALUE ? &f4_text_18 : &f4_text_24, 0);
   ui4_set_text(s_title, t);
   set_color(s_title, c == C4_VALUE && clk ? C4_MUTED : c);
   if (clk) {
     lv_obj_update_layout(s_clock);
-    lv_obj_set_width(s_title, lv_obj_get_x(s_clock) - 12 - left);
-    lv_obj_align_to(s_title, s_clock, LV_ALIGN_OUT_LEFT_MID, -12, 0);
+    lv_obj_set_width(s_title, lv_obj_get_x(s_clock) - 8 - left);
+    lv_obj_align_to(s_title, s_clock, LV_ALIGN_OUT_LEFT_MID, -8, 0);
   } else {
     lv_obj_set_width(s_title, W - 16 - left);
     lv_obj_set_pos(s_title, left, 10);
   }
   ui4_set_text(s_night_ico, s_set.night ? ICO_MOON : ICO_SUN);
-  for (int i = 0; i < PAGE_COUNT; i++) set_bg(s_dot[i], i == PAGE_TIRES && s_tire_warn ? C4_AMBER : i == s_page ? C4_VALUE : 0x4a4a4a);
+  for (int i = 0; i < PAGE_COUNT; i++) {                 // aktive Seite: laengerer Strich
+    set_bg(s_dot[i], i == PAGE_TIRES && s_tire_warn ? C4_AMBER : i == s_page ? C4_VALUE : C4_MARK);
+    lv_obj_set_pos(s_dot[i], 194 + i * 20 + (i > s_page ? 12 : 0), 464);
+    lv_obj_set_width(s_dot[i], i == s_page ? 20 : 8);
+  }
 }
 
 static void tile_cb(lv_event_t *e) {
@@ -699,13 +748,13 @@ static void auto_night(int lgt) {
 static void night_cb(lv_event_t *e) { (void)e; ui4_toggle_night(); }
 static void gear_cb(lv_event_t *e) { (void)e; ui4_toggle_settings(); }
 
-// Symbolknopf: kleine Grafik, aber 56 x 46 Pixel Tippflaeche
+// Symbolknopf mit 50 x 50 Pixel Tippflaeche, dazu 6 Pixel Rand
 static lv_obj_t *icon_button(lv_obj_t *parent, int x, const char *ico, lv_event_cb_t cb) {
-  lv_obj_t *b = box(parent, x, 0, 56, HEAD_H);
+  lv_obj_t *b = box(parent, x, 0, 50, 50);
   lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
   lv_obj_set_ext_click_area(b, 6);
-  lv_obj_t *l = ui4_label(b, ico, &f4_text_24, C4_MUTED);
+  lv_obj_t *l = ui4_label(b, ico, &f4_icon_40, C4_ICON);
   lv_obj_center(l);
   return l;
 }
@@ -714,7 +763,7 @@ void ui4_create(const ui4_settings_t *initial, ui4_settings_cb_t on_change) {
   s_set = *initial;
   s_on_set = on_change;
   // dunkles Thema fuer Zahlenblock, Regler und Schalter (nachts kein weisses Feld)
-  lv_disp_set_theme(NULL, lv_theme_default_init(NULL, lv_color_hex(C4_BLUE), lv_color_hex(C4_MUTED), true, &f4_text_18));
+  lv_disp_set_theme(NULL, lv_theme_default_init(NULL, lv_color_hex(C4_ACCENT), lv_color_hex(C4_MUTED), true, &f4_text_18));
   s_screen = lv_scr_act();
   lv_obj_set_style_bg_color(s_screen, lv_color_hex(C4_BG), 0);
   lv_obj_set_style_bg_opa(s_screen, LV_OPA_COVER, 0);
@@ -736,24 +785,24 @@ void ui4_create(const ui4_settings_t *initial, ui4_settings_cb_t on_change) {
   build_battery(s_tile[PAGE_BATTERY]);
   build_tires(s_tile[PAGE_TIRES]);
 
-  s_clock = ui4_label(s_screen, "", &f4_num_60, C4_VALUE);
-  lv_obj_align(s_clock, LV_ALIGN_TOP_RIGHT, -14, 2);
+  s_clock = ui4_label(s_screen, "", &f4_num_76, C4_VALUE);
+  lv_obj_align(s_clock, LV_ALIGN_TOP_RIGHT, -14, 8);
   lv_obj_add_flag(s_clock, LV_OBJ_FLAG_HIDDEN);
   s_title = ui4_label(s_screen, "", &f4_text_24, C4_AMBER);
   lv_label_set_long_mode(s_title, LV_LABEL_LONG_WRAP);
   lv_obj_set_style_text_align(s_title, LV_TEXT_ALIGN_RIGHT, 0);
   lv_timer_create(clock_timer, 1000, NULL);
   // Links, gespiegelt zur frueheren Anordnung: Zahnrad, Tag/Nacht, WLAN, K-CAN-Modul
-  icon_button(s_screen, 4, ICO_GEAR, gear_cb);
-  s_night_ico = icon_button(s_screen, 58, ICO_SUN, night_cb);
-  s_wifi = ui4_label(s_screen, ICO_WIFI, &f4_text_24, C4_RED);
-  lv_obj_set_pos(s_wifi, 124, 10);
-  s_kcan = ui4_label(s_screen, ICO_CAR, &f4_icon_24, C4_MUTED);
-  lv_obj_align_to(s_kcan, s_wifi, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
+  icon_button(s_screen, 7, ICO_GEAR, gear_cb);
+  s_night_ico = icon_button(s_screen, 57, ICO_SUN, night_cb);
+  s_wifi = ui4_label(s_screen, ICO_WIFI, &f4_icon_40, C4_RED);
+  lv_obj_align(s_wifi, LV_ALIGN_TOP_MID, 132 - W / 2, 25 - lv_font_get_line_height(&f4_icon_40) / 2);
+  s_kcan = ui4_label(s_screen, ICO_CAR, &f4_icon_40, C4_MUTED);
+  lv_obj_align(s_kcan, LV_ALIGN_TOP_MID, 182 - W / 2, 25 - lv_font_get_line_height(&f4_icon_40) / 2);
   lv_obj_add_flag(s_kcan, LV_OBJ_FLAG_HIDDEN);
 
   for (int i = 0; i < PAGE_COUNT; i++)
-    s_dot[i] = rect(s_screen, 240 - PAGE_COUNT * 10 + 6 + i * 20, 464, 8, 8, 0x4a4a4a, 4);
+    s_dot[i] = rect(s_screen, 194 + i * 20, 464, 8, 4, C4_MARK, 2);
 
   ui4_settings_create(s_screen, &s_set, on_change);
   refresh_head();
@@ -785,7 +834,7 @@ void ui4_set_waiting(bool w) {
   s_waiting = w;
   if (w && !s_chg_view) {                // alte Leistung nicht stehen lassen
     ui4_set_text(d_big, "--");
-    ui4_set_text(d_mode, "");
+    s_mode = "";
     ui4_set_text(d_elec, "");
     ring_set_target(RING_POWER_ZERO);
   }
@@ -817,8 +866,8 @@ void ui4_show_update(int pct) {
     bar = lv_bar_create(box);
     lv_obj_set_size(bar, 320, 12);
     lv_obj_align(bar, LV_ALIGN_CENTER, 0, 30);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0x2a2a2a), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(C4_BLUE), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(C4_TRACK), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(C4_ACCENT), LV_PART_INDICATOR);
     lv_obj_t *h = ui_tr_label(box, "Nicht ausschalten", "Do not switch off", &f4_text_18, C4_MUTED);
     lv_obj_align(h, LV_ALIGN_CENTER, 0, 80);
   }

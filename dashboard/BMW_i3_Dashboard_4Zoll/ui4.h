@@ -11,39 +11,52 @@
 #include "../BMW_i3_Dashboard/ui_lang.h"
 
 // Farben: Messwerte weiss, Beschriftung grau, Farbe nur in Skalen und Symbolen
-#define C4_BG     0x000000
-#define C4_TRACK  0x292829   // in RGB565 neutral, ohne Farbstich
-#define C4_MUTED  0xADAEAD
-#define C4_VALUE  0xFFFFFF
-#define C4_GREEN  0x7DBB2E
-#define C4_AMBER  0xEF9F27
-#define C4_RED    0xE24B4A
-#define C4_BLUE   0x3E9BEE
+#define C4_BG       0x000000
+#define C4_TRACK    0x2A3035   // Striche, die nicht leuchten
+#define C4_MARK     0x59636B   // Hauptstriche, Nulllinie, Seitenpunkte
+#define C4_MUTED    0x9DA6AD
+#define C4_ICON     0xC3CACF
+#define C4_VALUE    0xFFFFFF
+#define C4_GREEN    0xB4EE6A   // Verlaeufe laufen von der _LO-Farbe hierher
+#define C4_GREEN_LO 0x3F7A1C
+#define C4_BLUE     0x7CCBFF
+#define C4_BLUE_LO  0x1D5C9E
+#define C4_AMBER    0xFFB02E
+#define C4_AMBER_LO 0x8A5A0C
+#define C4_RED      0xF0605E
+#define C4_RED_LO   0x8A2624
+#define C4_ACCENT   0x3E9BEE   // Regler und Schalter
 
 // Reifen: Abweichung vom Solldruck in bar
 #define TIRE_LOW_AMBER 0.20f
 #define TIRE_LOW_RED   0.40f
 
+// Schriften, Symbole und Autobild erzeugt tools/make_fonts4.py
 extern "C" {
-extern const lv_font_t f4_num_104;   // 0-9 . -
-extern const lv_font_t f4_num_60;    // 0-9 . - :
-extern const lv_font_t f4_num_36;    // 0-9 . - : % Grad
-extern const lv_font_t f4_text_24;   // Text + Symbole
-extern const lv_font_t f4_text_18;
-extern const lv_font_t f4_icon_24;   // nur ICO_CAR
+extern const lv_font_t f4_num_128;   // 0-9 . -
+extern const lv_font_t f4_num_112;   // 0-9 . -
+extern const lv_font_t f4_num_76;    // 0-9 :      (Uhr)
+extern const lv_font_t f4_num_58;    // 0-9 . -
+extern const lv_font_t f4_num_38;    // 0-9 . -
+extern const lv_font_t f4_num_32;    // 0-9 . - Grad
+extern const lv_font_t f4_text_24;   // Text + FontAwesome-Symbole
+extern const lv_font_t f4_text_20;   // nur Text
+extern const lv_font_t f4_text_18;   // Text + FontAwesome-Symbole
+extern const lv_font_t f4_icon_40;   // Linien-Symbole der Kopfzeile
+extern const lv_img_dsc_t f4_car;    // Auto von oben, nur Deckkraft
 }
 
-// Symbole aus FontAwesome 5 (in f4_text_24 / f4_text_18 enthalten)
+// FontAwesome 5 (in f4_text_24 / f4_text_18)
 #define ICO_CLOSE  "\xEF\x80\x8D"
-#define ICO_GEAR   "\xEF\x80\x93"
 #define ICO_WARN   "\xEF\x81\xB1"
 #define ICO_BOLT   "\xEF\x83\xA7"
-#define ICO_SUN    "\xEF\x86\x85"
-#define ICO_MOON   "\xEF\x86\x86"
-#define ICO_WIFI   "\xEF\x87\xAB"
-#define ICO_THERMO "\xEF\x8B\x89"
 #define ICO_SNOW   "\xEF\x8B\x9C"
-#define ICO_CAR    "\xEF\x86\xB9"   // in f4_icon_24
+// Linien-Symbole (in f4_icon_40)
+#define ICO_GEAR   "\xEE\x80\x81"
+#define ICO_SUN    "\xEE\x80\x82"
+#define ICO_MOON   "\xEE\x80\x83"
+#define ICO_WIFI   "\xEE\x80\x84"
+#define ICO_CAR    "\xEE\x80\x85"
 
 enum { PAGE_DRIVE, PAGE_TRIP, PAGE_BATTERY, PAGE_TIRES, PAGE_COUNT };
 
