@@ -29,7 +29,7 @@ The **Car** card shows tires, temperatures, doors, lids and the lock where they 
 ### Temperatures, seen from the side
 
 - **Motor** at the rear, with both sensors. The higher one sets the color.
-- **Battery** in the floor, the average of all sensors.
+- **Battery** in the floor, the average of all sensors. The cells fill up with the state of charge: each of the eight stands for 12.5 % (from 1.15.1).
 - **Cabin** behind the windows and **outside temperature** in front of the car.
 
 | Color | Temperature |
@@ -56,7 +56,7 @@ This part comes with the optional [K-CAN module](remote-functions.md).
 
 ### While charging
 
-The car glows green, the charging cable is plugged in and the battery cells pulse.
+The car glows green and the charging cable is plugged in. The battery fills up with the state of charge, and the cell being charged pulses.
 
 <img src="../web_car_charging_en.png" alt="Car while charging, glowing green with the charging cable" width="760">
 

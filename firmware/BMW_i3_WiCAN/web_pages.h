@@ -160,7 +160,7 @@ section{--can:#4cc7b1}
 .av{display:grid;grid-template-columns:1fr 1.12fr;gap:20px 34px;align-items:center;margin-top:12px}
 .tv{display:grid;grid-template-columns:1fr auto 1fr;gap:0 16px;align-items:center}
 .tv .c{display:flex;flex-direction:column;justify-content:space-between;height:286px;padding:22px 0;box-sizing:border-box}
-.tv .c.r{text-align:right}.tv span{display:block;white-space:nowrap;color:var(--mute);font-size:13px}.tv b{display:block;font:600 28px/1.2 var(--disp);white-space:nowrap}.tv b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
+.tv .c.r{text-align:right}.tv span{display:block;white-space:nowrap;color:var(--mute);font-size:13px}.tv .tt{font:600 19px/1.3 var(--disp);color:var(--text)}.tt small{font-size:.7em;color:var(--mute);font-weight:500;margin-left:3px}.tv b{display:block;font:600 28px/1.2 var(--disp);white-space:nowrap}.tv b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
 .tv .lo b,.tv .lo .tw{color:var(--warn)}.tv .cr b,.tv .cr .tw{color:var(--crit)}.tv .tw:empty{display:none}
 .wh{fill:var(--blue-hi);transition:fill .4s}.wh.na{fill:#5b6672}.wh.lo{fill:var(--warn)}.wh.cr{fill:var(--crit)}
 .tv svg,.sv svg{overflow:visible}.tv svg{height:286px;width:auto;display:block}.sv svg{width:100%;height:auto;display:block}
@@ -183,10 +183,10 @@ section{--can:#4cc7b1}
 @keyframes bl{0%,100%{opacity:0}30%,60%{opacity:1}}
 .autoc.chg{--ln:#5fdc94;border-color:color-mix(in srgb,var(--chg) 45%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--chg) 18%,transparent),0 18px 60px -30px var(--chg)}
 .autoc.chg .body{filter:drop-shadow(0 0 7px rgba(47,179,107,.75))}.plug{opacity:0;transition:opacity .5s}.chg .plug{opacity:1}
-.cell,.pk{transition:fill .6s,stroke .6s}.chg .cell{fill:#5fdc94;animation:cell 1.6s ease-in-out infinite}.chg .pk{stroke:#5fdc94}
-@keyframes cell{0%,100%{opacity:.45}50%{opacity:1}}
+.cb{fill:#2a3038}.cell{fill:var(--ca)}.cell,.pk{transition:fill .6s,stroke .6s}.chg .cell{fill:#5fdc94;animation:cell 1.6s ease-in-out infinite}.chg .pk{stroke:#5fdc94}.chg .nx{animation:nx 1.6s ease-in-out infinite}
+@keyframes cell{0%,100%{opacity:.72}50%{opacity:1}}@keyframes nx{0%,100%{fill:#2a3038}50%{fill:#5fdc94}}
 @media(max-width:760px){.op .lkt{order:3;flex-basis:100%}.av{grid-template-columns:minmax(0,1fr)}.tv{gap:0 10px}.tv b{font-size:25px}.tv svg{height:262px}.tv .c{height:262px;padding:10px 0}}
-@media(prefers-reduced-motion:reduce){.chg .cell,.b1 .bl,.b2 .bl{animation:none}.mv,.in,.lkt .sh{transition:none}}
+@media(prefers-reduced-motion:reduce){.chg .cell,.chg .nx,.b1 .bl,.b2 .bl{animation:none}.mv,.in,.lkt .sh{transition:none}}
 /* Batterie */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid2 .card{margin:0}
@@ -281,7 +281,7 @@ details table{margin-top:10px}
 <section class='card autoc' id='car'>
  <div class='ah'><h2>{{car}}</h2><span class='lkt'><span id='lkw' hidden><svg viewBox='0 0 24 24' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path class='sh' d='M8.5 11V8a3.5 3.5 0 0 1 7 0v3'/><path d='M6 11h12v9H6z'/></svg><span id='lkx'></span></span></span><b id='odo' title='{{odometer}}'>--<small>km</small></b></div>
  <div class='av'>
-  <div class='tv'><div class='c'><div id='ty0'><span>{{t_fl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div><div id='ty2'><span>{{t_rl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div></div>
+  <div class='tv'><div class='c'><div id='ty0'><span>{{t_fl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span class='tt'>&nbsp;</span><span class='tw'></span></div><div id='ty2'><span>{{t_rl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span class='tt'>&nbsp;</span><span class='tw'></span></div></div>
 <svg viewBox='0 0 160 296' aria-hidden='true'><g class='body'><rect x='3' y='42' width='15' height='54' rx='6' class='wh na' id='w0'/><rect x='142' y='42' width='15' height='54' rx='6' class='wh na' id='w1'/><rect x='3' y='216' width='15' height='54' rx='6' class='wh na' id='w2'/><rect x='142' y='216' width='15' height='54' rx='6' class='wh na' id='w3'/>
 <path d='M80 5C108 5 127 13 132 33C137 57 139 92 139 130V232C139 262 134 279 123 287C110 295 50 295 37 287C26 279 21 262 21 232V130C21 92 23 57 28 33C33 13 52 5 80 5Z' fill='#1a1f25' stroke='var(--ln)' stroke-width='2'/></g>
 <g class='in i4'><path d='M42 18C58 11 102 11 118 18L120 86C96 76 64 76 40 86Z' fill='#050607'/><rect x='58' y='24' width='44' height='26' rx='5' fill='none' stroke='#5b6672' stroke-width='1.5'/></g>
@@ -296,7 +296,7 @@ details table{margin-top:10px}
 <g class='in i5'><path d='M44 242C67 248 93 248 116 242L125 282C104 289 56 289 35 282Z' fill='#050607'/></g>
 <g class='mv t5'><path class='e' d='M45 240C67 246 93 246 115 240L124 281C104 288 56 288 36 281Z' fill='#26303a' fill-opacity='.92' stroke-width='1.5'/><path d='M33 270C34 276 38 280 45 281M127 270C126 276 122 280 115 281' fill='none' stroke='#e5484d' stroke-width='3' stroke-linecap='round'/></g>
 <circle class='bl' cx='30' cy='34' r='7' fill='#ffb02e'/><circle class='bl' cx='130' cy='34' r='7' fill='#ffb02e'/><circle class='bl' cx='32' cy='278' r='7' fill='#ffb02e'/><circle class='bl' cx='128' cy='278' r='7' fill='#ffb02e'/></svg>
-  <div class='c r'><div id='ty1'><span>{{t_fr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div><div id='ty3'><span>{{t_rr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div></div></div>
+  <div class='c r'><div id='ty1'><span>{{t_fr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span class='tt'>&nbsp;</span><span class='tw'></span></div><div id='ty3'><span>{{t_rr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span class='tt'>&nbsp;</span><span class='tw'></span></div></div></div>
   <div class='sv'>
 <svg viewBox='0 0 390 284'>
 <path d='M6 211H384' stroke='#3a424c' stroke-width='1.5'/>
@@ -408,7 +408,7 @@ const tk=$('ticks');[-50,0,25,50,75,100,125].forEach(v=>{const s=document.create
 $('meter').style.setProperty('--z',Z+'%');
 // Auto-Karte: Reifen, Temperaturen, Tueren, Klappen und Schloss
 const W4=['vl','vr','hl','hr'];let LCK=0;
-$('cells').innerHTML=Array.from({length:8},(x,i)=>`<rect class='cell' style='animation-delay:${i*.12}s' x='${132.5+i*15.9}' y='158' width='13' height='17' rx='2.5' fill='var(--ca)'/>`).join('');
+$('cells').innerHTML=Array.from({length:8},(x,i)=>['cb','cell'].map(c=>`<rect class='${c}' style='animation-delay:${i*.12}s' x='${243.8-i*15.9}' y='158' width='13' height='17' rx='2.5'/>`).join('')).join('');
 document.querySelectorAll('.sp').forEach((e,n)=>{const x=n?305:88;e.innerHTML=[0,1,2,3,4].map(i=>{const a=i*Math.PI*.4-1.57,p=(r,w)=>(x+r*Math.cos(w)).toFixed(1)+' '+(180+r*Math.sin(w)).toFixed(1);
  return `<path d='M${p(5,a)}L${p(20,a+.18)}' stroke='#6b7683' stroke-width='2'/>`}).join('')});
 // Farben: unter 10 Grad blau, bis 40 gruen, bis 80 orange, darueber rot, ohne Wert grau
@@ -418,10 +418,12 @@ function carUpd(d,v,ch){const c=$('car'),k=d.kc||{},m1=v.motortemp_1,m2=v.motort
  $('x_m').textContent=m1==null&&m2==null?'--':f(m1,0)+' / '+f(m2,0);$('x_i').textContent=f(v.innentemp,0);$('x_o').textContent=f(v.aussentemp,1);$('x_a').textContent=f(ta,1);
  $('x_s').textContent=ta==null?'':ta<10?'{{cold}}':ta<=40?'{{tb_ok}}':ta<=80?'{{tb_warm}}':'{{tb_hot}}';
  [['--cm',tm],['--ci',v.innentemp],['--co',v.aussentemp],['--ca',ta]].forEach(x=>c.style.setProperty(x[0],tcol(x[1])));
+ // Akkuzellen = Ladezustand (je 12,5 %, gefuellt von hinten nach vorne; die Zeichnung ist gespiegelt)
+ {const n=v.soc==null?0:Math.max(.2,v.soc/12.5),q=$('cells').children;for(let i=0;i<8;i++){const p=Math.max(0,Math.min(1,n-i)),e=q[2*i+1];e.setAttribute('width',p*13);e.setAttribute('x',243.8-i*15.9+13*(1-p));q[2*i].classList.toggle('nx',p<1&&n>=i&&v.soc!=null)}}
  // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
  let bat=null;W4.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w],q=e.children;
   const x=p!=null&&s!=null?p-s:0,z=x<=-0.4?'cr':x<=-0.2?'lo':'';e.className=z;$('w'+i).setAttribute('class','wh '+(p==null?'na':z));
-  q[1].firstChild.nodeValue=f(p,2);q[2].textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';q[3].textContent=t!=null?f(t,0)+' °C':'\u00a0';q[4].textContent=z?'{{t_low}}':'';
+  q[1].firstChild.nodeValue=f(p,2);q[2].textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';q[3].innerHTML=t!=null?f(t,0)+'<small>°C</small>':'&nbsp;';q[4].textContent=z?'{{t_low}}':'';
   if(b!=null)bat=bat==null?b:Math.min(bat,b)});
  $('s_ty').textContent=!W4.some(w=>v['reifen_'+w]!=null)?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat));
  // Tueren und Schloss nur mit erreichbarem K-CAN-Modul: ein alter Stand waere irrefuehrend
