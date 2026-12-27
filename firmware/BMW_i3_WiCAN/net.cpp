@@ -19,7 +19,9 @@
 #define STA_TIMEOUT_MS          20000    // so lange auf eine Verbindung warten (schwaches Signal braucht laenger)
 #define STA_RETRY_MS            30000    // naechster Versuch
 #define STA_RETRY_DISPLAY_MS    120000   // ... wenn das Display am Hotspot haengt und ohnehin gesucht werden muss
-#define STA_DIRECT_TRIES        3        // so oft direkt (gemerkter Kanal/Router), dann einmal normal suchen
+#define WEAK_RSSI               -75      // darunter nach einem besseren Zugangspunkt suchen ...
+#define WEAK_MS                 600000   // ... wenn es 10 min so bleibt
+#define ROAM_AGAIN_MS           1800000  // hoechstens alle 30 min
 #define DISPLAY_ACTIVE_MS       5000
 
 static DNSServer s_dns;
@@ -31,9 +33,12 @@ static bool s_sta_connecting = false;
 static int s_sta_net = 0;                 // 0 = erstes, 1 = zweites Heim-WLAN
 static int s_sta_fails = 0;               // Fehlversuche seit der letzten Verbindung
 
-// Gemerkter Router (BSSID) und Kanal je Heim-WLAN: direkte Anmeldung ohne Suchlauf
-// ueber alle Kanaele. Schneller, robuster bei schwachem Signal und der eigene
-// Hotspot wird kaum unterbrochen.
+// Gemerkter Kanal je Heim-WLAN. Bis 1.13.1 wurde auch der Zugangspunkt (BSSID) festgenagelt: Bei
+// mehreren Zugangspunkten mit derselben SSID (Mesh, UniFi) blieb der Adapter am einmal gemerkten,
+// womoeglich weit entfernten haengen, und die normale Suche nahm den ersten gefundenen statt des
+// staerksten. Jetzt: immer der staerkste ueber alle Kanaele. Nur solange das Display am Hotspot
+// haengt, schnell auf dem gemerkten Kanal (ein Suchlauf ueber alle Kanaele unterbricht den Hotspot).
+// bssid bleibt nur wegen des gespeicherten Formats.
 struct StaHint {
   uint8_t bssid[6];
   uint8_t channel;   // 0 = unbekannt
@@ -74,14 +79,18 @@ static void start_sta(int n) {
   if (!ssid_of(n)[0]) return;
   s_sta_net = n;
   const StaHint &h = s_hint[n];
-  bool direct = h.channel >= 1 && h.channel <= 13 && strcmp(h.ssid, ssid_of(n)) == 0 &&
-                (s_sta_fails % (STA_DIRECT_TRIES + 1)) != STA_DIRECT_TRIES;   // ab und zu normal suchen (Router gewechselt?)
-  if (direct) {
-    log_event(TXT("WLAN: verbinde mit \"%s\" (Kanal %u, direkt)", "Wi-Fi: connecting to \"%s\" (channel %u, direct)"),
+  bool quick = net_display_active() && h.channel >= 1 && h.channel <= 13 && strcmp(h.ssid, ssid_of(n)) == 0 &&
+               (s_sta_fails & 1) == 0;                     // jeder zweite Versuch trotzdem ueber alle Kanaele
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+  if (quick) {
+    WiFi.setScanMethod(WIFI_FAST_SCAN);
+    log_event(TXT("WLAN: verbinde mit \"%s\" (Kanal %u, schnell)", "Wi-Fi: connecting to \"%s\" (channel %u, quick)"),
               ssid_of(n), h.channel);
-    WiFi.begin(ssid_of(n), pass_of(n), h.channel, h.bssid);
+    WiFi.begin(ssid_of(n), pass_of(n), h.channel);
   } else {
-    log_event(TXT("WLAN: verbinde mit \"%s\"", "Wi-Fi: connecting to \"%s\""), ssid_of(n));
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    log_event(TXT("WLAN: verbinde mit \"%s\" (stärkster Zugangspunkt)", "Wi-Fi: connecting to \"%s\" (strongest access point)"),
+              ssid_of(n));
     WiFi.begin(ssid_of(n), pass_of(n));
   }
   s_sta_connecting = true;
@@ -160,8 +169,10 @@ static void on_sta_connected() {
     s_hint[n] = h;
     save_hint(n);
   }
-  log_event(TXT("WLAN: verbunden mit \"%s\", IP %s, %d dBm", "Wi-Fi: connected to \"%s\", IP %s, %d dBm"), WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
-            WiFi.RSSI());
+  const uint8_t *b = WiFi.BSSID();
+  log_event(TXT("WLAN: verbunden mit \"%s\" (AP ..%02X:%02X, Kanal %u), IP %s, %d dBm",
+                "Wi-Fi: connected to \"%s\" (AP ..%02X:%02X, channel %u), IP %s, %d dBm"),
+            WiFi.SSID().c_str(), b ? b[4] : 0, b ? b[5] : 0, (unsigned)WiFi.channel(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
   digitalWrite(PIN_LED_CONNECTED, LOW);
   if (!s_mdns) {
     s_mdns = MDNS.begin(cfg.hostname);
@@ -218,6 +229,21 @@ void net_loop() {
   uint32_t now = millis();
   if (up) s_lost_since = 0;
   else if (!s_lost_since) s_lost_since = now ? now : 1;
+
+  // Schwaches Signal ueber 10 min: neu verbinden, die Suche nimmt den staerksten Zugangspunkt
+  // (Roaming, das der ESP selbst nicht macht). Nicht, solange das Display am Hotspot haengt.
+  static uint32_t weak_since = 0, roam_at = 0;
+  if (up && s_sta_was && WiFi.RSSI() < WEAK_RSSI && !net_display_active()) {
+    if (!weak_since) weak_since = now ? now : 1;
+    if (now - weak_since >= WEAK_MS && (!roam_at || now - roam_at >= ROAM_AGAIN_MS)) {
+      roam_at = now ? now : 1;
+      weak_since = 0;
+      net_reconnect(TXT("schwaches Signal, suche stärkeren Zugangspunkt", "weak signal, looking for a stronger access point"));
+      return;
+    }
+  } else {
+    weak_since = 0;
+  }
 
   if (up && !s_sta_was) {
     s_sta_connecting = false;
