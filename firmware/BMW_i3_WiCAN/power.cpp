@@ -13,6 +13,7 @@
 #include "esp_sleep.h"
 #include "esp_ota_ops.h"
 #include "esp_attr.h"
+#include "driver/gpio.h"
 #include <time.h>
 
 #define USB_MAX_V            8.0f      // darunter: keine Versorgung ueber OBD
@@ -159,6 +160,8 @@ static void enter_sleep() {
   digitalWrite(PIN_LED_CONNECTED, HIGH);
   digitalWrite(PIN_LED_ACTIVE, HIGH);
   Serial.flush();
+  // Pegel im Leichtschlaf halten, sonst trennt das IDF die Pins und der CAN-Transceiver bleibt nicht sicher im Standby
+  for (int pin : { PIN_CAN_STBY, PIN_LED_PWR, PIN_LED_CONNECTED, PIN_LED_ACTIVE }) gpio_sleep_sel_dis((gpio_num_t)pin);
 
   int above = 0;
   for (;;) {

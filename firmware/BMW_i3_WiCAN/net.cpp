@@ -16,6 +16,8 @@
 #include <time.h>
 #include <sys/time.h>
 #include "esp_sntp.h"
+#include "esp_wifi.h"
+#include "esp_now.h"
 
 #define STA_TIMEOUT_MS          20000    // so lange auf eine Verbindung warten (schwaches Signal braucht laenger)
 #define STA_RETRY_MS            30000    // naechster Versuch
@@ -189,13 +191,22 @@ static bool s_standby = false, s_ps = false;
 static uint32_t s_standby_end = 0;
 static uint32_t s_lost_since = 0;
 
+// Funk sparsam (Bereitschaft) oder dauernd an. ESP-NOW haelt das Funkteil in der Grundeinstellung (Fenster
+// maximal) dauernd an, auch mit WIFI_PS_MIN_MODEM: Bis 1.13.5 sparte die Bereitschaft deshalb fast nichts
+// (24 mA bei 12 V gemessen). Fenster 0 = nur fuer die WLAN-Beacons wach, Senden geht trotzdem jederzeit.
+static void radio_save(bool on) {
+  esp_err_t e = esp_now_set_wake_window(on ? 0 : 65535);
+  if (e != ESP_OK) log_event(TXT("Funk: Stromsparen nicht möglich (%d)", "Radio: power save not possible (%d)"), (int)e);
+  WiFi.setSleep(on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+}
+
 void net_set_standby(bool on) {
   if (on == s_standby) return;
   s_standby = on;
   if (on) {
     WiFi.softAPdisconnect(true);
   } else {
-    WiFi.setSleep(false);
+    radio_save(false);
     s_ps = false;
     s_standby_end = millis() ? millis() : 1;
     WiFi.mode(WIFI_AP_STA);
@@ -219,7 +230,7 @@ void net_loop() {
     bool want = !kcan_need_radio() && !disp_ota_busy();
     if (want != s_ps) {
       s_ps = want;
-      WiFi.setSleep(want ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+      radio_save(want);
     }
   }
   if (s_dns_on) s_dns.processNextRequest();

@@ -92,6 +92,8 @@ command takes a few seconds.
   under System ("Last deep sleep") and via MQTT in `bmw_i3/System/Letzter_Tiefschlaf`.
 - If the adapter thinks Wi-Fi is connected but the MQTT server cannot be reached for 3 minutes, it reconnects Wi-Fi (at most every
   10 minutes). This helps when the router has silently dropped the adapter while it was in power-save mode. From 1.12.19.
+- Up to 1.13.5 a bug kept the main adapter's radio on all the time in standby (24 mA measured at 12 V). From 1.13.6 it sleeps between the router's
+  Wi-Fi beacons.
 - The standby current of the two devices has not been measured yet. Please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
