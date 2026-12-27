@@ -53,6 +53,8 @@ not enough, and many power banks switch off at such a low current. For a permane
 
 <img src="../web_remote_en.png" alt="Remote functions card on the status page" width="640">
 
+The [*Car*](web-interface.md#the-car) card below it shows open doors, lids and the lock in the picture (from 1.15.0).
+
 **MQTT** (prefix as configured, default `bmw_i3`). The topic names are German in both languages:
 
 | Topic | Meaning | Value |

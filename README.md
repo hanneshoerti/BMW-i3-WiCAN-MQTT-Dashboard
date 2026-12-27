@@ -22,7 +22,7 @@ With an optional second ESP32 you can also **lock, unlock, precondition and flas
 - **Battery health:** SOH, capacity, cell voltages, aging, with a daily history that shows how your battery ages over the years
 - **Charging:** AC single and three phase, voltage, current, power, time remaining, finish time
 - **Home Assistant:** all sensors appear by themselves (MQTT discovery). ioBroker and any other MQTT client work too
-- **Web dashboard** on phone and PC, in English and German
+- **[Web interface](docs/en/web-interface.md)** for phone and PC, in English and German. The car in the picture shows tire pressure, temperatures, open doors and the lock
 - **Remote functions (optional):** lock, unlock, climate, headlight flash, plus lock, door and lid status
 - **In-car display (optional):** 1.8" AMOLED or 4" touch
 - **Easy on the 12 V battery:** the adapter only polls while the car is awake, and goes to sleep with it
@@ -112,6 +112,8 @@ automatically (`mqtt.0.bmw_i3.Akku.SOC` and so on). Sample card, automation and 
 
 ## Screenshots
 
+<p align="center"><a href="docs/en/web-interface.md#the-car"><img src="docs/web_car_en.gif" alt="Car card in motion: doors and lids open, the lock closes, the car charges" width="760"></a></p>
+
 | Driving and parked | More values | Settings | Phone |
 |---|---|---|---|
 | <a href="docs/web_status_en.png"><img src="docs/web_top_en.png" width="230" alt="Status page"></a> | <img src="docs/web_more_en.png" width="230" alt="More values"> | <img src="docs/web_config_en.png" width="230" alt="Settings"> | <img src="docs/web_mobile_en.png" width="120" alt="On the phone"> |
@@ -161,6 +163,7 @@ partition layout is the same, so this works in both directions.
 
 | | English | Deutsch |
 |---|---|---|
+| Web interface | [web-interface.md](docs/en/web-interface.md) | [weboberflaeche.md](docs/weboberflaeche.md) |
 | All values and MQTT topics | [values.md](docs/en/values.md) | [messwerte.md](docs/messwerte.md) |
 | Home Assistant and ioBroker | [smart-home.md](docs/en/smart-home.md) | [smarthome.md](docs/smarthome.md) |
 | Remote functions (K-CAN module) | [remote-functions.md](docs/en/remote-functions.md) | [fernfunktionen.md](docs/fernfunktionen.md) |

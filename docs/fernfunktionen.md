@@ -54,6 +54,8 @@ Sicherung (1 A) nahe am Abgriff. Diese Versorgung ist ein Vorschlag und im Dauer
 
 <img src="web_remote.png" alt="Karte Fernfunktionen auf der Statusseite" width="640">
 
+Die Karte [*Auto*](weboberflaeche.md#das-auto) darunter zeigt offene Türen, Klappen und das Schloss im Bild (ab 1.15.0).
+
 **MQTT** (Präfix wie eingestellt, Standard `bmw_i3`):
 
 | Topic | Wert |

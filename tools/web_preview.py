@@ -306,13 +306,26 @@ def main():
             shots += [("/", "web_mobile", 400, 860, False), ("/config", "web_config", 1000, 900, False),
                       ("/dp", "web_diagnose", 1000, 900, False), ("/mehr", "web_more", 1000, 900, False),
                       ("/", "web_remote", 1000, 900, "#rc"), ("/config", "web_kcan", 1000, 900, "#kc")]
-        for path, name, w, h, full in shots:
+        # Auto-Karte in verschiedenen Zustaenden: Werte im Browser aendern, danach nicht mehr abfragen
+        hot = {"motortemp_1": 84, "motortemp_2": 91, "innentemp": 43, "aussentemp": 34, "temp_avg": 46}
+        drive = {"motortemp_1": 48, "motortemp_2": 56, "innentemp": 21, "aussentemp": 18.5, "temp_avg": 24.3}
+        cars = [("web_car", {}, 1000)] if CHARGING else [
+            ("web_car", {}, 1000), ("web_car_open", {"v": hot, "kc": {"d": 63, "l": 2}}, 1000),
+            ("web_car_door", {"v": drive, "kc": {"d": 33, "l": 2}}, 1000),
+            ("web_car_tire", {"v": dict(drive, reifen_hl=2.52, reifen_vr=1.95)}, 1000), ("web_car_mobile", {"v": drive}, 400)]
+        shots += [("/", n, w, 1200, "#car", mod) for n, mod, w in cars]
+        for path, name, w, h, full, *mod in shots:
             name += sfx
             pg = br.new_page(viewport={"width": w, "height": h}, device_scale_factor=1 if w > 500 else 2)
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))   # JavaScript-Fehler = Seite kaputt
             pg.goto("http://127.0.0.1:8080" + path)
             pg.wait_for_timeout(2500)
+            if mod:
+                pg.evaluate("""async m=>{window.poll=()=>{};clearTimeout(PT);const d=await(await fetch('/api')).json();
+                    Object.assign(d.v,m.v||{});Object.assign(d.kc,m.kc||{});upd(d);clearTimeout(PT);
+                    document.querySelector('nav').style.position='static'}""", mod[0])
+                pg.wait_for_timeout(1500)
             if isinstance(full, str):
                 pg.locator(full).screenshot(path=str(ROOT / f"docs/{name}.png"))
             else:

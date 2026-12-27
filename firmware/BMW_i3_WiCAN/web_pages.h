@@ -149,13 +149,44 @@ section{--can:#4cc7b1}
 .kv div b small{font-size:.55em;color:var(--mute);font-weight:500;margin-left:3px}
 .kv div b.txt{font:600 19px/1.35 var(--disp);white-space:nowrap}
 .kv div span em{font-style:normal}
-/* Reifen */
-.tires{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.tire{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#1c2128}
-.tire span{display:flex;justify-content:space-between;align-items:baseline;color:var(--mute);font-size:13px}.tire span i{font:600 17px var(--disp);font-style:normal;color:var(--text)}.tire b{font:600 28px/1.2 var(--disp)}.tire b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
-.tire em{display:block;font-style:normal;color:var(--mute);font-size:12.5px;margin-top:2px}
-.tire.lo{border-color:var(--warn)}.tire.lo b{color:var(--warn)}.tire.cr{border-color:var(--crit)}.tire.cr b{color:var(--crit)}
-@media(max-width:760px){.tires{grid-template-columns:1fr 1fr}}
+/* Auto: Reifen von oben, Temperaturen von der Seite. Klassen am Kasten: d0-d5 Tuer/Klappe offen (Bits wie KpState.doors),
+   lk/ul Schloss, b1/b2 Blinker, chg laedt. Farben --cm Motor, --ci Innen, --ca Akku, --co Aussen */
+.autoc{--ln:#aeb8c4;--of:#ffe04a;position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(0,0,0,.25)),repeating-linear-gradient(45deg,#1b1e22 0 6px,#16191c 6px 12px),repeating-linear-gradient(-45deg,rgba(255,255,255,.025) 0 6px,transparent 6px 12px)}
+.autoc .ah{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}.autoc .ah h2{margin:0}
+.autoc .ah b{font:600 22px var(--disp);margin-left:auto}.autoc .ah b small{font-size:.65em;color:var(--mute);font-weight:500;margin-left:3px}
+.lkt{flex:1 1 140px;min-width:0;font-size:14px;color:var(--mute)}#lkw{display:flex;align-items:center;gap:7px}#lkw[hidden]{display:none}.lkt svg{width:20px;height:20px;overflow:visible;flex:none}
+.lkt .sh{transition:transform .35s;transform-origin:15.5px 11px}.ul .lkt .sh{transform:rotate(38deg)}.lkt svg{color:#5fdc94}.ul .lkt svg{color:var(--of)}
+.op .lkt{color:var(--of)}
+.av{display:grid;grid-template-columns:1fr 1.12fr;gap:20px 34px;align-items:center;margin-top:12px}
+.tv{display:grid;grid-template-columns:1fr auto 1fr;gap:0 16px;align-items:center}
+.tv .c{display:flex;flex-direction:column;justify-content:space-between;height:286px;padding:22px 0;box-sizing:border-box}
+.tv .c.r{text-align:right}.tv span{display:block;white-space:nowrap;color:var(--mute);font-size:13px}.tv b{display:block;font:600 28px/1.2 var(--disp);white-space:nowrap}.tv b small{font-size:.5em;color:var(--mute);font-weight:500;margin-left:3px}
+.tv .lo b,.tv .lo .tw{color:var(--warn)}.tv .cr b,.tv .cr .tw{color:var(--crit)}.tv .tw:empty{display:none}
+.wh{fill:var(--blue-hi);transition:fill .4s}.wh.na{fill:#5b6672}.wh.lo{fill:var(--warn)}.wh.cr{fill:var(--crit)}
+.tv svg,.sv svg{overflow:visible}.tv svg{height:286px;width:auto;display:block}.sv svg{width:100%;height:auto;display:block}
+.sv text{font-family:var(--disp)}
+.lg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;margin-top:12px}.lg span+span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 6px 0 12px}
+.mv{transition:transform .7s cubic-bezier(.3,.8,.3,1)}.mv .e,.mv.e{stroke:var(--ln);transition:stroke .4s}.in{opacity:0;transition:opacity .4s}
+.t0{transform-origin:22px 108px}.d0 .t0{transform:rotate(62deg)}
+.t1{transform-origin:138px 108px}.d1 .t1{transform:rotate(-62deg)}
+.t2{transform-origin:21px 208px}.d2 .t2{transform:rotate(-62deg)}
+.t3{transform-origin:139px 208px}.d3 .t3{transform:rotate(62deg)}
+.t4{transform-origin:80px 88px}.d4 .t4{transform:scaleY(.5)}
+.t5{transform-origin:80px 240px}.d5 .t5{transform:scaleY(1.42)}
+.s1{transform-origin:122px 118px}.d1 .s1{transform:skewY(13deg) scaleX(.42)}
+.s3{transform-origin:283px 118px}.d3 .s3{transform:skewY(-13deg) scaleX(.42)}
+.s4{transform-origin:88px 113px}.d4 .s4{transform:rotate(46deg)}
+.s5{transform-origin:331px 85px}.d5 .s5{transform:rotate(-70deg)}
+.d0 .t0 .e,.d1 .t1 .e,.d2 .t2 .e,.d3 .t3 .e,.d4 .t4 .e,.d5 .t5 .e,.d1 .s1 .e,.d3 .s3 .e,.d4 .s4 .e,.d5 .s5 .e{stroke:var(--of)}
+.d0 .i0,.d1 .i1,.d2 .i2,.d3 .i3,.d4 .i4,.d5 .i5{opacity:1}
+.bl{opacity:0}.b1 .bl{animation:bl .7s ease-out 1}.b2 .bl{animation:bl .55s ease-out 2}
+@keyframes bl{0%,100%{opacity:0}30%,60%{opacity:1}}
+.autoc.chg{--ln:#5fdc94;border-color:color-mix(in srgb,var(--chg) 45%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--chg) 18%,transparent),0 18px 60px -30px var(--chg)}
+.autoc.chg .body{filter:drop-shadow(0 0 7px rgba(47,179,107,.75))}.plug{opacity:0;transition:opacity .5s}.chg .plug{opacity:1}
+.cell,.pk{transition:fill .6s,stroke .6s}.chg .cell{fill:#5fdc94;animation:cell 1.6s ease-in-out infinite}.chg .pk{stroke:#5fdc94}
+@keyframes cell{0%,100%{opacity:.45}50%{opacity:1}}
+@media(max-width:760px){.op .lkt{order:3;flex-basis:100%}.av{grid-template-columns:minmax(0,1fr)}.tv{gap:0 10px}.tv b{font-size:25px}.tv svg{height:262px}.tv .c{height:262px;padding:10px 0}}
+@media(prefers-reduced-motion:reduce){.chg .cell,.b1 .bl,.b2 .bl{animation:none}.mv,.in,.lkt .sh{transition:none}}
 /* Batterie */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .grid2 .card{margin:0}
@@ -247,22 +278,49 @@ details table{margin-top:10px}
   <div><span>{{grid}}</span><b id='c_hz'>--<small>Hz</small></b></div>
  </div>
 </section>
-<section class='card'>
- <div class='kv'>
-  <div><span>{{inside}}</span><b id='itmp'>--<small>°C</small></b></div>
-  <div><span>{{motor_t}}</span><b><em id='em1' style='font-style:normal'>--</em> / <em id='em2' style='font-style:normal'>--</em><small>°C</small></b></div>
-  <div><span>{{odometer}}</span><b id='odo'>--<small>km</small></b></div>
+<section class='card autoc' id='car'>
+ <div class='ah'><h2>{{car}}</h2><span class='lkt'><span id='lkw' hidden><svg viewBox='0 0 24 24' aria-hidden='true' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path class='sh' d='M8.5 11V8a3.5 3.5 0 0 1 7 0v3'/><path d='M6 11h12v9H6z'/></svg><span id='lkx'></span></span></span><b id='odo' title='{{odometer}}'>--<small>km</small></b></div>
+ <div class='av'>
+  <div class='tv'><div class='c'><div id='ty0'><span>{{t_fl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div><div id='ty2'><span>{{t_rl}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div></div>
+<svg viewBox='0 0 160 296' aria-hidden='true'><g class='body'><rect x='3' y='42' width='15' height='54' rx='6' class='wh na' id='w0'/><rect x='142' y='42' width='15' height='54' rx='6' class='wh na' id='w1'/><rect x='3' y='216' width='15' height='54' rx='6' class='wh na' id='w2'/><rect x='142' y='216' width='15' height='54' rx='6' class='wh na' id='w3'/>
+<path d='M80 5C108 5 127 13 132 33C137 57 139 92 139 130V232C139 262 134 279 123 287C110 295 50 295 37 287C26 279 21 262 21 232V130C21 92 23 57 28 33C33 13 52 5 80 5Z' fill='#1a1f25' stroke='var(--ln)' stroke-width='2'/></g>
+<g class='in i4'><path d='M42 18C58 11 102 11 118 18L120 86C96 76 64 76 40 86Z' fill='#050607'/><rect x='58' y='24' width='44' height='26' rx='5' fill='none' stroke='#5b6672' stroke-width='1.5'/></g>
+<g class='mv t4'><path class='e' d='M41 18C58 10 102 10 119 18C122 38 123 62 121 86C96 76 64 76 39 86C37 62 38 38 41 18Z' fill='#101316' stroke-width='1.3'/></g>
+<path d='M29 40C36 29 44 24 56 22L50 34C42 36 35 42 31 52ZM131 40C124 29 116 24 104 22L110 34C118 36 125 42 129 52Z' fill='#dfe6ee'/>
+<path d='M38 98C60 83 100 83 122 98L113 132C94 124 66 124 47 132Z' fill='#26303a' stroke='var(--ln)' stroke-width='1.4'/>
+<path d='M47 138C68 131 92 131 113 138V232C92 238 68 238 47 232Z' fill='#101316' stroke='#4a545f' stroke-width='1.2'/>
+<path d='M33 106L40 136V206M40 164H22M127 106L120 136V206M120 164H138M40 206V238M120 206V238' fill='none' stroke='#5b6672' stroke-width='1.3'/>
+<g class='in i0'><path d='M23 110V163H39V136L32 108Z' fill='#050607'/></g><g class='in i1'><path d='M137 110V163H121V136L128 108Z' fill='#050607'/></g>
+<g class='in i2'><path d='M22 165V206H39V165Z' fill='#050607'/></g><g class='in i3'><path d='M138 165V206H121V165Z' fill='#050607'/></g>
+<g class='mv t0'><path class='e' d='M21 107L8 112V121L21 119' fill='#1a1f25' stroke-width='1.6' stroke-linejoin='round'/><path class='e' d='M22 108V163' stroke-width='5' stroke-linecap='round'/><path d='M22 110V161' stroke='#1a1f25' stroke-width='1.6'/></g><g class='mv t1'><path class='e' d='M139 107L152 112V121L139 119' fill='#1a1f25' stroke-width='1.6' stroke-linejoin='round'/><path class='e' d='M138 108V163' stroke-width='5' stroke-linecap='round'/><path d='M138 110V161' stroke='#1a1f25' stroke-width='1.6'/></g><g class='mv t2'><path class='e' d='M21 166V208' stroke-width='5' stroke-linecap='round'/><path d='M21 168V206' stroke='#1a1f25' stroke-width='1.6'/></g><g class='mv t3'><path class='e' d='M139 166V208' stroke-width='5' stroke-linecap='round'/><path d='M139 168V206' stroke='#1a1f25' stroke-width='1.6'/></g>
+<g class='in i5'><path d='M44 242C67 248 93 248 116 242L125 282C104 289 56 289 35 282Z' fill='#050607'/></g>
+<g class='mv t5'><path class='e' d='M45 240C67 246 93 246 115 240L124 281C104 288 56 288 36 281Z' fill='#26303a' fill-opacity='.92' stroke-width='1.5'/><path d='M33 270C34 276 38 280 45 281M127 270C126 276 122 280 115 281' fill='none' stroke='#e5484d' stroke-width='3' stroke-linecap='round'/></g>
+<circle class='bl' cx='30' cy='34' r='7' fill='#ffb02e'/><circle class='bl' cx='130' cy='34' r='7' fill='#ffb02e'/><circle class='bl' cx='32' cy='278' r='7' fill='#ffb02e'/><circle class='bl' cx='128' cy='278' r='7' fill='#ffb02e'/></svg>
+  <div class='c r'><div id='ty1'><span>{{t_fr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div><div id='ty3'><span>{{t_rr}}</span><b>--<small>bar</small></b><span>&nbsp;</span><span>&nbsp;</span><span class='tw'></span></div></div></div>
+  <div class='sv'>
+<svg viewBox='0 0 390 284'>
+<path d='M6 211H384' stroke='#3a424c' stroke-width='1.5'/>
+<g transform='translate(390 0) scale(-1 1)'><g class='body'><path d='M33 188C25 187 23 180 23 170C22 152 24 140 34 132C48 122 66 117 88 113C106 98 126 84 150 74C178 65 246 63 300 71C314 74 326 79 331 85C340 100 350 116 355 130C359 144 360 160 358 176C357 184 353 188 347 188H339C339 145 271 145 271 188H122C122 145 54 145 54 188Z' fill='#1a1f25'/>
+<path class='in i4' d='M36 132C50 123 68 118 90 114L96 128C76 128 60 134 48 142Z' fill='#050607'/><path class='in i5' d='M329 86C339 101 349 117 354 131L338 134L318 90Z' fill='#050607'/>
+<path d='M88 113C106 98 126 84 150 74C178 65 246 63 300 71C314 74 326 79 331 85M355 130C359 144 360 160 358 176C357 184 353 188 347 188H339C339 145 271 145 271 188H122C122 145 54 145 54 188H33C25 187 23 180 23 170C22 152 24 140 34 132' fill='none' stroke='var(--ln)' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/>
+<g class='mv s4'><path class='e' d='M34 132C48 122 66 117 88 113' fill='none' stroke-width='3' stroke-linecap='round'/></g>
+<g class='mv s5'><path class='e' d='M331 85C340 100 350 116 355 130' fill='none' stroke-width='3' stroke-linecap='round'/><path d='M348 122L353 133' stroke='#e5484d' stroke-width='4.5' stroke-linecap='round'/></g></g>
+<path class='in i1' d='M101 117C117 102 135 90 154 82C172 77 190 76 206 76V151H128C121 141 112 128 101 117Z' fill='#050607'/><path class='in i3' d='M212 76C246 75 280 77 303 83C313 93 320 104 324 115L286 120L281 151H212Z' fill='#050607'/>
+<g class='in i1'><path d='M163 150L160 118Q160 110 167 111L171 134L188 140V150Z' fill='#3a434d'/></g><g class='in i3'><path d='M250 150L252 118Q253 111 259 113L262 150Z' fill='#3a434d'/></g>
+<path d='M27 146C34 140 44 137 54 137C50 146 40 151 26 152Z' fill='#dfe6ee'/>
+<rect class='pk' x='128' y='153.5' width='133' height='26' rx='5' fill='#0c0e10' stroke='var(--ca)' stroke-width='1.6'/><g id='cells'></g>
+<circle cx='88' cy='180' r='30' fill='#0c0e10' stroke='var(--ln)' stroke-width='2'/><circle cx='88' cy='180' r='20.5' fill='none' stroke='#6b7683' stroke-width='1.4'/><g class='sp'></g><circle cx='305' cy='180' r='30' fill='#0c0e10' stroke='var(--ln)' stroke-width='2'/><circle cx='305' cy='180' r='20.5' fill='none' stroke='#6b7683' stroke-width='1.4'/><g class='sp'></g>
+<g class='mv s1'><path d='M99 116C116 101 134 89 154 81C172 76 190 75 207 75V121H99Z' fill='var(--ci)' fill-opacity='.2' stroke='var(--ci)' stroke-width='1.6' stroke-linejoin='round'/><path class='e' d='M103 121C114 130 122 141 128 151H208V121' fill='#1a1f25' stroke-width='1.3' stroke-linejoin='round'/><path d='M190 131H200' stroke='#8c96a3' stroke-width='2' stroke-linecap='round'/></g>
+<g class='mv s3'><path d='M214 75C246 74 280 76 304 82C314 92 321 104 325 116L286 121H214Z' fill='var(--ci)' fill-opacity='.2' stroke='var(--ci)' stroke-width='1.6' stroke-linejoin='round'/><path class='e' d='M212 121H286C278 130 272 141 270 151H212Z' fill='#1a1f25' stroke-width='1.3' stroke-linejoin='round'/></g>
+<g class='mo' fill='none' stroke='var(--cm)' stroke-linecap='round' stroke-linejoin='round'><path d='M294 142L289 149H321L316 142M298 118V112H312V118' fill='#0c0e10' stroke-width='1.8'/><circle cx='305' cy='131' r='16.5' fill='#0c0e10' stroke-width='1.8'/><circle cx='305' cy='131' r='11.6' stroke-width='4.4' stroke-dasharray='3.4 2.67' stroke-linecap='butt'/><circle cx='305' cy='131' r='6.2' stroke-width='1.5'/><circle cx='305' cy='131' r='2' fill='var(--cm)' stroke='none'/></g>
+<g class='plug'><path d='M338 112C366 108 380 126 380 158V211' fill='none' stroke='#5fdc94' stroke-width='3.5' stroke-linecap='round'/><circle cx='338' cy='112' r='6' fill='#0c0e10' stroke='#5fdc94' stroke-width='3'/></g>
+<circle class='bl' cx='32' cy='146' r='8' fill='#ffb02e'/><circle class='bl' cx='354' cy='142' r='8' fill='#ffb02e'/></g>
+<path d='M196 48V72' fill='none' stroke='var(--ci)' stroke-width='1.4' stroke-dasharray='2 3'/><path d='M85 48V124' fill='none' stroke='var(--cm)' stroke-width='1.4' stroke-dasharray='2 3'/><path d='M196 182V234' fill='none' stroke='var(--ca)' stroke-width='1.4' stroke-dasharray='2 3'/>
+<circle cx='8' cy='11' r='4' fill='var(--cm)'/><text x='18' y='16' font-size='15' fill='#8c96a3'>{{motor_t}}</text><text x='5' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_m'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='150' cy='11' r='4' fill='var(--ci)'/><text x='160' y='16' font-size='15' fill='#8c96a3'>{{inside}}</text><text x='147' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_i'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='284' cy='11' r='4' fill='var(--co)'/><text x='294' y='16' font-size='15' fill='#8c96a3'>{{outside}}</text><text x='281' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_o'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='118' cy='245' r='4' fill='var(--ca)'/><text x='128' y='250' font-size='15' fill='#8c96a3'>{{battery_s}}</text><text x='115' y='277' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_a'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text>
+<text x='214' y='277' font-size='14' fill='#8c96a3' id='x_s'></text></svg>
+  </div>
  </div>
-</section>
-<section class='card'>
- <h2>{{tires}}</h2>
- <div class='tires'>
-  <div class='tire' id='ty0'><span>{{t_fl}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty1'><span>{{t_fr}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty2'><span>{{t_rl}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
-  <div class='tire' id='ty3'><span>{{t_rr}}<i></i></span><b>--<small>bar</small></b><em>&nbsp;</em></div>
- </div>
- <div class='sub' id='s_ty' style='margin-top:10px'>&nbsp;</div>
+ <div class='sub lg'><span id='s_ty'>&nbsp;</span><span><i style='background:#6FB7FF'></i>{{tl_1}}<i style='background:#5fdc94'></i>{{tl_2}}<i style='background:#f2a33a'></i>{{tl_3}}<i style='background:#f05a5f'></i>{{tl_4}}</span></div>
 </section>
 <div class='grid2'>
  <section class='card'>
@@ -348,6 +406,33 @@ function hc(p){return p<70?'var(--crit)':p<80?'var(--warn)':'var(--blue)'}
 const segs=$('segs');for(let i=0;i<20;i++)segs.appendChild(document.createElement('b'));
 const tk=$('ticks');[-50,0,25,50,75,100,125].forEach(v=>{const s=document.createElement('span');s.style.left=((v-PMIN)/(PMAX-PMIN)*100)+'%';s.textContent=Math.abs(v);tk.appendChild(s)});
 $('meter').style.setProperty('--z',Z+'%');
+// Auto-Karte: Reifen, Temperaturen, Tueren, Klappen und Schloss
+const W4=['vl','vr','hl','hr'];let LCK=0;
+$('cells').innerHTML=Array.from({length:8},(x,i)=>`<rect class='cell' style='animation-delay:${i*.12}s' x='${132.5+i*15.9}' y='158' width='13' height='17' rx='2.5' fill='var(--ca)'/>`).join('');
+document.querySelectorAll('.sp').forEach((e,n)=>{const x=n?305:88;e.innerHTML=[0,1,2,3,4].map(i=>{const a=i*Math.PI*.4-1.57,p=(r,w)=>(x+r*Math.cos(w)).toFixed(1)+' '+(180+r*Math.sin(w)).toFixed(1);
+ return `<path d='M${p(5,a)}L${p(20,a+.18)}' stroke='#6b7683' stroke-width='2'/>`}).join('')});
+// Farben: unter 10 Grad blau, bis 40 gruen, bis 80 orange, darueber rot, ohne Wert grau
+const tcol=t=>t==null?'#5b6672':t<10?'#6FB7FF':t<=40?'#5fdc94':t<=80?'#f2a33a':'#f05a5f';
+function carUpd(d,v,ch){const c=$('car'),k=d.kc||{},m1=v.motortemp_1,m2=v.motortemp_2,tm=m1==null?m2:m2==null?m1:Math.max(m1,m2),ta=v.temp_avg;
+ $('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG);
+ $('x_m').textContent=m1==null&&m2==null?'--':f(m1,0)+' / '+f(m2,0);$('x_i').textContent=f(v.innentemp,0);$('x_o').textContent=f(v.aussentemp,1);$('x_a').textContent=f(ta,1);
+ $('x_s').textContent=ta==null?'':ta<10?'{{cold}}':ta<=40?'{{tb_ok}}':ta<=80?'{{tb_warm}}':'{{tb_hot}}';
+ [['--cm',tm],['--ci',v.innentemp],['--co',v.aussentemp],['--ca',ta]].forEach(x=>c.style.setProperty(x[0],tcol(x[1])));
+ // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
+ let bat=null;W4.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w],q=e.children;
+  const x=p!=null&&s!=null?p-s:0,z=x<=-0.4?'cr':x<=-0.2?'lo':'';e.className=z;$('w'+i).setAttribute('class','wh '+(p==null?'na':z));
+  q[1].firstChild.nodeValue=f(p,2);q[2].textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';q[3].textContent=t!=null?f(t,0)+' °C':'\u00a0';q[4].textContent=z?'{{t_low}}':'';
+  if(b!=null)bat=bat==null?b:Math.min(bat,b)});
+ $('s_ty').textContent=!W4.some(w=>v['reifen_'+w]!=null)?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat));
+ // Tueren und Schloss nur mit erreichbarem K-CAN-Modul: ein alter Stand waere irrefuehrend
+ const on=k.p&&k.on,dr=on&&k.d!=null?k.d:0,l=on?k.l||0:0,N=['{{cd_fl}}','{{cd_fr}}','{{cd_rl}}','{{cd_rr}}','{{rd_hood}}','{{rd_trunk}}'];
+ for(let i=0;i<6;i++)c.classList.toggle('d'+i,!!(dr&1<<i));
+ c.classList.toggle('op',!!dr);c.classList.toggle('lk',l==1);c.classList.toggle('ul',l>1);c.classList.toggle('chg',ch);
+ const t=[];if(l)t.push(['','{{rc_locked}}','{{rc_unlocked}}','{{rc_driver}}'][l]);if(on&&k.d!=null)t.push(dr?'{{c_open}} '+N.filter((x,i)=>dr&1<<i).join(', '):'{{rc_closed}}');
+ $('lkw').hidden=!t.length;$('lkw').firstElementChild.style.display=l?'':'none';$('lkx').textContent=t.join(', ');
+ // Blinker nur beim Wechsel: verriegelt 1x, entriegelt 2x
+ if(l&&LCK&&(l==1)!=(LCK==1)){const b=l==1?'b1':'b2';c.classList.remove('b1','b2');void c.offsetWidth;c.classList.add(b);setTimeout(()=>c.classList.remove(b),1500)}
+ LCK=l||LCK}
 function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.now()+d.live*1000:0;lshow()}if(d.nom&&d.nom!=NOM){NOM=d.nom;if(SH)schart(SH)}
  chip('pa','{{car}} '+d.mode,d.awake?'ok':'');
  chip('pc',d.resp?'{{can_ok}}':d.busc==0?'{{can_off}}':'{{can_quiet}}',d.resp?'ok':d.busc==3?'bad':'');
@@ -390,18 +475,7 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
   num('c_w',v.wallbox_strom>0?v.wallbox_strom:null,0);num('c_hz',v.netzfrequenz>0?v.netzfrequenz:null,2);
   $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
  rcUpd(d.kc||{});
- // Innenraum, Motor, Kilometerstand
- num('itmp',v.innentemp,0);$('em1').textContent=f(v.motortemp_1,0);$('em2').textContent=f(v.motortemp_2,0);
- $('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG);
- // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
- {const W=['vl','vr','hl','hr'];let bat=null;
-  W.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w];
-   e.querySelector('b').firstChild.nodeValue=p==null?'--':f(p,2);
-   const d=p!=null&&s!=null?p-s:0;e.className='tire'+(d<=-0.4?' cr':d<=-0.2?' lo':'');
-   e.querySelector('span i').textContent=t!=null?f(t,0)+' °C':'';e.querySelector('em').textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';
-   if(b!=null)bat=bat==null?b:Math.min(bat,b)});
-  const anyp=W.some(w=>v['reifen_'+w]!=null);
-  $('s_ty').textContent=!anyp?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat))}
+ carUpd(d,v,!!ch);
  // Akku-Alterung (aus DFA0)
  {const a=v.alterungsfaktor;num('agf',a,1);if(a!=null)bar('b_agf',Math.min(1,a/100),'var(--blue)');
   const r=v.widerstand,lo=v.zell_soc_min,hi=v.zell_soc_max;let t=[];
