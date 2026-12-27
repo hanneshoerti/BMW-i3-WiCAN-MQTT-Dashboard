@@ -19,7 +19,6 @@ static void set_defaults() {
   cfg.awake_v = 13.2f;
   cfg.sleep_delay_min = 3;
   cfg.batt_ah = 0;
-  cfg.chg_keep = false;
   cfg.rc_mqtt = true;
   cfg.rc_standby = true;
   cfg.rc_min_v = 12.2f;
@@ -56,7 +55,6 @@ void config_load() {
   cfg.awake_v = p.getFloat("awakev", cfg.awake_v);
   cfg.sleep_delay_min = p.getUShort("sleepmin", cfg.sleep_delay_min);
   cfg.batt_ah = p.getUChar("battah", cfg.batt_ah);
-  cfg.chg_keep = p.getBool("chgkeep", cfg.chg_keep);
   cfg.rc_mqtt = p.getBool("rcmqtt", cfg.rc_mqtt);
   cfg.rc_standby = p.getBool("rcstby", cfg.rc_standby);
   cfg.rc_min_v = p.getFloat("rcminv", cfg.rc_min_v);
@@ -104,7 +102,7 @@ void config_save() {
   p.putFloat("awakev", cfg.awake_v);
   p.putUShort("sleepmin", cfg.sleep_delay_min);
   p.putUChar("battah", cfg.batt_ah);
-  p.putBool("chgkeep", cfg.chg_keep);
+  p.remove("chgkeep");                    // Option "beim Laden aktuell halten" gibt es ab 1.13.4 nicht mehr
   p.putBool("rcmqtt", cfg.rc_mqtt);
   p.putBool("rcstby", cfg.rc_standby);
   p.putFloat("rcminv", cfg.rc_min_v);

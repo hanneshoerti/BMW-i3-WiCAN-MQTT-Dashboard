@@ -330,11 +330,6 @@ static void h_config_get() {
   b += String("</select><div class='h'>") +
        TXT("Bezug für den Kapazitätsbalken. Automatisch: aus gemessener Kapazität und SOH.",
            "Reference for the capacity bar. Automatic: from measured capacity and SOH.") + "</div></div>";
-  b += row_cb(TXT("Beim Laden aktuell halten", "Keep values live while charging"), "chgkeep", cfg.chg_keep,
-              TXT("Der i3 antwortet beim Laden sonst nur alle ~30 min. Mit dieser Option fragt der Adapter alle 15 s nach und "
-                  "hält damit den Diagnosezugang wach – nur solange die Ladeelektronik „lädt“ meldet. Kostet etwas Energie beim Laden.",
-                  "Otherwise the i3 only answers every ~30 min while charging. With this option the adapter asks every 15 s and "
-                  "keeps the diagnostic access awake – only while the charger reports charging. Costs a little energy while charging."));
   b += row_in(TXT("Auto wach ab (V)", "Car awake above (V)"), "awakev", String(cfg.awake_v, 1), "number",
               TXT("Standard 13,2 V. 0 = Spannung ignorieren und immer abfragen (nur zum Testen!)",
                   "Default 13.2 V. 0 = ignore voltage and always poll (testing only!)"),
@@ -438,7 +433,6 @@ static void h_config_post() {
     cfg.awake_v = constrain(v.toFloat(), 0.0f, 15.0f);
   }
   cfg.sleep_en = server.hasArg("sleep");
-  cfg.chg_keep = server.hasArg("chgkeep");
   if (server.hasArg("rcform")) {
     cfg.rc_mqtt = server.hasArg("rcmqtt");
     cfg.rc_standby = server.hasArg("rcstby");
