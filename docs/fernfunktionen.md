@@ -82,6 +82,8 @@ Ohne Modul schläft der Haupt-Adapter bei geparktem Auto ganz (WLAN aus). Mit Mo
 und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelmäßig kurz auf und fragt nach, standardmäßig alle
 2 Sekunden. Ein Befehl braucht so einige Sekunden.
 
+- Bis 1.13.5 blieb das Funkteil des Haupt-Adapters in der Bereitschaft durch einen Fehler dauernd an (gemessen 24 mA bei 12 V). Ab 1.13.6 schläft
+  es zwischen den WLAN-Signalen des Routers.
 - Unter 12,2 V (einstellbar) schläft der Adapter wieder ganz, um die 12-V-Batterie zu schonen. Ebenso nach 30 Minuten ohne Heim-WLAN.
   Befehle gehen dann erst wieder, wenn das Auto einmal wach war. Den Grund meldet er vorher per MQTT (`bmw_i3/System/Schlafgrund`,
   bei verlorenem WLAN geht das nicht) und nach dem Aufwachen im Protokoll („Tiefschlaf ab 19:52, 12.1 V, nach 3:12 h: …“). Ab 1.12.20 steht das auch auf der Statusseite unter
