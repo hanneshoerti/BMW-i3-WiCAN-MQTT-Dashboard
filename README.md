@@ -147,7 +147,7 @@ Below 12.2 V it goes fully to sleep. A command does wake the car, of course.
 The standby current has not been measured yet. Keep an eye on the 12 V value (`Bordnetz_12V`) for the first few days.
 
 **While charging,** the i3 only answers for 2 to 3 minutes about every 30 minutes. In between, the adapter estimates the state of charge from the charging
-power and marks it as estimated. If you want real values all the time, turn on *Settings → Keep values live while charging*.
+power and marks it as estimated. For current values in between, use **Live** or *Refresh now* on the status page.
 
 **Live** on the status page reads the values every half second for up to 10 minutes and keeps the car awake meanwhile. If the car is asleep,
 Live wakes it up (from 1.12.17). An awake i3 draws about 0.2 kW from the battery.

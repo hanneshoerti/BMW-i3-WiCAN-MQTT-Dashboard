@@ -147,7 +147,7 @@ Mit gekoppeltem **K-CAN-Modul** ist das anders: Der Haupt-Adapter bleibt dann sp
 Der Ruhestrom ist noch nicht gemessen. Behalte die 12-V-Spannung (`Bordnetz_12V`) die ersten Tage im Blick.
 
 **Beim Laden** antwortet der i3 nur etwa alle 30 Minuten für 2 bis 3 Minuten. Dazwischen rechnet der Adapter den Ladezustand aus der Ladeleistung hoch und
-kennzeichnet ihn als hochgerechnet. Wer durchgehend echte Werte will, schaltet *Einstellungen → Beim Laden aktuell halten* ein.
+kennzeichnet ihn als hochgerechnet. Aktuelle Werte zwischendurch gibt es mit **Live** oder *Jetzt abfragen* auf der Statusseite.
 
 **Live** auf der Statusseite liest die Werte bis zu 10 Minuten lang jede halbe Sekunde und hält das Auto dabei wach. Schläft das Auto,
 weckt Live es auf (ab 1.12.17). Ein waches i3 nimmt etwa 0,2 kW aus dem Akku.
