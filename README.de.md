@@ -22,7 +22,7 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 - **Akku-Gesundheit:** SOH, Kapazität, Zellspannungen, Alterung, mit täglichem Verlauf, der zeigt, wie der Akku über die Jahre altert
 - **Laden:** AC ein- und dreiphasig, Spannung, Strom, Leistung, Restzeit, Ladeende
 - **Home Assistant:** alle Sensoren erscheinen von selbst (MQTT-Discovery). ioBroker und jeder andere MQTT-Client gehen auch
-- **Weboberfläche** für Handy und PC, auf Deutsch und Englisch
+- **[Weboberfläche](docs/weboberflaeche.md)** für Handy und PC, auf Deutsch und Englisch. Das Auto im Bild zeigt Reifendruck, Temperaturen, offene Türen und das Schloss
 - **Fernfunktionen (optional):** Verriegeln, Entriegeln, Klimatisieren, Lichthupe, dazu der Zustand von Schloss, Türen und Klappen
 - **Display im Auto (optional):** AMOLED 1,8" oder Touch 4"
 - **Schont die 12-V-Batterie:** Der Adapter fragt nur ab, wenn das Auto wach ist, und schläft mit ihm ein
@@ -112,6 +112,8 @@ automatisch (`mqtt.0.bmw_i3.Akku.SOC` usw.). Beispiel-Karte, Automation und Deta
 
 ## Bilder
 
+<p align="center"><a href="docs/weboberflaeche.md#das-auto"><img src="docs/web_car.gif" alt="Auto-Karte in Bewegung: Türen und Klappen gehen auf, das Schloss schließt, das Auto lädt" width="760"></a></p>
+
 | Fahren und Parken | Mehr Werte | Einstellungen | Handy |
 |---|---|---|---|
 | <a href="docs/web_status.png"><img src="docs/web_top.png" width="230" alt="Statusseite"></a> | <img src="docs/web_more.png" width="230" alt="Mehr Werte"> | <img src="docs/web_config.png" width="230" alt="Einstellungen"> | <img src="docs/web_mobile.png" width="120" alt="Am Handy"> |
@@ -161,6 +163,7 @@ hochladen. Die Partitionen sind gleich, deshalb geht es in beide Richtungen.
 
 | | Deutsch | English |
 |---|---|---|
+| Weboberfläche | [weboberflaeche.md](docs/weboberflaeche.md) | [web-interface.md](docs/en/web-interface.md) |
 | Alle Messwerte und MQTT-Topics | [messwerte.md](docs/messwerte.md) | [values.md](docs/en/values.md) |
 | Home Assistant und ioBroker | [smarthome.md](docs/smarthome.md) | [smart-home.md](docs/en/smart-home.md) |
 | Fernfunktionen (K-CAN-Modul) | [fernfunktionen.md](docs/fernfunktionen.md) | [remote-functions.md](docs/en/remote-functions.md) |
