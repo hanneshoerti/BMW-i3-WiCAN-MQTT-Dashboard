@@ -85,9 +85,9 @@ static lv_obj_t *slider(lv_obj_t *c, const char *de, const char *en, int value, 
   lv_obj_set_ext_click_area(s, 14);
   lv_slider_set_range(s, s_set->soft_dim ? 15 : 5, 100);
   lv_slider_set_value(s, value, LV_ANIM_OFF);
-  lv_obj_set_style_bg_color(s, lv_color_hex(0x393839), 0);
+  lv_obj_set_style_bg_color(s, lv_color_hex(C4_TRACK), 0);
   lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
-  lv_obj_set_style_bg_color(s, lv_color_hex(C4_BLUE), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(s, lv_color_hex(C4_ACCENT), LV_PART_INDICATOR);
   lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
   void *ud = night ? (void *)1 : NULL;
   lv_obj_add_event_cb(s, bright_cb, LV_EVENT_VALUE_CHANGED, ud);
@@ -141,10 +141,10 @@ static void pin_edit_cb(lv_event_t *e) {
   lv_textarea_set_max_length(s_ta, 10);
   lv_textarea_set_text(s_ta, s_set->api_pin);
   lv_obj_align(s_ta, LV_ALIGN_TOP_MID, 0, 54);
-  lv_obj_t *cancel = button(s_modal, 180, 0x393839, pin_cancel_cb);
+  lv_obj_t *cancel = button(s_modal, 180, C4_TRACK, pin_cancel_cb);
   lv_obj_align(cancel, LV_ALIGN_TOP_MID, -98, 122);
   lv_obj_center(ui4_label(cancel, ui_t("Abbrechen", "Cancel"), &f4_text_24, C4_VALUE));
-  lv_obj_t *ok = button(s_modal, 180, 0x2a6fb0, pin_ok_cb);
+  lv_obj_t *ok = button(s_modal, 180, 0x1D5C9E, pin_ok_cb);
   lv_obj_align(ok, LV_ALIGN_TOP_MID, 98, 122);
   lv_obj_center(ui4_label(ok, ui_t("Speichern", "Save"), &f4_text_24, C4_VALUE));
   lv_obj_t *kb = lv_keyboard_create(s_modal);
@@ -177,8 +177,8 @@ static void auto_night_cb(lv_event_t *e) {
 static lv_obj_t *toggle(lv_obj_t *r, bool on, lv_event_cb_t cb) {
   lv_obj_t *sw = lv_switch_create(r);
   lv_obj_set_size(sw, 72, 38);
-  lv_obj_set_style_bg_color(sw, lv_color_hex(0x393839), 0);
-  lv_obj_set_style_bg_color(sw, lv_color_hex(C4_BLUE), LV_PART_INDICATOR | LV_STATE_CHECKED);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C4_TRACK), 0);
+  lv_obj_set_style_bg_color(sw, lv_color_hex(C4_ACCENT), LV_PART_INDICATOR | LV_STATE_CHECKED);
   if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
   lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, NULL);
   return sw;
@@ -204,7 +204,7 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
 
   lv_obj_t *h = row(s_scr, LV_FLEX_ALIGN_SPACE_BETWEEN);
   ui_tr_label(h, "Einstellungen", "Settings", &f4_text_24, C4_VALUE);
-  lv_obj_t *x = button(h, 64, 0x292829, back_cb);
+  lv_obj_t *x = button(h, 64, C4_TRACK, back_cb);
   lv_obj_center(ui4_label(x, ICO_CLOSE, &f4_text_24, C4_VALUE));
 
   lv_obj_t *c = card("Helligkeit", "Brightness");
@@ -231,7 +231,7 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   s_status = ui4_label(r, "", &f4_text_24, C4_VALUE);
   s_detail = wrap_text(ui4_label(c, "", &f4_text_18, C4_MUTED));
   s_links = wrap_text(ui4_label(c, "", &f4_text_18, C4_MUTED));
-  lv_obj_t *b = button(c, LV_PCT(100), 0x2a6fb0, reconnect_cb);
+  lv_obj_t *b = button(c, LV_PCT(100), 0x1D5C9E, reconnect_cb);
   lv_obj_center(ui_tr_label(b, "Neu verbinden", "Reconnect", &f4_text_24, C4_VALUE));
 
   c = card(NULL, NULL);
@@ -240,7 +240,7 @@ void ui4_settings_create(lv_obj_t *main_screen, ui4_settings_t *set, ui4_setting
   lv_obj_t *rr = row(r, LV_FLEX_ALIGN_END);
   lv_obj_set_width(rr, LV_SIZE_CONTENT);
   s_pin = ui4_label(rr, "", &f4_text_24, C4_MUTED);
-  b = button(rr, 120, 0x393839, pin_edit_cb);
+  b = button(rr, 120, C4_TRACK, pin_edit_cb);
   lv_obj_center(ui_tr_label(b, "Ändern", "Change", &f4_text_24, C4_VALUE));
   wrap_text(ui_tr_label(c, "Nur nötig, wenn in der WiCAN-Weboberfläche eine PIN eingetragen ist.",
                         "Only needed if a PIN is set in the WiCAN web interface.", &f4_text_18, C4_MUTED));

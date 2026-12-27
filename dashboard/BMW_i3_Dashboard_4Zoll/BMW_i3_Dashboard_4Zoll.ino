@@ -25,7 +25,7 @@
 #include "ui4.h"
 #include "board4.h"
 
-#define DASH4_BUILD 2
+#define DASH4_BUILD 3
 #define BOOT_BTN_PIN 0
 #define SCREEN_OFF_MS (5UL * 60UL * 1000UL)   // WiCAN meldet 5 min lang "Auto schlaeft": Backlight aus
 #define CHARGE_DIM_MS (10UL * 60UL * 1000UL)  // laedt 10 min ohne Bedienung: fast dunkel (Display schonen)

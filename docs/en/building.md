@@ -91,6 +91,7 @@ dashboard/BMW_i3_Dashboard_4Zoll/   4 inch display
 | `build_demo.py` | builds the online demo |
 | `make_diagrams.py` | draws the overview and the wiring diagram in both languages |
 | `render_dashboard.sh`, `render_dashboard4.sh` | render the displays on a PC |
+| `make_fonts4.py` | creates the fonts, icons and car picture for the 4 inch display (only needed when changing them) |
 | `meta_dump.cpp` | description of all values for the preview and the demo |
 | `fetch_display_libs.sh` | downloads the display libraries |
 | `make_bins.sh` | creates the ready-made files in `bin/` |
