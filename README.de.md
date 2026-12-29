@@ -147,7 +147,7 @@ am Telematik-Stecker unter der Rücksitzbank. Das Original-Steuergerät bleibt d
 | **Klimatisieren** | startet die Standklimatisierung | am i3 94 Ah (2017) getestet |
 | **Verriegeln** | sperrt das Auto zu | getestet |
 | **Entriegeln** | entriegelt die Fahrertür. In der Weboberfläche zweimal antippen | getestet |
-| **Lichthupe** | blinkt kurz auf | bisher nur mit Zündung oder Fahrbereitschaft |
+| **Lichthupe** | blinkt kurz auf | auch geparkt, bestätigt nach dem Entriegeln |
 
 Dazu meldet das Modul, was am Auto los ist: Schloss, alle vier Türen, Fronthaube, Heckklappe, Standklimatisierung und Fahrlicht.
 

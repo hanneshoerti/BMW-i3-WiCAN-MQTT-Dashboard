@@ -14,7 +14,9 @@
 #include "esp_partition.h"
 
 #define PAIR_MS         120000
-#define DELIVER_MS      25000     // so lange auf das (schlafende) Modul warten
+// So lange auf das (schlafende) Modul warten. Muss laenger sein als dessen laengste Abfragepause (POLL_DROWSY_MS,
+// 30 s): Mit 25 s kam nach 1 h Schlaf oft "Modul nicht erreichbar" (1.13.3 bis 1.15.1). Reicht fuer zwei Abfragen.
+#define DELIVER_MS      70000
 #define RESULT_MS       45000     // ... und dann auf das Ergebnis
 #define ONLINE_MS       40000     // Modul meldet sich im Schlaf alle 2-10 s
 #define ONLINE_STBY_MS  (13UL * 60000UL)   // in Bereitschaft hoert der Adapter nur alle 5 min zu
@@ -54,7 +56,7 @@ static uint32_t s_ear_next = 0, s_ear_until = 0;
 // Firmware-Update ueber Funk: Der Upload aus der Weboberflaeche landet hier im Puffer, das Modul holt ihn
 // Stueck fuer Stueck ab (siehe KpOtaReq). Puffer = Bytes [o_base, o_base + o_fill) der Datei.
 #define OTA_BUF        8192
-#define OTA_ARM_MS     45000     // so lange auf das schlafende Modul warten (Reaktionszeit bis 10 s)
+#define OTA_ARM_MS     75000     // so lange auf das schlafende Modul warten (fragt spaetestens alle 30 s, reicht fuer zwei Abfragen)
 #define OTA_IDLE_MS    30000     // Modul fragt so lange nicht mehr nach: abgebrochen
 #define KO_OLD         100       // nur hier: Modul kennt KC_OTA nicht
 static KcanOta s_ota = KOS_IDLE;
