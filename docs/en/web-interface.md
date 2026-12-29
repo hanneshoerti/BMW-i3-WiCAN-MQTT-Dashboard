@@ -49,7 +49,7 @@ This part comes with the optional [K-CAN module](remote-functions.md).
 - Each door, the front hood and the tailgate open in the picture when they open on the car. Open parts are yellow, and the top line says what is open.
 - The side view shows the doors on the right, the top view shows all four.
 - The lock opens and closes. The car in the picture blinks once when locking and twice when unlocking.
-- When the car sleeps, a change shows up a little later: the module then only reports every few seconds, after an hour of sleep every 30 seconds.
+- When the car sleeps, a change shows up a little later: the module then only reports every few seconds.
 - If the module cannot be reached, the card shows neither doors nor lock. An old state would be misleading.
 
 | Everything open, motor hot | Driver door and tailgate open |

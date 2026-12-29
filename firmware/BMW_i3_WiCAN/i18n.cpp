@@ -213,7 +213,7 @@ static const TrEntry TR[] = {
                     "The module firmware is older than 1.12.5. Flash it once over USB with bmw_i3_kcan_full.bin (address 0x0) "
                     "and pair it again, after that it works here." },
   { "ku_confirm",   "\"%s\" per Funk auf das K-CAN-Modul übertragen? Auf eigene Gefahr.", "Send \"%s\" to the K-CAN module by radio? At your own risk." },
-  { "ku_wait",      "Warte auf das Modul (bis zu 30 s im Stand) ...", "Waiting for the module (up to 30 s while parked) ..." },
+  { "ku_wait",      "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
   { "ku_send",      "Übertrage per Funk:",        "Sending by radio:" },
   { "ku_done",      "Fertig – Modul prüft die Datei und startet neu ...", "Done – the module checked the file and is restarting ..." },
   { "du_title",     "Display aktualisieren",      "Update the display" },
@@ -299,7 +299,7 @@ static const TrEntry TR[] = {
   { "cap_start",    "Mitschnitt starten",         "Start capture" },
   { "cap_end",      "Beenden und holen",          "Stop and fetch" },
   { "cap_dl",       "Mitschnitt herunterladen",   "Download capture" },
-  { "cap_armed",    "Warte auf das Modul (bis zu 30 s im Stand) ...", "Waiting for the module (up to 30 s while parked) ..." },
+  { "cap_armed",    "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
   { "cap_rec",      "Nimmt seit %s auf. Jetzt in der BMW-App die Lichthupe auslösen.",
                     "Recording for %s. Now flash the lights from the BMW app." },
   { "cap_recv",     "Aufnahme kommt an:",         "Receiving the recording:" },

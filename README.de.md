@@ -153,7 +153,7 @@ Dazu meldet das Modul, was am Auto los ist: Schloss, alle vier Türen, Fronthaub
 
 - **Bedienung:** über die Weboberfläche, MQTT, Home Assistant oder ioBroker, auch bei geparktem Auto.
 - **Rückmeldung:** *erledigt* heißt, dass die Wirkung am Bus zu sehen war. Du weißt also, ob das Auto wirklich zu ist.
-- **Tempo:** Ein Befehl braucht einige Sekunden. Steht das Auto schon über eine Stunde, können es bis zu 30 Sekunden sein.
+- **Tempo:** Ein Befehl braucht einige Sekunden, auch wenn das Auto schon lange steht (Reaktionszeit einstellbar: 2, 5 oder 10 Sekunden).
 - **Funk:** Jede Nachricht ist unterschrieben und gilt nur einmal. Mitschneiden und später noch einmal senden wirkt nicht.
 
 <p align="center"><img src="docs/wiring.svg" alt="Anschlussplan: Telematik-Stecker, Spannungswandler und WiCAN-USB" width="820"></p>

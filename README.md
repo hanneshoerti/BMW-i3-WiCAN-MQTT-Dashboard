@@ -153,7 +153,7 @@ The module also reports what is going on with the car: lock, all four doors, fro
 
 - **Control:** through the web interface, MQTT, Home Assistant or ioBroker, also while the car is parked.
 - **Feedback:** *done* means the effect was visible on the bus. So you know whether the car is really locked.
-- **Speed:** a command takes a few seconds. If the car has been parked for more than an hour, it can take up to 30 seconds.
+- **Speed:** a command takes a few seconds, even if the car has been parked for a long time (response time adjustable: 2, 5 or 10 seconds).
 - **Radio:** every message is signed and valid only once. Recording it and sending it again later has no effect.
 
 <p align="center"><img src="docs/wiring_en.svg" alt="Wiring diagram: telematics plug, voltage converter and WiCAN-USB" width="820"></p>

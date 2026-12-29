@@ -49,7 +49,7 @@ Diesen Teil gibt es mit dem optionalen [K-CAN-Modul](fernfunktionen.md).
 - Jede Tür, die Fronthaube und die Heckklappe gehen im Bild auf, wenn sie am Auto aufgehen. Offene Teile sind gelb, oben steht, was offen ist.
 - Von der Seite sind die rechten Türen zu sehen, von oben alle vier.
 - Das Schloss geht auf und zu. Beim Verriegeln blinkt das Auto im Bild einmal, beim Entriegeln zweimal.
-- Schläft das Auto, kommt die Änderung etwas später: Das Modul meldet sich dann nur alle paar Sekunden, nach einer Stunde Schlaf alle 30 Sekunden.
+- Schläft das Auto, kommt die Änderung etwas später: Das Modul meldet sich dann nur alle paar Sekunden.
 - Ist das Modul nicht erreichbar, zeigt die Karte weder Türen noch Schloss. Ein alter Stand wäre irreführend.
 
 | Alles offen, Motor heiß | Fahrertür und Heckklappe offen |

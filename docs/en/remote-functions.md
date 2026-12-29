@@ -100,8 +100,7 @@ command takes a few seconds.
   parking periods in the car have not been tested yet, so please keep an eye on `Bordnetz_12V` (12 V) for the first few days.
 - *Settings → Remote functions → Response time while parked:* 2, 5 or 10 seconds. The longer, the less power the module uses, but a command takes that much
   longer to arrive.
-  Once the car has been asleep for an hour, the module asks only every 30 seconds (never less often), so a command then takes up to 30 seconds.
-  From 1.13.3.
+  From 1.15.4 this always applies, no matter how long the car has been parked. If the car reports increased standby consumption, choose a longer time.
 - You can turn this off under *Settings → Remote functions → Reachable while asleep*.
 
 ## Security

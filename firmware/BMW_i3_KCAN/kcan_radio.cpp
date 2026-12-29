@@ -4,7 +4,6 @@
 #include "kcan_radio.h"
 #include "modul_log.h"
 #include "version.h"
-#include "kcan_bus.h"
 #include <WiFi.h>
 #include <Preferences.h>
 #include "esp_wifi.h"
@@ -20,8 +19,6 @@ extern const char I3_FW_ID[];          // in BMW_i3_KCAN.ino: Kennung, die eine 
 // Auto schlaeft, Haupt-Adapter erreichbar: Reaktionszeit, im Haupt-Adapter einstellbar (2, 5 oder 10 s)
 #define POLL_LONELY_MS     10000      // seit 12 min kein Kontakt
 #define POLL_DEAD_MS       30000      // seit 1 h kein Kontakt (Haupt-Adapter im Tiefschlaf); hoechstens 30 s (Wunsch Besitzer)
-#define POLL_DROWSY_MS     30000      // Auto schlaeft seit DROWSY_AFTER_MS: so oft fragen (nie seltener)
-#define DROWSY_AFTER_MS    (60UL * 60000UL)
 #define LONELY_MS          (12UL * 60000UL)
 #define HOP_MS             (330UL * 1000UL)     // im Schlaf: der Haupt-Adapter hoert alle 5 min zu. Verpasst? Kanaele mitpruefen
 #define DEAD_MS            (60UL * 60000UL)
@@ -300,11 +297,7 @@ static uint32_t interval() {
   if (a == UINT32_MAX) a = millis();
   if (a > DEAD_MS) return POLL_DEAD_MS;
   if (a > LONELY_MS) return POLL_LONELY_MS;
-  // Schlaeft das Auto schon 1 h, reicht alle 30 s: Ein Befehl braucht dann bis zu 30 s (die BMW-App 50-100 s).
-  // Auf den Bus schaut das Modul weiter in der eingestellten Reaktionszeit (kostet kaum etwas).
-  uint32_t r = radio_react_ms();
-  if (bus_quiet_ms() >= DROWSY_AFTER_MS && r < POLL_DROWSY_MS) r = POLL_DROWSY_MS;
-  return r;
+  return radio_react_ms();   // immer die eingestellte Reaktionszeit (1.13.3 bis 1.15.2: nach 1 h Schlaf nur alle 30 s)
 }
 
 uint32_t radio_sleep_due_ms() {
