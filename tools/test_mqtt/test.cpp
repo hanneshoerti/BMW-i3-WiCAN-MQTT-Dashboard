@@ -27,6 +27,7 @@ const char *power_last_sleep() { return "Test"; }
 bool i3_get(int id, float &v, uint32_t *) { v = I3_VALS[id].binary ? 1 : 12; return true; }
 void i3_take_dirty(ValMask &) {}
 bool i3_charging() { return false; }
+bool i3_charging_dc() { return false; }
 bool i3_soc_estimated() { return false; }
 long i3_charge_end_s() { return -1; }
 bool i3_responding() { return true; }

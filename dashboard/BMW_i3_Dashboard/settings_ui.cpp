@@ -284,12 +284,12 @@ void settings_ui_create(lv_obj_t *dashboard_screen, int initial_brightness, int 
   s_detail[D_SOCHV] = detail_row(bc, "SOC HV (brutto)", "SOC HV (gross)");
   s_detail[D_WINDOW] = detail_row(bc, "SOC-Fenster", "SOC window");
 
-  // ---------------- AC-Laden ----------------
+  // ---------------- Laden ----------------
   lv_obj_t *cc = card(s_settings);
-  section_title(cc, "AC-Laden", "AC charging");
+  section_title(cc, "Laden", "Charging");
   s_detail[D_CHG] = detail_row(cc, "Status", "Status");
-  s_detail[D_ACU] = detail_row(cc, "Spannung (Phase 1)", "Voltage (phase 1)");
-  s_detail[D_ACI] = detail_row(cc, "Strom (Phase 1)", "Current (phase 1)");
+  s_detail[D_ACU] = detail_row(cc, "Spannung (AC: L1)", "Voltage (AC: L1)");
+  s_detail[D_ACI] = detail_row(cc, "Strom (AC: L1)", "Current (AC: L1)");
   s_detail[D_ACP] = detail_row(cc, "Leistung", "Power");
   s_detail[D_REST] = detail_row(cc, "Restladezeit", "Time left");
 
@@ -400,9 +400,10 @@ static void apply_data() {
     snprintf(b, sizeof(b), "%.1f - %.1f %%", d.soc_min.v, d.soc_max.v);
     set_detail(D_WINDOW, b);
   }
-  set_detail(D_CHG, d.charging ? ui_t("lädt", "charging") : ui_t("lädt nicht", "not charging"));
-  if (d.ac_volt.valid) { snprintf(b, sizeof(b), "%.0f V", d.ac_volt.v); set_detail(D_ACU, b); }
-  if (d.ac_curr.valid) { snprintf(b, sizeof(b), "%.1f A", d.ac_curr.v); set_detail(D_ACI, b); }
+  set_detail(D_CHG, !d.charging ? ui_t("lädt nicht", "not charging") : d.dc ? ui_t("lädt (DC)", "charging (DC)") : ui_t("lädt (AC)", "charging (AC)"));
+  i3_value_t cu = d.dc ? d.volt : d.ac_volt, ci = d.dc ? d.curr : d.ac_curr;
+  if (cu.valid) { snprintf(b, sizeof(b), "%.0f V", cu.v); set_detail(D_ACU, b); }
+  if (ci.valid) { snprintf(b, sizeof(b), "%.1f A", ci.v); set_detail(D_ACI, b); }
   if (d.ac_power.valid) { snprintf(b, sizeof(b), "%.2f kW", d.ac_power.v); set_detail(D_ACP, b); }
   if (d.chg_remain.valid && d.chg_remain.v > 0) {
     int m = (int)d.chg_remain.v;

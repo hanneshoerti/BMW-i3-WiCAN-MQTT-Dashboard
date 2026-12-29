@@ -33,9 +33,9 @@ const ValDef I3_VALS[V_COUNT] = {
   { "aussentemp",     "Außentemperatur",                  "Outside temperature",        "°C",  "temperature", nullptr,                      1, false, false },
   { "ac_spannung",    "AC-Spannung (Phase 1)",            "AC voltage (phase 1)",       "V",   "voltage",     nullptr,                      0, false, false },
   { "ac_strom",       "AC-Ladestrom (Phase 1)",           "AC current (phase 1)",       "A",   "current",     nullptr,                      1, false, false },
-  { "ac_leistung",    "AC-Ladeleistung",                  "AC charging power",          "kW",  "power",       nullptr,                      2, false, false },
+  { "ac_leistung",    "Ladeleistung",                     "Charging power",             "kW",  "power",       nullptr,                      2, false, false },
   { "restladezeit",   "Restladezeit",                     "Remaining charge time",      "min", "duration",    nullptr,                      0, false, false },
-  { "ladestatus",     "Ladestatus (roh)",                 "Charging state (raw)",       nullptr, nullptr,     "mdi:ev-station",             0, true,  false },
+  { "ac_phasen",      "AC-Phasen",                        "AC phases",                  nullptr, nullptr,     "mdi:sine-wave",              0, true,  false },
   { "reichweite_kombi",     "Reichweite im Tacho",        "Range in cluster",           "km",  "distance",    nullptr,                      0, false, false },
   { "reichweite_comfort",   "Reichweite Comfort",         "Range Comfort",              "km",  "distance",    nullptr,                      0, false, false },
   { "reichweite_ecopro",    "Reichweite ECO PRO",         "Range ECO PRO",              "km",  "distance",    nullptr,                      0, false, false },
@@ -99,6 +99,9 @@ const ValDef I3_VALS[V_COUNT] = {
   { "ladestecker",             "Ladestecker (Status)",            "Charging plug (state)",           nullptr,     nullptr,           "mdi:ev-plug-type2",         0, true,  false },
   { "motortemp_1",             "Motortemperatur 1",               "Motor temperature 1",             "°C",        "temperature",     nullptr,                     0, false, false },
   { "motortemp_2",             "Motortemperatur 2",               "Motor temperature 2",             "°C",        "temperature",     nullptr,                     0, false, false },
+  // 9 = DC ueber CCS, 2 / 7 = AC Typ 2; Status 2 = laedt (Tabellen in docs/protocol.md)
+  { "ladeverfahren",           "Ladeverfahren (roh)",             "Charging method (raw)",           nullptr,     nullptr,           "mdi:ev-plug-ccs2",          0, true,  false },
+  { "ladestatus",              "Ladestatus (roh, 2 = lädt)",      "Charging state (raw, 2 = active)", nullptr,    nullptr,           "mdi:ev-station",            0, true,  false },
 };
 
 const ReqDef I3_REQS[] = {
@@ -115,7 +118,7 @@ const ReqDef I3_REQS[] = {
   { "Aussentemp",      ECU_KOMBI, 0xD112, K_SLOW, false },
   { "Kilometerstand",  ECU_KOMBI, 0xD10D, K_SLOW, false },
   { "Innentemp",       ECU_KLIMA, 0xD85C, K_SLOW, false },
-  { "Ladestatus",      ECU_LADER, 0xDF25, K_CHG,  false },
+  { "AC-Phasen",       ECU_LADER, 0xDF25, K_CHG,  false },
   { "AC-Spannung",     ECU_LADER, 0xDE86, K_CHG,  false },
   { "AC-Strom",        ECU_LADER, 0xDE87, K_CHG,  false },
   { "Netz",            ECU_LADER, 0xDE84, K_CHG,  false },
@@ -135,7 +138,9 @@ const ReqDef I3_REQS[] = {
   { "Motortemperatur", ECU_LIM,   0xDEA6, K_SLOW, false },
   { "Ladeverbindung",  ECU_LIM,   0xDE00, K_CHG,  false },
   { "Ladekabel",       ECU_BUCHSE, 0xDEF5, K_CHG, false },
-  { "Lader DFBB",      ECU_LADER, 0xDFBB, K_RAW,  false },
+  { "Lader 2 Spannung", ECU_LADER, 0xDFBA, K_CHG, false },
+  { "Lader 2 Strom",   ECU_LADER, 0xDFBB, K_CHG,  false },
+  { "Lader 3 Leistung", ECU_LIM,  0xDE85, K_CHG,  false },
 };
 const int I3_REQ_COUNT = sizeof(I3_REQS) / sizeof(I3_REQS[0]);
 static_assert(sizeof(I3_REQS) / sizeof(I3_REQS[0]) <= I3_MAX_REQS, "I3_MAX_REQS erhoehen");
@@ -145,6 +150,46 @@ static inline int16_t s16(const uint8_t *p, int i) { return (int16_t)u16(p, i); 
 static inline uint16_t u16le(const uint8_t *p, int i) { return (uint16_t)(p[i] | (p[i + 1] << 8)); }   // Reifendruck: Little Endian
 static inline int32_t s32(const uint8_t *p, int i) {
   return (int32_t)(((uint32_t)p[i] << 24) | ((uint32_t)p[i + 1] << 16) | ((uint32_t)p[i + 2] << 8) | p[i + 3]);
+}
+
+// ---------------------------------------------------------------------
+// AC-Laden: bis zu drei Ladegeraete
+// ---------------------------------------------------------------------
+// Bei 11 kW teilen sich drei Ladegeraete die Phasen: zwei in der Ladeelektronik (DE86/DE87 und DFBA/DFBB),
+// das dritte in der Antriebselektronik (1A DE85, meldet nur seine Leistung). Am Auto gemessen (29.12.2026):
+// Geraet 1 = L1 15,8 A, Geraet 2 = L2 15,2 A. L3 ueber das dritte Geraet ist noch nicht bestaetigt.
+static struct { float u[2][3], i[2][3], hv_u, hv_i[2], ac3, dc3; int phases; } s_ac;
+
+static void ac_emit(i3_value_sink_t sink, void *ctx) {
+  if (!sink) return;
+  static const int VU[3] = { V_AC_VOLT, V_AC_VOLT2, V_AC_VOLT3 }, VI[3] = { V_AC_CURR, V_AC_CURR2, V_AC_CURR3 };
+  float u[3], a[3];
+  for (int k = 0; k < 3; k++) {
+    u[k] = s_ac.u[0][k] > s_ac.u[1][k] ? s_ac.u[0][k] : s_ac.u[1][k];
+    a[k] = s_ac.i[0][k] + s_ac.i[1][k];
+  }
+  int k3 = s_ac.phases >= 3 ? 2 : 0;       // einphasig haengt alles an L1
+  if (s_ac.ac3 > 0) {
+    float x = u[k3] > 50 ? u[k3] : u[0];
+    if (x > 50) a[k3] += s_ac.ac3 / x;
+  }
+  for (int k = 0; k < 3; k++) {
+    if (k && a[k] > 0.2f && u[k] < 50) u[k] = u[0];   // Strom ohne gemeldete Spannung: wie L1
+    sink(VU[k], u[k], ctx);
+    sink(VI[k], a[k], ctx);
+  }
+  sink(V_CHG_HV_CURR, s_ac.hv_i[0] + s_ac.hv_i[1] + (s_ac.hv_u > 100 ? s_ac.dc3 / s_ac.hv_u : 0), ctx);
+}
+
+bool i3_req_ac_only(const ReqDef &r) {
+  return (r.ecu == ECU_LADER && (r.did == 0xDFBA || r.did == 0xDFBB)) || (r.ecu == ECU_LIM && r.did == 0xDE85);
+}
+
+bool i3_dc_charging(float kind, float state, float amps, bool ready) {
+  int k = (int)kind;
+  // CHAdeMO, Typ-1-Combo, Typ-2-Combo (zwei Arten), China
+  bool dc = k == 3 || k == 4 || k == 8 || k == 9 || k == 10;
+  return dc && (int)state == 2 && amps > 0.5f && !ready;
 }
 
 bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, void *ctx) {
@@ -297,33 +342,52 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       if (!need(4)) return false;
       out(V_OUT_T, p[3] / 2.0f - 40.0f);
       return true;
-    case 0xDF25:  // 62 DF 25 01 -> 1 = laedt ("CHARGING"), 0 = laedt nicht ("NOCHARGING")
+    case 0xDF25:  // 62 DF 25 03 -> Anzahl der AC-Phasen, mit denen geladen wird (0 = kein AC-Laden, auch bei DC)
       if (!need(4)) return false;
-      out(V_CHG_STATE, (float)p[3]);
+      s_ac.phases = p[3];
+      if (!p[3]) {            // Geraet 2 und 3 werden jetzt nicht mehr abgefragt: alte Werte weg
+        for (int k = 0; k < 3; k++) s_ac.u[1][k] = s_ac.i[1][k] = 0;
+        s_ac.hv_i[1] = s_ac.ac3 = s_ac.dc3 = 0;
+      }
+      out(V_AC_PHASES, (float)p[3]);
       return true;
-    case 0xDE86:  // 62 DE 86 00 E6 10 68 0F 42 8B 8B 00 00 00 00
+    case 0xDE86:    // Ladegeraet 1: 62 DE 86 00 E6 10 68 0F 42 8B 8B 00 00 00 00
+    case 0xDFBA: {  // Ladegeraet 2, gleicher Aufbau
       // u16[3] AC-Spannung Phase 1 (230 V, 0 ohne Ladekabel), u16[7]/10 HV-Spannung am Lader (390,6 V),
       // u8[9]/10 12 V des Laders (13,9 V, nicht ausgegeben: das misst der WiCAN selbst),
       // u16[11] / u16[13] Phase 2 / 3
       if (!need(5)) return false;
-      out(V_AC_VOLT, (float)u16(p, 3));
-      if (need(9)) out(V_CHG_HV_VOLT, u16(p, 7) / 10.0f);
-      if (need(15)) {
-        out(V_AC_VOLT2, (float)u16(p, 11));
-        out(V_AC_VOLT3, (float)u16(p, 13));
-      }
+      int g = r.did == 0xDFBA;
+      auto volt = [&](int i) { uint16_t x = need(i + 2) ? u16(p, i) : 0; return x < 500 ? (float)x : 0.0f; };   // FF FF = nicht verfuegbar
+      s_ac.u[g][0] = volt(3);
+      s_ac.u[g][1] = volt(11);
+      s_ac.u[g][2] = volt(13);
+      if (!g && need(9)) out(V_CHG_HV_VOLT, s_ac.hv_u = u16(p, 7) / 10.0f);
+      ac_emit(sink, ctx);
       return true;
-    case 0xDE87:  // 62 DE 87 00 3B 00 3C 08 20 00 A0 08 20 00 00 00 00
+    }
+    case 0xDE87:    // Ladegeraet 1: 62 DE 87 00 3B 00 3C 08 20 00 A0 08 20 00 00 00 00
+    case 0xDFBB: {  // Ladegeraet 2: 62 DF BB 00 00 00 98 08 59 00 A0 08 5A 00 98 00 00 (11 kW: L2 = 15,2 A)
       // u16[3]/10 AC-Strom Phase 1 (5,9 A), u16[7]/10 - 204,7 HV-Strom am Lader (3,3 A; 07 FF = 0),
-      // u16[13]/10 / u16[15]/10 Phase 2 / 3. Offen: u16[5] (6,0 A, Sollstrom?), u16[9] (16,0 A, Maximum?)
+      // u16[13]/10 / u16[15]/10 Phase 2 / 3. u16[5]/10 und u16[11]: hoechste Werte bisher, u16[9]/10 HV-Grenze
       if (!need(5)) return false;
-      out(V_AC_CURR, u16(p, 3) / 10.0f);
-      if (need(9)) out(V_CHG_HV_CURR, u16(p, 7) / 10.0f - 204.7f);
-      if (need(17)) {
-        out(V_AC_CURR2, u16(p, 13) / 10.0f);
-        out(V_AC_CURR3, u16(p, 15) / 10.0f);
-      }
+      int g = r.did == 0xDFBB;
+      auto amp = [&](int i) { uint16_t x = need(i + 2) ? u16(p, i) : 0; return x < 1000 ? x / 10.0f : 0.0f; };
+      s_ac.i[g][0] = amp(3);
+      s_ac.i[g][1] = amp(13);
+      s_ac.i[g][2] = amp(15);
+      if (need(9)) s_ac.hv_i[g] = u16(p, 7) == 0xFFFF ? 0 : (u16(p, 7) - 2047) / 10.0f;
+      ac_emit(sink, ctx);
       return true;
+    }
+    case 0xDE85: {  // Antriebselektronik (1A), Ladegeraet 3: u16[3] DC-, u16[7] AC-Leistung in W, jeweils + 30000
+      if (!need(9)) return false;
+      auto watt = [&](int i) { float w = u16(p, i) - 30000.0f; return w > 50 && w < 5500 ? w : 0.0f; };   // FF FF = 35535 W
+      s_ac.dc3 = watt(3);
+      s_ac.ac3 = watt(7);
+      ac_emit(sink, ctx);
+      return true;
+    }
     case 0xDE84:  // 62 DE 84 C7 00 01 5E 64 ... -> 49,75 Hz, Leistungsgrenze 100 % (ohne Kabel 00 = 0 Hz)
       if (!need(8)) return false;
       out(V_GRID_HZ, p[3] / 4.0f);
@@ -336,6 +400,9 @@ bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, v
       return true;
     case 0xDE6E: {  // 61 Bytes, Bytes 57-58: Restladezeit in min (00 E2 = 226 min), FF FD = keine Ladung
       if (!need(59)) return false;
+      // u8[17] Ladeverfahren (2 = AC Typ 2, 9 = DC ueber CCS), u8[18] Ladestatus (2 = laedt). FD-FF = nicht verfuegbar
+      out(V_CHG_KIND, p[17] >= 0xFD ? 0.0f : (float)p[17]);
+      out(V_CHG_STATE, p[18] == 0x0F || p[18] >= 0xFD ? 0.0f : (float)p[18]);
       uint16_t m = u16(p, 57);
       out(V_CHG_REMAIN, m >= 0xFFF0 ? 0.0f : (float)m);
       return true;
@@ -377,7 +444,8 @@ int i3_val_check(int id) {
     case V_SOC: case V_SOC_HV: case V_SOC_MAX: case V_SOC_MIN: case V_VOLT: case V_CURR: case V_POWER:
     case V_T_MIN: case V_T_MAX: case V_T_AVG: case V_C_MIN: case V_C_MAX: case V_C_AVG:
     case V_CAP: case V_CAP_MIN: case V_CAP_MAX: case V_SOH: case V_OUT_T: case V_RANGE_KOMBI:
-    case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+    case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_AC_PHASES:
+    case V_CHG_KIND: case V_CHG_STATE:   // AC einphasig und DC (Dez. 2026)
     case V_RES_AVG: case V_AGE: case V_CSOC_MIN: case V_CSOC_MAX: case V_CSOC_AVG:   // Akku-Alterung (Dez. 2026)
     case V_OCV_MIN: case V_OCV_MAX: case V_OCV_AVG:
     case V_IN_T: case V_EM_T1: case V_EM_T2:                                          // Innenraum, Motor (Dez. 2026)
@@ -388,6 +456,7 @@ int i3_val_check(int id) {
     // Umrechnung vermutet, passt zu unseren Mitschnitten
     case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
     case V_CHG_HV_VOLT: case V_CHG_HV_CURR: case V_GRID_HZ: case V_CHG_DERATE:
+    case V_AC_CURR2: case V_AC_VOLT3:   // 15,2 A / 233 V bei 11 kW
     case V_CABLE_A: case V_PLUG_ST:   // 20 A / 1 beim Laden, 0 / 0 ohne Kabel
       return C_PLAUSIBLE;
     default:

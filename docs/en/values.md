@@ -52,14 +52,16 @@ Structure (from 1.13.0):
 
 | Value | Topic | Unit |
 |---|---|---|
-| Charging | `Laedt` | true/false |
+| Charging (AC and DC) | `Laedt` | true/false |
+| Charging type | `Laden/Art` | `AC`, `DC` or `none` |
 | AC voltage, phase 1 / 2 ² / 3 ² | `Laden/Spannung_L1`, `Laden/Spannung_L2`, `Laden/Spannung_L3` | V |
 | AC current, phase 1 / 2 ² / 3 ² | `Laden/Strom_L1`, `Laden/Strom_L2`, `Laden/Strom_L3` | A |
-| AC charging power, all phases | `Laden/Leistung` | kW |
+| Charging power: AC from the grid (all phases), DC at the battery | `Laden/Leistung` | kW |
+| Number of AC phases (0 during DC) | `Laden/AC_Phasen` |  |
 | Time remaining, finish time | `Laden/Restzeit`, `Laden/Ende` | min, timestamp |
 | Charging station connected, allowed current | `Laden/Wallbox_verbunden`, `Laden/Wallbox_Strom` | true/false, A |
 | Charging cable connected, rating ² | `Laden/Kabel_verbunden`, `Laden/Kabel_Strom` | true/false, A |
-| Charging state and plug (raw values) ² | `Laden/Status_roh`, `Laden/Stecker_roh` |  |
+| Charging method, charging state (2 = active), plug (raw values) ⁴ | `Laden/Verfahren_roh`, `Laden/Status_roh`, `Laden/Stecker_roh` |  |
 | Charger: HV voltage, HV current, grid frequency, power limit | `Laden/Lader_HV_Spannung`, `Laden/Lader_HV_Strom`, `Laden/Netzfrequenz`, `Laden/Lader_Grenze` | V, A, Hz, % |
 
 ### Tires, temperatures, climate
@@ -87,7 +89,8 @@ Structure (from 1.13.0):
 
 ¹ Which value is ECO PRO and which is ECO PRO+ is an assumption.<br>
 ² Not yet verified on the car. The *More values* page marks these values as "unverified".<br>
-³ One topic per wheel: `_VL` front left, `_VR` front right, `_HL` rear left, `_HR` rear right.
+³ One topic per wheel: `_VL` front left, `_VR` front right, `_HL` rear left, `_HR` rear right.<br>
+⁴ Meaning of the numbers: [protocol.md](protocol.md#ac-or-dc-charging-method-and-state). Up to 1.15.5, `Laden/Status_roh` held the number of AC phases.
 
 Where the values come from and how they are converted is described in [protocol.md](protocol.md).
 

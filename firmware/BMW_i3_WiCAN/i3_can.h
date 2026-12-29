@@ -29,7 +29,8 @@ void i3_shutdown();
 // Messwerte
 bool i3_get(int id, float &value, uint32_t *age_ms = nullptr);
 void i3_take_dirty(ValMask &out);    // geaenderte Werte seit dem letzten Aufruf zu out hinzufuegen
-bool i3_charging();                  // aus dem Strom abgeleitet (siehe i3_can.cpp)
+bool i3_charging();                  // laedt (AC oder DC, siehe derived_values in i3_can.cpp)
+bool i3_charging_dc();               // laedt mit Gleichstrom
 bool i3_soc_estimated();              // SOC ist gerade hochgerechnet (Auto schlaeft beim Laden)
 long i3_charge_end_s();
 void i3_refresh_now();                // einmal alles abfragen (Knopf in der Weboberflaeche), auch bei schlafendem Auto

@@ -51,14 +51,16 @@ Aufbau (ab 1.13.0):
 
 | Wert | Topic | Einheit |
 |---|---|---|
-| Lädt | `Laedt` | true/false |
+| Lädt (AC und DC) | `Laedt` | true/false |
+| Ladeart | `Laden/Art` | `AC`, `DC` oder `none` |
 | AC-Spannung Phase 1 / 2 ² / 3 ² | `Laden/Spannung_L1`, `Laden/Spannung_L2`, `Laden/Spannung_L3` | V |
 | AC-Strom Phase 1 / 2 ² / 3 ² | `Laden/Strom_L1`, `Laden/Strom_L2`, `Laden/Strom_L3` | A |
-| AC-Ladeleistung, alle Phasen | `Laden/Leistung` | kW |
+| Ladeleistung: AC aus dem Netz (alle Phasen), DC am Akku | `Laden/Leistung` | kW |
+| Anzahl der AC-Phasen (bei DC 0) | `Laden/AC_Phasen` |  |
 | Restladezeit, Ladeende | `Laden/Restzeit`, `Laden/Ende` | min, Zeitpunkt |
 | Wallbox verbunden, erlaubter Strom | `Laden/Wallbox_verbunden`, `Laden/Wallbox_Strom` | true/false, A |
 | Ladekabel verbunden, belastbar bis ² | `Laden/Kabel_verbunden`, `Laden/Kabel_Strom` | true/false, A |
-| Ladestatus und Ladestecker (Rohwerte) ² | `Laden/Status_roh`, `Laden/Stecker_roh` |  |
+| Ladeverfahren, Ladestatus (2 = lädt), Ladestecker (Rohwerte) ⁴ | `Laden/Verfahren_roh`, `Laden/Status_roh`, `Laden/Stecker_roh` |  |
 | Lader: HV-Spannung, HV-Strom, Netzfrequenz, Leistungsgrenze | `Laden/Lader_HV_Spannung`, `Laden/Lader_HV_Strom`, `Laden/Netzfrequenz`, `Laden/Lader_Grenze` | V, A, Hz, % |
 
 ### Reifen, Temperaturen, Klima
@@ -86,7 +88,8 @@ Aufbau (ab 1.13.0):
 
 ¹ Die Zuordnung von ECO PRO und ECO PRO+ ist vermutet.<br>
 ² Am eigenen Auto noch nicht geprüft. Die Seite *Mehr Werte* markiert solche Werte mit „ungeprüft“.<br>
-³ Je Rad ein Topic: `_VL` vorne links, `_VR` vorne rechts, `_HL` hinten links, `_HR` hinten rechts.
+³ Je Rad ein Topic: `_VL` vorne links, `_VR` vorne rechts, `_HL` hinten links, `_HR` hinten rechts.<br>
+⁴ Bedeutung der Zahlen: [protocol.md](protocol.md#ac-oder-dc-ladeverfahren-und-ladestatus). Bis 1.15.5 stand in `Laden/Status_roh` die Zahl der AC-Phasen.
 
 Woher die Werte kommen und wie sie umgerechnet werden, steht in [protocol.md](protocol.md).
 

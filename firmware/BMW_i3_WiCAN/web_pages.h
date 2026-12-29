@@ -269,14 +269,14 @@ details table{margin-top:10px}
  <div class='sub' id='rc_r' role='status'>&nbsp;</div>
 </section>
 <section class='card charge' id='chg'>
- <h2>{{ac_charging}}</h2>
+ <h2 id='c_h'>{{ac_charging}}</h2>
  <div class='kv'>
   <div><span>{{power}}</span><b id='c_p'>--<small>kW</small></b></div>
   <div><span>{{ac_volt}} <em id='c_ul'>({{phase1}})</em></span><b id='c_u'>--<small>V</small></b></div>
   <div><span>{{ac_curr}} <em id='c_il'>({{phase1}})</em></span><b id='c_i'>--<small>A</small></b></div>
   <div><span>{{chg_end}}</span><b id='c_e'>--</b><span id='c_r'></span></div>
-  <div><span>{{wallbox}}</span><b id='c_w'>--<small>A</small></b></div>
-  <div><span>{{grid}}</span><b id='c_hz'>--<small>Hz</small></b></div>
+  <div class='aco'><span>{{wallbox}}</span><b id='c_w'>--<small>A</small></b></div>
+  <div class='aco'><span>{{grid}}</span><b id='c_hz'>--<small>Hz</small></b></div>
  </div>
 </section>
 <section class='card autoc' id='car'>
@@ -472,11 +472,12 @@ function upd(d){last=Date.now();const v=d.v;if(d.live!=null){LEND=d.live>0?Date.
  $('chg').classList.toggle('on',!!ch);
  if(ch){num('c_p',v.ac_leistung,2);
   // Mehrphasig: Werte aller Phasen mit Spannung nebeneinander
-  const ph=[1,2,3].filter(k=>k==1||(v['ac_spannung_'+k]||0)>50),multi=ph.length>1,
+  const ph=d.dc?[1]:[1,2,3].filter(k=>k==1||(v['ac_spannung_'+k]||0)>50),multi=ph.length>1,
    pv=(b,k,d)=>{const x=v[k==1?b:b+'_'+k];return x==null?'--':f(x,d)};
-  $('c_u').firstChild.nodeValue=ph.map(k=>pv('ac_spannung',k,0)).join(' / ');$('c_i').firstChild.nodeValue=ph.map(k=>pv('ac_strom',k,1)).join(' / ');
+  $('c_u').firstChild.nodeValue=d.dc?f(v.spannung,0):ph.map(k=>pv('ac_spannung',k,0)).join(' / ');$('c_i').firstChild.nodeValue=d.dc?f(v.strom,1):ph.map(k=>pv('ac_strom',k,1)).join(' / ');
   ['c_u','c_i'].forEach(id=>{$(id).classList.toggle('txt',multi);$(id).parentNode.style.gridColumn=multi?'span 2':''});
-  $('c_ul').textContent=$('c_il').textContent=multi?'('+ph.map(k=>'L'+k).join('/')+')':'({{phase1}})';
+  $('c_ul').textContent=$('c_il').textContent=d.dc?'':multi?'('+ph.map(k=>'L'+k).join('/')+')':'({{phase1}})';
+  $('c_h').textContent=d.dc?'{{dc_charging}}':'{{ac_charging}}';document.querySelectorAll('.aco').forEach(e=>e.style.display=d.dc?'none':'');
   num('c_w',v.wallbox_strom>0?v.wallbox_strom:null,0);num('c_hz',v.netzfrequenz>0?v.netzfrequenz:null,2);
   $('c_e').textContent=end||'--';$('c_r').textContent=r>0?'{{left}}'.replace('%s',Math.floor(r/60)+' h '+String(r%60).padStart(2,'0')+' min'):''}
  rcUpd(d.kc||{});

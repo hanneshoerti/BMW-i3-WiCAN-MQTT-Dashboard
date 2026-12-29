@@ -82,6 +82,7 @@ static const ExtraDef EXTRAS[] = {
   { "sensor",        "bordnetz",  "12-V-Bordnetz",        "12 V battery",        "V",   "voltage",          nullptr,            false },
   { "binary_sensor", "auto_wach", "Auto wach",            "Car awake",           nullptr, "power",          "mdi:car-electric", false },
   { "binary_sensor", "laden",     "Lädt",                 "Charging",            nullptr, "battery_charging", nullptr,          false },
+  { "sensor",        "ladeart",   "Ladeart (AC/DC)",      "Charging type (AC/DC)", nullptr, nullptr,        "mdi:ev-station",   false },
   { "binary_sensor", "soc_geschaetzt", "SOC geschätzt",   "SOC estimated",       nullptr, nullptr,          "mdi:approximately-equal", false },
   { "binary_sensor", "can_aktiv", "CAN-Bus aktiv",        "CAN bus active",      nullptr, "connectivity",   "mdi:car-connected", false },
   { "binary_sensor", "display",   "Display verbunden",    "Display connected",   nullptr, "connectivity",   "mdi:monitor-dashboard", false },
@@ -407,6 +408,7 @@ static void publish_status() {
   pub(tp("bordnetz"), fmt(power_vbat(), 1));
   pub(tp("auto_wach"), tf(power_car_awake()));
   pub(tp("laden"), tf(i3_charging()));
+  pub(tp("ladeart"), !i3_charging() ? "none" : i3_charging_dc() ? "DC" : "AC");
   pub(tp("soc_geschaetzt"), tf(i3_soc_estimated()));
   // CAN-Bus aktiv = Auto antwortet auf Abfragen (letzte Antwort < 2 min)
   pub(tp("can_aktiv"), tf(i3_responding()));
@@ -567,6 +569,7 @@ void mqtt_prepare_sleep() {
   if (!s_mqtt.connected()) return;
   pub(tp("auto_wach"), "false");
   pub(tp("laden"), "false");
+  pub(tp("ladeart"), "none");
   pub(tp("can_aktiv"), "false");
   pub(tp("can_bus"), "off");
   pub(tp("bordnetz"), fmt(power_vbat(), 1));

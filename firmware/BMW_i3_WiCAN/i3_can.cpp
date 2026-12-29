@@ -46,7 +46,8 @@ static uint32_t s_ts[V_COUNT];       // millis() der letzten Aktualisierung, 0 =
 // Nicht dabei: Strom, Leistung und alles zum Laden (waere nach dem Neustart irrefuehrend).
 static bool persist(int id) {
   switch (id) {
-    case V_CURR: case V_POWER: case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_CHG_STATE:
+    case V_CURR: case V_POWER: case V_AC_VOLT: case V_AC_CURR: case V_AC_POWER: case V_CHG_REMAIN: case V_AC_PHASES:
+    case V_CHG_KIND: case V_CHG_STATE:
     case V_AC_VOLT2: case V_AC_VOLT3: case V_AC_CURR2: case V_AC_CURR3: case V_CHG_HV_VOLT: case V_CHG_HV_CURR:
     case V_GRID_HZ: case V_CHG_DERATE: case V_PILOT_ON: case V_PILOT_A:
     case V_AUX_KW: case V_SPEED: case V_PARKBRAKE: case V_ACC_STAT: case V_ACC_PWM: case V_HVAC_OFF:
@@ -82,6 +83,7 @@ static volatile bool s_display = false;
 static volatile bool s_web_live = false;
 static volatile bool s_driver_on = false;
 static volatile bool s_charging = false;
+static volatile bool s_dc = false;          // laedt mit Gleichstrom (nur zusammen mit s_charging)
 // Laufender Ladevorgang: das Auto antwortet beim Laden nur alle ~30 min fuer 2-3 min.
 // Dazwischen bleibt "laedt" gesetzt, solange das Bordnetz hoch ist (DC/DC-Wandler laeuft).
 static volatile bool s_chg_session = false;
@@ -423,8 +425,11 @@ static void derived_values(uint32_t now) {
   float acw = s_val[V_AC_VOLT] * s_val[V_AC_CURR];   // Leistung aller Phasen in W
   if (fresh(V_AC_VOLT2, now, 120000) && fresh(V_AC_CURR2, now, 120000)) acw += s_val[V_AC_VOLT2] * s_val[V_AC_CURR2];
   if (fresh(V_AC_VOLT3, now, 120000) && fresh(V_AC_CURR3, now, 120000)) acw += s_val[V_AC_VOLT3] * s_val[V_AC_CURR3];
-  bool st_fresh = fresh(V_CHG_STATE, now, 120000);
-  float st = s_val[V_CHG_STATE];
+  bool st_fresh = fresh(V_AC_PHASES, now, 120000);
+  float st = s_val[V_AC_PHASES];
+  bool dc = fresh(V_CHG_KIND, now, 120000) && fresh(V_CHG_STATE, now, 120000) && curr_fresh &&
+            i3_dc_charging(s_val[V_CHG_KIND], s_val[V_CHG_STATE], curr, fresh(V_READY, now, 120000) && s_val[V_READY] > 0.5f) &&
+            !(st_fresh && st >= 0.5f);
   portEXIT_CRITICAL(&s_mux);
 
   if (have) {
@@ -432,11 +437,16 @@ static void derived_values(uint32_t now) {
     sink(V_POWER, p, nullptr);
     if (s_charging && p > 0.2f) s_chg_kw = s_chg_kw > 0 ? 0.9f * s_chg_kw + 0.1f * p : p;
   }
-  if (ac) sink(V_AC_POWER, acw / 1000.0f, nullptr);
+  // Ladeleistung: AC aus dem Netz, bei DC das, was am Akku ankommt
+  if (dc) { if (have) sink(V_AC_POWER, u * i / 1000.0f, nullptr); }
+  else if (ac) sink(V_AC_POWER, acw / 1000.0f, nullptr);
 
-  // "Laedt": bevorzugt der Ladestatus der Ladeelektronik (DF25)
-  if (st_fresh) {
-    s_charging = st >= 0.5f;
+  // "Laedt": AC ueber die Zahl der AC-Phasen (DF25), DC ueber Ladeverfahren und Ladestatus (DE6E).
+  // DF25 ist bei DC 0. Bis 1.15.5 galt das als "laedt nicht".
+  if (dc) s_dc = true;
+  else if (st_fresh) s_dc = false;   // antwortet das Auto kurz nicht, bleibt die Art stehen
+  if (st_fresh || dc) {
+    s_charging = dc || st >= 0.5f;
     s_chg_session = s_charging;
     if (s_charging) s_chg_session_ms = now;
     s_charge_since = 0;
@@ -530,6 +540,8 @@ static void can_task(void *arg) {
       now = millis();
       if (!asleep && st.last_try && now - st.last_try < interval_for(r)) continue;
       if (!asleep && st.hold_until && (int32_t)(st.hold_until - now) > 0) continue;
+      // Zweites und drittes Ladegeraet nur beim AC-Laden fragen (oder bei "Jetzt abfragen")
+      if (i3_req_ac_only(r) && !s_force_until && !(fresh(V_AC_PHASES, now, 120000) && s_val[V_AC_PHASES] >= 0.5f)) continue;
       if (!asleep && is_dead(r.ecu)) {
         // wie ein Fehlversuch behandeln (frueher wieder versuchen), aber ohne Wartezeit
         uint32_t iv0 = interval_for(r);
@@ -698,6 +710,7 @@ void i3_take_dirty(ValMask &out) {
 }
 
 bool i3_charging() { return s_charging; }
+bool i3_charging_dc() { return s_charging && s_dc; }
 
 uint32_t i3_last_response_age_ms() {
   uint32_t t = s_last_resp;

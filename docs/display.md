@@ -63,7 +63,7 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
   in kWh/100 km (Bordcomputer).
 - **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN (grün = verbunden, rot = getrennt). Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht rechts daneben ein Auto (Zahnrad und Sonne/Mond sitzen ganz links):
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
-- **Zeiger:** rot bei Verbrauch, grün bei Rekuperation und beim Laden (ab 1.15.5).
+- **Zeiger:** rot bei Verbrauch, grün bei Rekuperation und beim Laden (ab 1.15.5). An der Schnellladesäule steht „Lädt DC“ (ab 1.15.6).
 - **Skala:** rechts Verbrauch (blau), links Rekuperation (grün), zum Zeiger hin heller. Der Bereich bis 25 kW hat mehr Auflösung. Außen am
   Ring zeigt ein roter Punkt den höchsten Verbrauch und ein grüner die höchste Rekuperation dieser Fahrt. Schläft oder lädt das Auto oder startet das
   Display neu, beginnen beide wieder bei 0.

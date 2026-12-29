@@ -165,7 +165,16 @@ int main(int argc, char **argv) {
   ui4_show_page(PAGE_DRIVE, false);
   ui4_set_data(&c);
   shot("charging");
+  i3_data_t g = c;                                     // DC an der Saeule
+  g.dc = true; g.soc = V(86.0f); g.soc_hv = V(73.9f); g.volt = V(393.3f); g.curr = V(53.2f); g.power = V(20.9f); g.ac_power = V(20.9f);
+  g.ac_volt = V(0); g.ac_curr = V(0); g.t_avg = V(2.0f); g.range = V(192); g.out_t = V(-1.0f); g.chg_remain = V(60);
+  ui4_set_data(&g);
+  shot("charging_dc");
   ui_set_lang(1);
+  ui4_refresh_lang();
+  ui4_set_data(&g);
+  shot("charging_dc_en");
+  ui4_set_data(&c);
   ui4_refresh_lang();
   ui4_set_data(&c);
   shot("charging_en");

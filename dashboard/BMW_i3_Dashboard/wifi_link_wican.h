@@ -11,7 +11,7 @@
  */
 #include <Arduino.h>
 
-#define DISP_FW_VERSION "1.15.5"   // Firmware beider Displays (gleiche Nummer wie das Release)
+#define DISP_FW_VERSION "1.15.6"   // Firmware beider Displays (gleiche Nummer wie das Release)
 
 // Kennung im Image, in der .ino jedes Displays definiert ("I3FW-ID:dashboard4" bzw. "I3FW-ID:dashboard").
 // Ein Update ueber WLAN wird nur angenommen, wenn die neue Datei dieselbe Kennung enthaelt.
@@ -35,6 +35,7 @@ struct i3_data_t {
   bool awake;          // Auto wach (Bordnetz ueber der Schwelle)
   bool responding;     // Batteriesteuergeraet antwortet
   bool charging;
+  bool dc;             // laedt mit Gleichstrom
   bool sta;            // WiCAN im Heim-WLAN
   bool mqtt;           // WiCAN mit MQTT verbunden
   char fw[12];         // Firmware-Version des WiCAN

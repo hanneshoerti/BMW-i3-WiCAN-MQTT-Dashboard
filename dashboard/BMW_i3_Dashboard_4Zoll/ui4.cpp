@@ -313,11 +313,11 @@ static void update_drive() {
   ring_set_peak(true, s_peak_rec >= 1.0f ? ring_power_to_tick(-s_peak_rec) : -1);
 
   if (d.charging) {
-    s_mode = ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging");
+    s_mode = d.dc ? ui_t(ICO_BOLT " Lädt DC", ICO_BOLT " DC charging") : ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging");
     fmt(d_big, d.soc, "%.1f");
     ui4_set_text(d_unit, d.soc_est ? ui_t("% geschätzt", "% estimated") : "%");
     ring_set_target(d.soc.valid ? d.soc.v * (RING_TICKS - 1) / 100.0f : 0);
-    if (d.ac_volt.valid && d.ac_curr.valid && d.ac_curr.v > 0.5f)
+    if (!d.dc && d.ac_volt.valid && d.ac_curr.valid && d.ac_curr.v > 0.5f)
       snprintf(b, sizeof(b), "%.0f V   %.1f A", d.ac_volt.v, d.ac_curr.v);
     else if (d.volt.valid && d.curr.valid) snprintf(b, sizeof(b), "%.0f V   %.1f A", d.volt.v, d.curr.v);
     else b[0] = 0;

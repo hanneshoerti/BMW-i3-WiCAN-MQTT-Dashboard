@@ -76,6 +76,10 @@ On the phone, both views are stacked.
 - **Power:** consumption or regeneration as a bar from 50 to 125 kW
 - **Remote functions:** climate, lock, unlock and flash lights (with the [K-CAN module](remote-functions.md))
 - **AC charging:** power, voltage and current per phase, end of charging, wallbox current and grid frequency
+- **DC charging:** power, voltage and current at the battery, end of charging (since 1.15.6)
+
+<img src="../web_charge_dc_en.png" alt="DC charging card showing 20.92 kW" width="760">
+
 - **Battery:** health, capacity, temperature, cell voltage, gross state of charge and aging
 - **Consumption:** auxiliaries, average of this trip and since the reset
 - **History:** state of charge and power of the last 2 hours, health and capacity over more than a year. Point or tap to read any value

@@ -21,8 +21,8 @@
 // Steuergeraete
 #define ECU_SME    0x07   // Batteriesteuergeraet (Hochvoltspeicher)
 #define ECU_KOMBI  0x60   // Kombiinstrument
-#define ECU_LADER  0x15   // Ladeelektronik (AC)
-#define ECU_LIM    0x1A   // liefert die Restladezeit (vermutlich Antriebselektronik EME)
+#define ECU_LADER  0x15   // Ladeelektronik (AC), zwei Ladegeraete
+#define ECU_LIM    0x1A   // Antriebselektronik EME: Restladezeit, Ladeverfahren, drittes Ladegeraet
 #define ECU_BUCHSE 0x14   // Ladebuchse: Pilotsignal der Wallbox
 #define ECU_KLIMA  0x78   // Klimaautomatik
 #define ECU_DSC    0x29   // Fahrdynamik, Reifendruck
@@ -38,7 +38,7 @@ enum ValId {
   V_C_MIN, V_C_MAX, V_C_AVG,
   V_CAP, V_CAP_MIN, V_CAP_MAX,
   V_SOH, V_RANGE, V_OUT_T,
-  V_AC_VOLT, V_AC_CURR, V_AC_POWER, V_CHG_REMAIN, V_CHG_STATE,
+  V_AC_VOLT, V_AC_CURR, V_AC_POWER, V_CHG_REMAIN, V_AC_PHASES,
   V_RANGE_KOMBI, V_RANGE_COMFORT, V_RANGE_ECOPRO, V_RANGE_ECOPROPLUS,
   // Laden (Phase 2/3, Hochvoltseite, Netz, Wallbox)
   V_AC_VOLT2, V_AC_VOLT3, V_AC_CURR2, V_AC_CURR3,
@@ -57,6 +57,8 @@ enum ValId {
   V_RES_AVG, V_AGE, V_CSOC_MIN, V_CSOC_MAX, V_CSOC_AVG, V_OCV_MIN, V_OCV_MAX, V_OCV_AVG,
   // Weitere, noch ungepruefte Werte
   V_SPEED, V_PARKBRAKE, V_ACC_STAT, V_ACC_PWM, V_HVAC_OFF, V_CHG_CONN, V_READY, V_CABLE_A, V_PLUG_ST, V_EM_T1, V_EM_T2,
+  // Ladeverfahren und Ladestatus aus DE6E (siehe i3_dc_charging)
+  V_CHG_KIND, V_CHG_STATE,
   V_COUNT
 };
 
@@ -125,6 +127,14 @@ typedef void (*i3_value_sink_t)(int val_id, float value, void *ctx);
 // p = Antwort ab dem Byte 0x62 (positive Antwort), len = Laenge.
 // Gibt false zurueck, wenn die Antwort nicht passt (falsche DID, zu kurz).
 bool i3_decode(int req_index, const uint8_t *p, int len, i3_value_sink_t sink, void *ctx);
+
+// Laedt das Auto mit Gleichstrom? kind und state aus DE6E (V_CHG_KIND, V_CHG_STATE), amps = Akkustrom
+// (positiv = in den Akku), ready = fahrbereit. Strom und Fahrbereitschaft sichern ab, dass ein
+// stehengebliebener Status beim Fahren (Rekuperation) nicht als Laden gilt.
+bool i3_dc_charging(float kind, float state, float amps, bool ready);
+
+// Zweites und drittes Ladegeraet: nur beim AC-Laden interessant, sonst nicht abfragen
+bool i3_req_ac_only(const ReqDef &r);
 
 // ---------------------------------------------------------------------
 // ISO-TP-Empfang (erweiterte Adressierung)
