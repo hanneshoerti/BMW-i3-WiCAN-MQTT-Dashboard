@@ -147,7 +147,7 @@ plug under the rear seat. The original control unit stays plugged in.
 | **Climate** | starts preconditioning | tested on an i3 94 Ah (2017) |
 | **Lock** | locks the car | tested |
 | **Unlock** | unlocks the driver door. Tap twice in the web interface | tested |
-| **Flash lights** | flashes the headlights briefly | so far only with ignition on or ready to drive |
+| **Flash lights** | flashes the headlights briefly | also while parked, confirmed after unlocking |
 
 The module also reports what is going on with the car: lock, all four doors, front hood, tailgate, preconditioning and headlights.
 

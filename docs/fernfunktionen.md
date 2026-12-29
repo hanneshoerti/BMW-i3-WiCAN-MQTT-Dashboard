@@ -75,8 +75,8 @@ Home Assistant legt Schloss, Knöpfe und Sensoren per Discovery an. Weil ein Sch
 heißt, ein Steuergerät hat den Befehl quittiert, aber es kam keine passende Rückmeldung.
 
 Alle vier Befehle sind am i3 94 Ah (2017) über das Dashboard getestet. Noch nicht bekannt sind Hupe, Klimatisierung aus und „alle Türen entriegeln“ (der Befehl öffnet die Fahrertür).
-Die Lichthupe wirkt bisher nur bei eingeschalteter Zündung oder Fahrbereitschaft, beim geparkten Auto nicht (auch nicht nach dem
-Aufsperren). Was die Telematik dafür zusätzlich sendet, ist noch nicht bekannt.
+Die Lichthupe klappt auch beim geparkten Auto nach dem Entriegeln (am 29.12.2026 nach tagelangem Stehen bestätigt). Als allererster Befehl
+nach langem Stehen ist sie noch nicht geprüft.
 
 ## Im Stand erreichbar
 

@@ -79,8 +79,8 @@ matching feedback came.
 
 All four commands were tested on a 2017 i3 94 Ah through the dashboard. Still unknown: the horn, switching the climate off, and unlocking all doors (the command
 unlocks the driver door).
-Flashing the lights only works with the ignition on or ready to drive so far, not with the car parked (not even after unlocking). What the telematics unit
-sends in addition for that is not known yet.
+Flashing the lights also works with the car parked after unlocking it (confirmed on 29 December 2026 after the car had been standing for days). It has not been
+tested yet as the very first command after a long rest.
 
 ## Reachable while parked
 
