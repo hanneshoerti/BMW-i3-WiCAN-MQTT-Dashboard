@@ -147,7 +147,7 @@ Compared with the iDrive display on the test car after a drive: pressure, target
 | `1A` | `DEA6` | Motor temperature 1 / 2 (verified, plausible after a drive) | `s16[3]`, `s16[5]` × 39 / 2500 °C |
 | `14` | `DEF5` | Charging plug state, cable rating | `u8[3]`, `u8[4]` A (`FF` = no cable) |
 
-## Charging socket, address `14`, response `0x614` (unverified)
+## Charging socket, address `14`, response `0x614` (verified on single-phase)
 
 | DID | Value | Conversion | Example |
 |---|---|---|---|

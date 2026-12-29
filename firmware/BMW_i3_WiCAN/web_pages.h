@@ -150,7 +150,8 @@ section{--can:#4cc7b1}
 .kv div b.txt{font:600 19px/1.35 var(--disp);white-space:nowrap}
 .kv div span em{font-style:normal}
 /* Auto: Reifen von oben, Temperaturen von der Seite. Klassen am Kasten: d0-d5 Tuer/Klappe offen (Bits wie KpState.doors),
-   lk/ul Schloss, b1/b2 Blinker, chg laedt. Farben --cm Motor, --ci Innen, --ca Akku, --co Aussen */
+   lk/ul Schloss, b1/b2 Blinker, chg laedt. Farben --cm Motor, --ci Innen, --ca Akku, --co Aussen,
+   --lm/--li/--la/--lo Fuellstand der Thermometer (Symbol #tm) */
 .autoc{--ln:#aeb8c4;--of:#ffe04a;position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(0,0,0,.25)),repeating-linear-gradient(45deg,#1b1e22 0 6px,#16191c 6px 12px),repeating-linear-gradient(-45deg,rgba(255,255,255,.025) 0 6px,transparent 6px 12px)}
 .autoc .ah{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}.autoc .ah h2{margin:0}
 .autoc .ah b{font:600 22px var(--disp);margin-left:auto}.autoc .ah b small{font-size:.65em;color:var(--mute);font-weight:500;margin-left:3px}
@@ -165,7 +166,7 @@ section{--can:#4cc7b1}
 .wh{fill:var(--blue-hi);transition:fill .4s}.wh.na{fill:#5b6672}.wh.lo{fill:var(--warn)}.wh.cr{fill:var(--crit)}
 .tv svg,.sv svg{overflow:visible}.tv svg{height:286px;width:auto;display:block}.sv svg{width:100%;height:auto;display:block}
 .sv text{font-family:var(--disp)}
-.lg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;margin-top:12px}.lg span+span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 6px 0 12px}
+.lg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;margin-top:12px}.lg span+span{white-space:nowrap}.tm{width:10px;height:19px;vertical-align:-5px;margin:0 6px 0 14px;overflow:visible}.tv .tt .tm{display:inline-block;width:10px;height:19px;margin:0 7px 0 0;vertical-align:-3px}
 .mv{transition:transform .7s cubic-bezier(.3,.8,.3,1)}.mv .e,.mv.e{stroke:var(--ln);transition:stroke .4s}.in{opacity:0;transition:opacity .4s}
 .t0{transform-origin:22px 108px}.d0 .t0{transform:rotate(62deg)}
 .t1{transform-origin:138px 108px}.d1 .t1{transform:rotate(-62deg)}
@@ -316,11 +317,11 @@ details table{margin-top:10px}
 <g class='plug'><path d='M338 112C366 108 380 126 380 158V211' fill='none' stroke='#5fdc94' stroke-width='3.5' stroke-linecap='round'/><circle cx='338' cy='112' r='6' fill='#0c0e10' stroke='#5fdc94' stroke-width='3'/></g>
 <circle class='bl' cx='32' cy='146' r='8' fill='#ffb02e'/><circle class='bl' cx='354' cy='142' r='8' fill='#ffb02e'/></g>
 <path d='M196 48V72' fill='none' stroke='var(--ci)' stroke-width='1.4' stroke-dasharray='2 3'/><path d='M85 48V124' fill='none' stroke='var(--cm)' stroke-width='1.4' stroke-dasharray='2 3'/><path d='M196 182V234' fill='none' stroke='var(--ca)' stroke-width='1.4' stroke-dasharray='2 3'/>
-<circle cx='8' cy='11' r='4' fill='var(--cm)'/><text x='18' y='16' font-size='15' fill='#8c96a3'>{{motor_t}}</text><text x='5' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_m'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='150' cy='11' r='4' fill='var(--ci)'/><text x='160' y='16' font-size='15' fill='#8c96a3'>{{inside}}</text><text x='147' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_i'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='284' cy='11' r='4' fill='var(--co)'/><text x='294' y='16' font-size='15' fill='#8c96a3'>{{outside}}</text><text x='281' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_o'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><circle cx='118' cy='245' r='4' fill='var(--ca)'/><text x='128' y='250' font-size='15' fill='#8c96a3'>{{battery_s}}</text><text x='115' y='277' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_a'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text>
+<defs><g id='tm'><path d='M-2.6 1.6V-8A2.6 2.6 0 0 1 2.6 -8V1.6A4.4 4.4 0 1 1 -2.6 1.6Z' fill='#0c0e10' stroke='currentColor' stroke-width='1.3'/><circle cy='5.1' r='2.5' fill='currentColor'/><path d='M0 5V-7.6' pathLength='1' fill='none' stroke='currentColor' stroke-width='2.2' style='stroke-dasharray:var(--l,.3) 2'/></g></defs><use href='#tm' x='8' y='11' style='color:var(--cm);--l:var(--lm)'/><text x='21' y='16' font-size='15' fill='#8c96a3'>{{motor_t}}</text><text x='5' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_m'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><use href='#tm' x='150' y='11' style='color:var(--ci);--l:var(--li)'/><text x='163' y='16' font-size='15' fill='#8c96a3'>{{inside}}</text><text x='147' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_i'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><use href='#tm' x='284' y='11' style='color:var(--co);--l:var(--lo)'/><text x='297' y='16' font-size='15' fill='#8c96a3'>{{outside}}</text><text x='281' y='43' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_o'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text><use href='#tm' x='118' y='245' style='color:var(--ca);--l:var(--la)'/><text x='131' y='250' font-size='15' fill='#8c96a3'>{{battery_s}}</text><text x='115' y='277' font-size='27' font-weight='600' fill='#e9edf2'><tspan id='x_a'>--</tspan><tspan font-size='15' font-weight='500' fill='#8c96a3'> °C</tspan></text>
 <text x='214' y='277' font-size='14' fill='#8c96a3' id='x_s'></text></svg>
   </div>
  </div>
- <div class='sub lg'><span id='s_ty'>&nbsp;</span><span><i style='background:#6FB7FF'></i>{{tl_1}}<i style='background:#5fdc94'></i>{{tl_2}}<i style='background:#f2a33a'></i>{{tl_3}}<i style='background:#f05a5f'></i>{{tl_4}}</span></div>
+ <div class='sub lg'><span id='s_ty'>&nbsp;</span><span><svg class='tm' viewBox='-6 -12 12 23' style='color:#6FB7FF;--l:.3'><use href='#tm'/></svg>{{tl_1}}<svg class='tm' viewBox='-6 -12 12 23' style='color:#5fdc94;--l:.52'><use href='#tm'/></svg>{{tl_2}}<svg class='tm' viewBox='-6 -12 12 23' style='color:#f2a33a;--l:.76'><use href='#tm'/></svg>{{tl_3}}<svg class='tm' viewBox='-6 -12 12 23' style='color:#f05a5f;--l:1'><use href='#tm'/></svg>{{tl_4}}</span></div>
 </section>
 <div class='grid2'>
  <section class='card'>
@@ -413,17 +414,19 @@ document.querySelectorAll('.sp').forEach((e,n)=>{const x=n?305:88;e.innerHTML=[0
  return `<path d='M${p(5,a)}L${p(20,a+.18)}' stroke='#6b7683' stroke-width='2'/>`}).join('')});
 // Farben: unter 10 Grad blau, bis 40 gruen, bis 80 orange, darueber rot, ohne Wert grau
 const tcol=t=>t==null?'#5b6672':t<10?'#6FB7FF':t<=40?'#5fdc94':t<=80?'#f2a33a':'#f05a5f';
+// Fuellstand der Thermometer: je Farbe eine Stufe, wie in der Legende
+const tlev=t=>t==null?0:t<10?.3:t<=40?.52:t<=80?.76:1;
 function carUpd(d,v,ch){const c=$('car'),k=d.kc||{},m1=v.motortemp_1,m2=v.motortemp_2,tm=m1==null?m2:m2==null?m1:Math.max(m1,m2),ta=v.temp_avg;
  $('odo').firstChild.nodeValue=v.kilometerstand==null?'--':Math.round(v.kilometerstand).toLocaleString(LANG);
  $('x_m').textContent=m1==null&&m2==null?'--':f(m1,0)+' / '+f(m2,0);$('x_i').textContent=f(v.innentemp,0);$('x_o').textContent=f(v.aussentemp,1);$('x_a').textContent=f(ta,1);
  $('x_s').textContent=ta==null?'':ta<10?'{{cold}}':ta<=40?'{{tb_ok}}':ta<=80?'{{tb_warm}}':'{{tb_hot}}';
- [['--cm',tm],['--ci',v.innentemp],['--co',v.aussentemp],['--ca',ta]].forEach(x=>c.style.setProperty(x[0],tcol(x[1])));
+ [['--cm',tm],['--ci',v.innentemp],['--co',v.aussentemp],['--ca',ta]].forEach(x=>{c.style.setProperty(x[0],tcol(x[1]));c.style.setProperty(x[0].replace('c','l'),tlev(x[1]))});
  // Akkuzellen = Ladezustand (je 12,5 %, gefuellt von hinten nach vorne; die Zeichnung ist gespiegelt)
  {const n=v.soc==null?0:Math.max(.2,v.soc/12.5),q=$('cells').children;for(let i=0;i<8;i++){const p=Math.max(0,Math.min(1,n-i)),e=q[2*i+1];e.setAttribute('width',p*13);e.setAttribute('x',243.8-i*15.9+13*(1-p));q[2*i].classList.toggle('nx',p<1&&n>=i&&v.soc!=null)}}
  // Reifen: Druck gegen Solldruck (gelb ab 0,2 bar darunter, rot ab 0,4 bar)
  let bat=null;W4.forEach((w,i)=>{const e=$('ty'+i),p=v['reifen_'+w],s=v['reifen_soll_'+w],t=v['reifentemp_'+w],b=v['reifensensor_'+w],q=e.children;
   const x=p!=null&&s!=null?p-s:0,z=x<=-0.4?'cr':x<=-0.2?'lo':'';e.className=z;$('w'+i).setAttribute('class','wh '+(p==null?'na':z));
-  q[1].firstChild.nodeValue=f(p,2);q[2].textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';q[3].innerHTML=t!=null?f(t,0)+'<small>°C</small>':'&nbsp;';q[4].textContent=z?'{{t_low}}':'';
+  q[1].firstChild.nodeValue=f(p,2);q[2].textContent=s!=null?'{{t_set}} '+f(s,2):'\u00a0';q[3].innerHTML=t!=null?`<svg class='tm' viewBox='-6 -12 12 23' style='color:${tcol(t)};--l:${tlev(t)}'><use href='#tm'/></svg>`+f(t,0)+'<small>°C</small>':'&nbsp;';q[4].textContent=z?'{{t_low}}':'';
   if(b!=null)bat=bat==null?b:Math.min(bat,b)});
  $('s_ty').textContent=!W4.some(w=>v['reifen_'+w]!=null)?'{{t_nodata}}':bat==null?'':'{{t_bat}}'.replace('%s',Math.round(bat));
  // Tueren und Schloss nur mit erreichbarem K-CAN-Modul: ein alter Stand waere irrefuehrend

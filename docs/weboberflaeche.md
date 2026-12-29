@@ -32,6 +32,8 @@ Die Karte **Auto** zeigt Reifen, Temperaturen, Türen, Klappen und Schloss dort,
 - **Akku** im Boden, der Mittelwert aller Messstellen. Wie weit die Zellen gefüllt sind, zeigt den Ladezustand: Jede der acht steht für 12,5 % (ab 1.15.1).
 - **Innenraum** hinter den Scheiben und **Außentemperatur** vor dem Auto.
 
+Vor jeder Temperatur, auch bei den Reifen, steht ein Thermometer (ab 1.15.3). Farbe und Füllstand zeigen den Bereich:
+
 | Farbe | Temperatur |
 |---|---|
 | Blau | unter 10 °C |

@@ -56,7 +56,7 @@ Aufbau (ab 1.13.0):
 | AC-Strom Phase 1 / 2 ² / 3 ² | `Laden/Strom_L1`, `Laden/Strom_L2`, `Laden/Strom_L3` | A |
 | AC-Ladeleistung, alle Phasen | `Laden/Leistung` | kW |
 | Restladezeit, Ladeende | `Laden/Restzeit`, `Laden/Ende` | min, Zeitpunkt |
-| Wallbox verbunden, erlaubter Strom ² | `Laden/Wallbox_verbunden`, `Laden/Wallbox_Strom` | true/false, A |
+| Wallbox verbunden, erlaubter Strom | `Laden/Wallbox_verbunden`, `Laden/Wallbox_Strom` | true/false, A |
 | Ladekabel verbunden, belastbar bis ² | `Laden/Kabel_verbunden`, `Laden/Kabel_Strom` | true/false, A |
 | Ladestatus und Ladestecker (Rohwerte) ² | `Laden/Status_roh`, `Laden/Stecker_roh` |  |
 | Lader: HV-Spannung, HV-Strom, Netzfrequenz, Leistungsgrenze | `Laden/Lader_HV_Spannung`, `Laden/Lader_HV_Strom`, `Laden/Netzfrequenz`, `Laden/Lader_Grenze` | V, A, Hz, % |

@@ -89,7 +89,7 @@ Adapters unter `http://192.168.4.1`. **[In der Live-Demo](https://hanneshoerti.g
 - **Reifen:** Druck, Solldruck und Temperatur an jedem Rad. Orange heißt mindestens 0,2 bar zu wenig, Rot mindestens 0,4 bar. Dazu, wie lange die
   Batterien der Reifensensoren noch halten.
 - **Akku:** Die acht Zellen im Boden füllen sich mit dem Ladezustand. Ihre Farbe zeigt die Temperatur.
-- **Temperaturen:** Motor, Akku, Innenraum und außen. Blau unter 10 °C, Grün bis 40 °C, Orange bis 80 °C, darüber Rot.
+- **Temperaturen:** Motor, Akku, Innenraum und außen. Je ein Thermometer davor, auch bei den Reifen: Blau unter 10 °C, Grün bis 40 °C, Orange bis 80 °C, darüber Rot.
 - **Türen, Fronthaube, Heckklappe und Schloss** bewegen sich im Bild mit (mit [K-CAN-Modul](#fernfunktionen)). Offene Teile sind gelb. Beim Verriegeln
   blinkt das Auto einmal, beim Entriegeln zweimal.
 - **Beim Laden** leuchtet das Auto grün, das Kabel steckt, und die Zelle, die gerade geladen wird, pulsiert.
