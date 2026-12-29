@@ -131,6 +131,7 @@ int main(int argc, char **argv) {
     run(250);
   }
   g_px = 0;
+  f.power = V(31); ui4_set_data(&f); run(250);          // Rekuperation: gruener Punkt
   for (int s = 0; s < 40; s++) { f.power = V(-20 - 10 * sinf(s / 4.0f)); ui4_set_data(&f); run(250); }
   printf("Seite 1, Fahrt: %ld Pixel/s neu gezeichnet (%.1f volle Bilder/s)\n", g_px / 10, g_px / 10.0 / (W * H));
   f.power = V(-38.0f); f.curr = V(-107.8f);

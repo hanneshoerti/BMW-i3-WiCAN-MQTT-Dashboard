@@ -17,8 +17,8 @@
 #define W_MAJOR     3.0f
 #define W_LIT       3.4f
 #define W_NEEDLE    5.4f
-#define PEAK_DIST   6.0f          // Punkt fuer den Hoechstwert
-#define PEAK_R      3.0f
+#define PEAK_DIST   6.0f          // Punkte fuer die Hoechstwerte
+#define PEAK_R      5.0f          // groesser stoesst an "Motor" und "Innen"
 #define LABEL_DIST  46
 #define SHADES      24            // Stufen im Farbverlauf: kleine Bewegungen faerben nur wenige Striche um
 #define MARGIN      12
@@ -32,7 +32,7 @@ static lv_color_t s_col[RING_TICKS];                    // gerade gezeigte Farbe
 static bool s_long[RING_TICKS];
 static int s_zero = RING_POWER_ZERO;
 static float s_pos = RING_POWER_ZERO, s_target = RING_POWER_ZERO, s_drawn = RING_POWER_ZERO;
-static float s_peak = -1;
+static float s_peak[2] = { -1, -1 };                    // [0] Verbrauch, [1] Rekuperation
 static ring_color_cb_t s_color;
 static bool s_pulse;
 
@@ -107,19 +107,19 @@ static void peak_area(float tick, lv_area_t *a) {
   a->y2 = (lv_coord_t)ceilf(y + PEAK_R + 1);
 }
 
-static void draw_peak(lv_draw_ctx_t *ctx) {
+static void draw_peak(lv_draw_ctx_t *ctx, float tick, uint32_t color) {
   lv_area_t a, hit, o;
-  peak_area(s_peak, &a);
+  peak_area(tick, &a);
   to_screen(&a);
   if (!_lv_area_intersect(&hit, &a, ctx->clip_area)) return;
   lv_obj_get_coords(s_obj, &o);
-  float w = tick_angle(s_peak), r = s_r + PEAK_DIST;
+  float w = tick_angle(tick), r = s_r + PEAK_DIST;
   float cx = o.x1 + s_c + r * sinf(w), cy = o.y1 + s_c - r * cosf(w);
   lv_opa_t *m = s_mask;
   for (int y = hit.y1; y <= hit.y2; y++)
     for (int x = hit.x1; x <= hit.x2; x++)
       *m++ = cover(PEAK_R + 0.5f - hypotf(x + 0.5f - cx, y + 0.5f - cy));
-  blend(ctx, &hit, s_mask, lv_color_hex(C4_AMBER));
+  blend(ctx, &hit, s_mask, lv_color_hex(color));
 }
 
 static Bar tick_bar(int i, bool full) {                 // full: groesste moegliche Flaeche (Neuzeichnen)
@@ -137,7 +137,8 @@ static Bar needle_bar(float pos) {
 static void draw_cb(lv_event_t *e) {
   lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
   for (int i = 0; i < RING_TICKS; i++) draw_bar(ctx, tick_bar(i, false), s_col[i]);
-  if (s_peak >= 0) draw_peak(ctx);
+  if (s_peak[0] >= 0) draw_peak(ctx, s_peak[0], C4_NEEDLE_USE);
+  if (s_peak[1] >= 0) draw_peak(ctx, s_peak[1], C4_NEEDLE_CHG);
   // Rot = Verbrauch, gruen = Energie geht in den Akku (Rekuperation; Nullpunkt 0 = Ladeskala)
   draw_bar(ctx, needle_bar(s_drawn), lv_color_hex(s_zero == 0 || s_drawn < s_zero ? C4_NEEDLE_CHG : C4_NEEDLE_USE));
 }
@@ -247,17 +248,18 @@ void ring_set_scale(const char *const labels[RING_LABELS], int zero_tick, ring_c
 
 void ring_set_target(float p) { s_target = p < 0 ? 0 : p > RING_TICKS - 1 ? RING_TICKS - 1 : p; }
 
-void ring_set_peak(float p) {
+void ring_set_peak(bool recup, float p) {
+  float &cur = s_peak[recup ? 1 : 0];
   if (p > RING_TICKS - 1) p = RING_TICKS - 1;
-  if (p == s_peak || (p < 0 && s_peak < 0)) return;
+  if (p == cur || (p < 0 && cur < 0)) return;
   lv_area_t a;
-  if (s_peak >= 0) {
-    peak_area(s_peak, &a);
+  if (cur >= 0) {
+    peak_area(cur, &a);
     invalidate(a);
   }
-  s_peak = p;
-  if (s_peak >= 0) {
-    peak_area(s_peak, &a);
+  cur = p;
+  if (cur >= 0) {
+    peak_area(cur, &a);
     invalidate(a);
   }
 }

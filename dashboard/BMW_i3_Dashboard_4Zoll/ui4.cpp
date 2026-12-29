@@ -201,7 +201,7 @@ static Val d_left, d_right;
 static TickBar d_bar;
 static const char *s_mode = "";           // Wort ueber der Zahl, eine Statusmeldung hat Vorrang (refresh_head)
 static lv_obj_t *d_out_lbl;
-static float s_peak = 0;                 // hoechste Leistung dieser Fahrt (kW)
+static float s_peak = 0, s_peak_rec = 0; // hoechster Verbrauch und hoechste Rekuperation dieser Fahrt (kW)
 
 static void color_power(bool up, uint32_t *from, uint32_t *to) {
   *to = up ? C4_BLUE : C4_GREEN;
@@ -303,10 +303,14 @@ static void update_drive() {
   set_color(d_vbat, vb.valid && vb.v < 11.8f ? C4_AMBER : C4_VALUE);
   fmt(d_cons, d.cons_reset, "%.1f");
 
-  // Punkt am Ring: hoechste Leistung, seit das Auto wach ist. Schlaeft oder laedt es, beginnt eine neue Fahrt
-  if (d.charging || !d.awake) s_peak = 0;
-  else if (d.power.valid && -d.power.v > s_peak) s_peak = -d.power.v;
-  ring_set_peak(s_peak >= 1.0f ? ring_power_to_tick(s_peak) : -1);
+  // Punkte am Ring: Hoechstwerte, seit das Auto wach ist. Schlaeft oder laedt es, beginnt eine neue Fahrt
+  if (d.charging || !d.awake) s_peak = s_peak_rec = 0;
+  else if (d.power.valid) {
+    s_peak = LV_MAX(s_peak, -d.power.v);
+    s_peak_rec = LV_MAX(s_peak_rec, d.power.v);
+  }
+  ring_set_peak(false, s_peak >= 1.0f ? ring_power_to_tick(s_peak) : -1);
+  ring_set_peak(true, s_peak_rec >= 1.0f ? ring_power_to_tick(-s_peak_rec) : -1);
 
   if (d.charging) {
     s_mode = ui_t(ICO_BOLT " Lädt", ICO_BOLT " Charging");
