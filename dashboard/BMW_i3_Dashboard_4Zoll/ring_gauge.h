@@ -2,7 +2,7 @@
 /*
  * ring_gauge.h - Strichskala ueber 270 Grad (Leistung oder Ladezustand)
  * ------------------------------------------------------------------------
- * 97 feine Striche mit Farbverlauf, weisser Zeiger, Punkt fuer den Hoechstwert.
+ * 97 feine Striche mit Farbverlauf, Zeiger (rot = Verbrauch, gruen = Rekuperation und Laden), Punkt fuer den Hoechstwert.
  * Ein einziges LVGL-Objekt mit eigener, geglaetteter Zeichenroutine (LVGL 8 kennt
  * nur ganze Pixel, duenne Striche staenden sonst sichtbar schief). Neu gezeichnet
  * werden nur die Striche, die sich aendern - dadurch bleibt die Skala auch auf dem

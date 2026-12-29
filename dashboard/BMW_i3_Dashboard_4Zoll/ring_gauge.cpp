@@ -16,13 +16,13 @@
 #define W_MINOR     2.4f
 #define W_MAJOR     3.0f
 #define W_LIT       3.4f
-#define W_NEEDLE    4.4f
+#define W_NEEDLE    5.4f
 #define PEAK_DIST   6.0f          // Punkt fuer den Hoechstwert
 #define PEAK_R      3.0f
 #define LABEL_DIST  46
 #define SHADES      24            // Stufen im Farbverlauf: kleine Bewegungen faerben nur wenige Striche um
 #define MARGIN      12
-#define MASK_MAX    44            // groesste Flaeche eines Strichs (Kantenlaenge)
+#define MASK_MAX    48            // groesste Flaeche eines Strichs (Kantenlaenge)
 
 static lv_obj_t *s_obj;
 static lv_obj_t *s_lbl[RING_LABELS];
@@ -138,7 +138,8 @@ static void draw_cb(lv_event_t *e) {
   lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
   for (int i = 0; i < RING_TICKS; i++) draw_bar(ctx, tick_bar(i, false), s_col[i]);
   if (s_peak >= 0) draw_peak(ctx);
-  draw_bar(ctx, needle_bar(s_drawn), lv_color_hex(C4_VALUE));
+  // Rot = Verbrauch, gruen = Energie geht in den Akku (Rekuperation; Nullpunkt 0 = Ladeskala)
+  draw_bar(ctx, needle_bar(s_drawn), lv_color_hex(s_zero == 0 || s_drawn < s_zero ? C4_NEEDLE_CHG : C4_NEEDLE_USE));
 }
 
 // ---------------------------------------------------------------------

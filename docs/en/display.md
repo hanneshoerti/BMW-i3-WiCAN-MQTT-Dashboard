@@ -63,6 +63,7 @@ The WiCAN passes it straight on to the display, which shows the progress and res
   right (trip computer).
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN (green = connected, red = disconnected). With a paired [K-CAN module](remote-functions.md) a car icon appears to its right (gear and sun/moon sit on the far left): green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
+- **Needle:** red while consuming, green while regenerating and charging (from 1.15.5).
 - **Scale:** consumption on the right (blue), regeneration on the left (green), brighter towards the needle. The range up to 25 kW has a finer
   resolution. The orange dot on the outside of the ring marks the highest power of this trip. It starts at 0 again when the car sleeps or
   charges, or when the display restarts.
