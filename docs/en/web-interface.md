@@ -32,6 +32,8 @@ The **Car** card shows tires, temperatures, doors, lids and the lock where they 
 - **Battery** in the floor, the average of all sensors. The cells fill up with the state of charge: each of the eight stands for 12.5 % (from 1.15.1).
 - **Cabin** behind the windows and **outside temperature** in front of the car.
 
+Each temperature, including the tires, has a thermometer in front of it (from 1.15.3). Its color and level show the range:
+
 | Color | Temperature |
 |---|---|
 | Blue | below 10 °C |

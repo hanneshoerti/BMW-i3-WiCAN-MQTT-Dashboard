@@ -383,10 +383,12 @@ int i3_val_check(int id) {
     case V_IN_T: case V_EM_T1: case V_EM_T2:                                          // Innenraum, Motor (Dez. 2026)
     case V_ODO: case V_AUX_KW: case V_CONS_RANGE: case V_BC_CONS: case V_BC_SPEED:   // Kombi (Dez. 2026)
     case V_BC_CONS_R: case V_BC_SPEED_R: case V_READY:
+    case V_PILOT_ON: case V_PILOT_A:                                                  // Wallbox, einphasig (Dez. 2026)
       return C_CHECKED;
     // Umrechnung vermutet, passt zu unseren Mitschnitten
     case V_RANGE: case V_RANGE_COMFORT: case V_RANGE_ECOPRO: case V_RANGE_ECOPROPLUS:
     case V_CHG_HV_VOLT: case V_CHG_HV_CURR: case V_GRID_HZ: case V_CHG_DERATE:
+    case V_CABLE_A: case V_PLUG_ST:   // 20 A / 1 beim Laden, 0 / 0 ohne Kabel
       return C_PLAUSIBLE;
     default:
       return C_OPEN;

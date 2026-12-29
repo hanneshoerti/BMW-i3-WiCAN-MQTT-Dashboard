@@ -152,7 +152,7 @@ Im Stand ohne aktuellen Messwert kommen Platzhalter (6,30 bar, 127 °C), die ver
 | `1A` | `DEA6` | Motortemperatur 1 / 2 (geprüft, plausibel nach der Fahrt) | `s16[3]`, `s16[5]` × 39 / 2500 °C |
 | `14` | `DEF5` | Ladestecker-Status, Kabel belastbar bis | `u8[3]`, `u8[4]` A (`FF` = kein Kabel) |
 
-## Ladebuchse, Adresse `14`, Antwort `0x614` (ungeprüft)
+## Ladebuchse, Adresse `14`, Antwort `0x614` (einphasig geprüft)
 
 | DID | Wert | Umrechnung | Beispiel |
 |---|---|---|---|

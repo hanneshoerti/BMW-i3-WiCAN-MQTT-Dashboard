@@ -89,7 +89,7 @@ at `http://192.168.4.1`. You can try everything in the **[live demo](https://han
 - **Tires:** pressure, target pressure and temperature at each wheel. Orange means at least 0.2 bar too low, red at least 0.4 bar. It also shows how long the
   tire sensor batteries will last.
 - **Battery:** the eight cells in the floor fill up with the state of charge. Their color shows the temperature.
-- **Temperatures:** motor, battery, cabin and outside. Blue below 10 °C, green up to 40 °C, orange up to 80 °C, red above that.
+- **Temperatures:** motor, battery, cabin and outside. Each has a thermometer, the tires too: blue below 10 °C, green up to 40 °C, orange up to 80 °C, red above that.
 - **Doors, front hood, tailgate and lock** move in the picture (with the [K-CAN module](#remote-functions)). Open parts are yellow. The car blinks once when
   locking and twice when unlocking.
 - **While charging,** the car glows green, the cable is plugged in, and the cell being charged pulses.
