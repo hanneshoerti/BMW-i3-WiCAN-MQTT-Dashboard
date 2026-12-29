@@ -25,6 +25,8 @@
 #define C4_AMBER_LO 0x8A5A0C
 #define C4_RED      0xF0605E
 #define C4_RED_LO   0x8A2624
+#define C4_NEEDLE_USE 0xFF2D20 // Zeiger der Skala: Verbrauch (und Stillstand)
+#define C4_NEEDLE_CHG 0x00E03C // Zeiger: Rekuperation und Laden
 #define C4_ACCENT   0x3E9BEE   // Regler und Schalter
 
 // Reifen: Abweichung vom Solldruck in bar

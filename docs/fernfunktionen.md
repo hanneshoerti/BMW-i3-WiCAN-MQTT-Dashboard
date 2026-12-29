@@ -95,8 +95,7 @@ und CAN aus, Heim-WLAN sparsam an, MQTT-Status `standby`. Das Modul wacht regelm
 - Ruhestrom: Haupt-Adapter in Bereitschaft und Modul ziehen zusammen rund 15 mA (gemessen am Labornetzteil bei 12,5 V, ab 1.13.6). Über lange
   Standzeiten im Auto ist das noch nicht erprobt, bitte die ersten Tage `Bordnetz_12V` im Blick behalten.
 - *Einstellungen → Fernfunktionen → Reaktionszeit im Stand:* 2, 5 oder 10 Sekunden. Je länger, desto weniger Strom braucht das Modul.
-  Schläft das Auto schon eine Stunde, fragt das Modul nur noch alle 30 Sekunden (nie seltener), ein Befehl braucht dann bis zu 30 Sekunden.
-  Ab 1.13.3.
+  Das gilt ab 1.15.4 immer, egal wie lange das Auto schon steht. Meldet das Auto erhöhten Verbrauch im Stand, hilft ein größerer Wert.
   Ein Befehl kommt dafür entsprechend später an.
 - Abschaltbar unter *Einstellungen → Fernfunktionen → Im Schlaf erreichbar*.
 

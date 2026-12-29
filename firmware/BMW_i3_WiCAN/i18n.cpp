@@ -73,6 +73,7 @@ static const TrEntry TR[] = {
   { "can_on",       "CAN aktiv",                  "CAN active" },
   { "can_idle",     "CAN still",                  "CAN quiet" },
   { "ac_charging",  "AC-Laden",                   "AC charging" },
+  { "dc_charging",  "DC-Laden",                   "DC charging" },
   { "ac_volt",      "Spannung",                   "Voltage" },
   { "ac_curr",      "Strom",                      "Current" },
   { "phase1",       "Phase 1",                    "phase 1" },
@@ -159,11 +160,11 @@ static const TrEntry TR[] = {
 
   // Diagnose
   { "diag_info",    "Rohantworten aller Anfragen. Byte 0 ist <span class='mono'>62</span> (positive Antwort), dann die "
-                    "Kennung (DID), dann die Daten. Noch offen sind einzelne Bytes der Lader-Kennungen (DE84, DFBB) und "
-                    "Phase 2/3 beim dreiphasigen Laden: Mitschnitte helfen weiter (Issue auf GitHub).",
+                    "Kennung (DID), dann die Daten. Noch offen ist das dritte Ladegerät bei 11 kW "
+                    "(Lader 3 Leistung): Mitschnitte helfen weiter (Issue auf GitHub). Lader 2 und 3 werden nur beim AC-Laden abgefragt.",
                     "Raw responses of all requests. Byte 0 is <span class='mono'>62</span> (positive response), then the "
-                    "identifier (DID), then the data. Still open: some bytes of the charger identifiers (DE84, DFBB) and "
-                    "phases 2/3 when charging on three phases: logs help (issue on GitHub)." },
+                    "identifier (DID), then the data. Still open: the third charger at 11 kW (Lader 3 Leistung): "
+                    "logs help (issue on GitHub). Chargers 2 and 3 are only polled during AC charging." },
   { "requests",     "Anfragen",                   "Requests" },
   { "value",        "Wert",                       "Value" },
   { "ecu",          "SG",                         "ECU" },
@@ -213,7 +214,7 @@ static const TrEntry TR[] = {
                     "The module firmware is older than 1.12.5. Flash it once over USB with bmw_i3_kcan_full.bin (address 0x0) "
                     "and pair it again, after that it works here." },
   { "ku_confirm",   "\"%s\" per Funk auf das K-CAN-Modul übertragen? Auf eigene Gefahr.", "Send \"%s\" to the K-CAN module by radio? At your own risk." },
-  { "ku_wait",      "Warte auf das Modul (bis zu 30 s im Stand) ...", "Waiting for the module (up to 30 s while parked) ..." },
+  { "ku_wait",      "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
   { "ku_send",      "Übertrage per Funk:",        "Sending by radio:" },
   { "ku_done",      "Fertig – Modul prüft die Datei und startet neu ...", "Done – the module checked the file and is restarting ..." },
   { "du_title",     "Display aktualisieren",      "Update the display" },
@@ -299,7 +300,7 @@ static const TrEntry TR[] = {
   { "cap_start",    "Mitschnitt starten",         "Start capture" },
   { "cap_end",      "Beenden und holen",          "Stop and fetch" },
   { "cap_dl",       "Mitschnitt herunterladen",   "Download capture" },
-  { "cap_armed",    "Warte auf das Modul (bis zu 30 s im Stand) ...", "Waiting for the module (up to 30 s while parked) ..." },
+  { "cap_armed",    "Warte auf das Modul (bis zu 10 s im Stand) ...", "Waiting for the module (up to 10 s while parked) ..." },
   { "cap_rec",      "Nimmt seit %s auf. Jetzt in der BMW-App die Lichthupe auslösen.",
                     "Recording for %s. Now flash the lights from the BMW app." },
   { "cap_recv",     "Aufnahme kommt an:",         "Receiving the recording:" },

@@ -56,7 +56,7 @@ int main() {
     { "Reichweite",   { "F1 10 0B 62 42 0C 00 6C", "F1 21 00 66 00 66 00 A1" } },
     { "Aussentemp",   { "F1 05 62 D1 12 44 44 FF" } },
     // AC-Laden (06.12.2026 17:34, App: CHARGING, 230 V, 5,9 A, 1,4 kW, Ladeende 21:20)
-    { "Ladestatus",   { "F1 04 62 DF 25 01 FF FF" } },
+    { "AC-Phasen",    { "F1 04 62 DF 25 01 FF FF" } },
     { "AC-Spannung",  { "F1 10 0F 62 DE 86 00 E6", "F1 21 10 68 0F 42 8B 8B", "F1 22 00 00 00 00 FF FF" } },
     { "AC-Strom",     { "F1 10 11 62 DE 87 00 3B", "F1 21 00 3C 08 20 00 A0", "F1 22 08 20 00 00 00 00" } },
     { "Restladezeit", { "F1 10 3D 62 DE 6E 01 00", "F1 21 00 00 BA 03 00 01", "F1 22 01 81 B0 00 A6 00",
@@ -110,7 +110,7 @@ int main() {
     { V_CAP, 86.7f, 0.05f },  { V_SOH, 86.0f, 0.01f },     { V_RANGE_KOMBI, 108.0f, 0.01f }, { V_RANGE_COMFORT, 102.0f, 0.01f },
     { V_RANGE_ECOPRO, 102.0f, 0.01f }, { V_RANGE_ECOPROPLUS, 161.0f, 0.01f }, { V_RANGE, 161.0f, 0.01f },
     { V_OUT_T, -6.0f, 0.01f },
-    { V_CHG_STATE, 1.0f, 0.01f }, { V_AC_VOLT, 230.0f, 0.5f }, { V_AC_CURR, 5.9f, 0.01f },
+    { V_AC_PHASES, 1.0f, 0.01f }, { V_CHG_KIND, 2.0f, 0.01f }, { V_CHG_STATE, 2.0f, 0.01f }, { V_AC_VOLT, 230.0f, 0.5f }, { V_AC_CURR, 5.9f, 0.01f },
     { V_CHG_REMAIN, 226.0f, 0.5f },   // 17:34 + 226 min = 21:20
     // Weitere Werte desselben Ladevorgangs (nicht in der App, aber plausibel: HV 390 V, ~1,3 kW am Akku)
     { V_CHG_HV_VOLT, 390.6f, 0.05f }, { V_CHG_HV_CURR, 3.3f, 0.05f },
@@ -153,6 +153,53 @@ int main() {
     bool ok = !g_have[V_TP_FR] && !g_have[V_TT_FR] && !g_have[V_TPB_FR] && g_have[V_TPS_FR] && std::fabs(g_val[V_TPS_FR] - 2.47f) < 0.001f;
     printf("%-16s %s  (Platzhalter verworfen, Soll 2,47 bar)\n", "reifen_vr", ok ? "OK " : "FALSCH");
     if (!ok) errors++;
+  }
+
+  // Eigenes Auto, 29.12.2026: 11 kW AC (17:38), danach DC mit 20,9 kW (17:47)
+  {
+    auto dec = [&](const char *name, const char *raw) {
+      std::vector<uint8_t> d = hex(raw);
+      if (!i3_decode(find_req(name), d.data(), (int)d.size(), sink, nullptr)) { printf("%s: abgelehnt\n", name); errors++; }
+    };
+    auto is = [&](const char *what, float have, float want, float tol) {
+      bool ok = std::fabs(have - want) <= tol;
+      printf("%-28s %8.2f %s\n", what, have, ok ? "OK " : "FALSCH");
+      if (!ok) errors++;
+    };
+    dec("AC-Phasen", "62 DF 25 03");
+    dec("AC-Spannung", "62 DE 86 00 EC 10 68 0F 25 8E 8D 00 00 00 E9");   // aus den angezeigten Werten zusammengesetzt
+    dec("AC-Strom", "62 DE 87 00 9E 00 9F 08 59 00 A0 08 5A 00 00 00 00");
+    dec("Lader 2 Strom", "62 DF BB 00 00 00 98 08 59 00 A0 08 5A 00 98 00 00");   // Rohdaten vom Auto
+    is("11 kW: L1", g_val[V_AC_CURR], 15.8f, 0.01f);
+    is("11 kW: L2", g_val[V_AC_CURR2], 15.2f, 0.01f);
+    is("11 kW: L2 Spannung wie L1", g_val[V_AC_VOLT2], 236, 0.5f);
+    is("11 kW: L3 ohne Geraet 3", g_val[V_AC_CURR3], 0, 0.01f);
+    is("11 kW: HV-Strom Geraet 1+2", g_val[V_CHG_HV_CURR], 18.0f, 0.05f);
+    dec("Lader 3 Leistung", "62 DE 85 82 DC 84 D0 83 A4");                // angenommen: 3500 W DC, 3700 W AC
+    is("11 kW: L3 mit Geraet 3", g_val[V_AC_CURR3], 3700 / 233.0f, 0.01f);
+    float kw = (g_val[V_AC_VOLT] * g_val[V_AC_CURR] + g_val[V_AC_VOLT2] * g_val[V_AC_CURR2] + g_val[V_AC_VOLT3] * g_val[V_AC_CURR3]) / 1000;
+    is("11 kW: Summe", kw, 11.0f, 0.1f);
+    dec("Lader 3 Leistung", "62 DE 85 FF FF FF FF FF FF");                // nicht verfuegbar
+    is("Geraet 3 nicht verfuegbar", g_val[V_AC_CURR3], 0, 0.01f);
+    dec("Lader 3 Leistung", "62 DE 85 82 DC 84 D0 83 A4");
+    // DC: Phasen 0, die Werte der Ladegeraete 2 und 3 muessen weg sein
+    dec("AC-Phasen", "62 DF 25 00");
+    dec("AC-Spannung", "62 DE 86 00 00 10 68 0F 71 8E 8D 00 00 00 00");
+    dec("AC-Strom", "62 DE 87 00 00 00 9F 07 FF 00 A0 08 5A 00 00 00 00");
+    is("DC: AC-Strom L1+L2+L3", g_val[V_AC_CURR] + g_val[V_AC_CURR2] + g_val[V_AC_CURR3], 0, 0.001f);
+    is("DC: Lader HV-Strom", g_val[V_CHG_HV_CURR], 0, 0.001f);
+    std::string s = "62 DE 6E 01 00 00 00 B1 03 00 01 01 81 B0 00 BA 00 09 02 13 00 07";   // Anfang vom Auto, Rest aufgefuellt
+    for (int i = 22; i < 57; i++) s += " 00";
+    s += " 00 3C 00 00";
+    dec("Restladezeit", s.c_str());
+    is("DC: Ladeverfahren", g_val[V_CHG_KIND], 9, 0.01f);
+    is("DC: Ladestatus", g_val[V_CHG_STATE], 2, 0.01f);
+    is("DC: Restladezeit", g_val[V_CHG_REMAIN], 60, 0.01f);
+    is("DC erkannt", i3_dc_charging(9, 2, 53.2f, false), 1, 0);
+    is("AC ist nicht DC", i3_dc_charging(2, 2, 25, false), 0, 0);
+    is("Rekuperation ist nicht DC", i3_dc_charging(9, 2, 60, true), 0, 0);
+    is("DC beendet", i3_dc_charging(9, 4, 60, false), 0, 0);
+    is("DC ohne Strom", i3_dc_charging(9, 2, 0, false), 0, 0);
   }
 
   // FF FF = nicht verfuegbar: darf keinen Wert erzeugen (Ruhespannung im eigenen Mitschnitt)

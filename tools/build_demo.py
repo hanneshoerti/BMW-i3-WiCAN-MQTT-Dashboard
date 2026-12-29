@@ -58,7 +58,7 @@ def scenarios(wp, en):
     chg = json.loads(json.dumps(base))
     chg["v"].update(soc=93.2, soc_hv=77.6, spannung=371.4, strom=3.4, leistung=1.26, temp_avg=-1.9,
                     temp_min=-3.0, temp_max=-0.8, ac_spannung=230, ac_strom=5.9, ac_leistung=1.36,
-                    restladezeit=226, ladestatus=1, reichweite=145, aussentemp=-7.0,
+                    restladezeit=226, ac_phasen=1, ladeverfahren=2, ladestatus=2, reichweite=145, aussentemp=-7.0,
                     reichweite_kombi=145, reichweite_comfort=133, reichweite_ecopro=145, reichweite_ecoproplus=145,
                     lader_hv_spannung=390.6, lader_hv_strom=3.3, netzfrequenz=49.75,
                     lader_leistungsgrenze=100, wallbox=1, wallbox_strom=16, ladekabel=1, ladekabel_strom=32,
@@ -67,8 +67,11 @@ def scenarios(wp, en):
     chg3 = json.loads(json.dumps(chg))
     chg3["v"].update(soc=54.0, soc_hv=47.0, ac_spannung=230, ac_spannung_2=231, ac_spannung_3=229, ac_strom=16.0,
                      ac_strom_2=15.9, ac_strom_3=16.0, ac_leistung=11.0, leistung=10.4, strom=28.1,
-                     restladezeit=118, lader_hv_strom=27.0)
-    return {"park": park, "drive": drive, "chg": chg, "chg3": chg3}
+                     restladezeit=118, lader_hv_strom=27.0, ac_phasen=3)
+    dc = json.loads(json.dumps(chg))
+    dc["v"].update(wp.DC)
+    dc["dc"] = 1
+    return {"park": park, "drive": drive, "chg": chg, "chg3": chg3, "dc": dc}
 
 
 DEMO_JS = r"""
@@ -86,12 +89,12 @@ function api(){const a=JSON.parse(JSON.stringify(SC[sc])),v=a.v,s=(Date.now()-t0
  if(sc=='drive'){walk=Math.max(-0.6,Math.min(1,walk+R(-0.25,0.25)));const p=walk>0?walk*55:walk*25;
   v.leistung=-p;v.strom=v.leistung*1000/v.spannung;v.geschwindigkeit=Math.max(0,62+walk*40);v.soc-=s/600}
  else if(sc=='park'){v.leistung=-2.95+R(-0.15,0.15);v.strom=v.leistung*1000/v.spannung;v.nebenverbraucher=-v.leistung-0.1}
- else{const k=sc=='chg3'?10.4:1.26;v.leistung=k+R(-0.04,0.04);v.strom=v.leistung*1000/v.spannung;v.soc=Math.min(100,v.soc+s/(sc=='chg3'?20:160))}
+ else{const k=sc=='dc'?20.9:sc=='chg3'?10.4:1.26;v.leistung=k+R(-0.04,0.04);if(sc=='dc')v.ac_leistung=v.leistung;v.strom=v.leistung*1000/v.spannung;v.soc=Math.min(100,v.soc+s/(sc=='dc'?6:sc=='chg3'?20:160))}
  a.live=left();return a}
-function hist(){const P=[],ch=sc=='chg'||sc=='chg3';
+function hist(){const P=[],ch=sc=='chg'||sc=='chg3'||sc=='dc';
  for(let i=0;i<240;i++){const ago=(239-i)*30;if(ago>2400&&ago<3300){P.push([ago,null,null,0]);continue}const t=i/239;
   const soc=ch?62+32*t:81-18*t;
-  const kw=ch?(sc=='chg3'?10.4:1.3)+0.1*Math.sin(i/5):(-12-10*Math.sin(i/7)-(i%17<4?6:0)+(i%23<3?14:0));
+  const kw=ch?(sc=='dc'?20.9:sc=='chg3'?10.4:1.3)+0.1*Math.sin(i/5):(-12-10*Math.sin(i/7)-(i%17<4?6:0)+(i%23<3?14:0));
   P.push([ago,Math.round(soc*10)/10,Math.round(kw*100)/100,1])}
  return{step:30,p:P}}
 function scan(){return[{s:'Garage',r:-52,e:1},{s:'Zuhause',r:-71,e:1},{s:'Nachbar-5G',r:-84,e:1},{s:'Gast',r:-66,e:0}]}
@@ -121,7 +124,8 @@ BANNER_CSS = """<style>
 
 def banner(en):
     sc = [("park", "Standheizung", "Preconditioning"), ("drive", "Fahrt", "Driving"),
-          ("chg", "Laden 1-phasig", "Charging 1-phase"), ("chg3", "Laden 3-phasig", "Charging 3-phase")]
+          ("chg", "Laden 1-phasig", "Charging 1-phase"), ("chg3", "Laden 3-phasig", "Charging 3-phase"),
+          ("dc", "Laden DC", "DC charging")]
     btn = "".join(f"<button data-sc='{k}' onclick=\"__demoSet('{k}')\">{e if en else d}</button>" for k, d, e in sc)
     lang = "<a href='../index.html'>Deutsch</a> · <b>English</b>" if en else "<b>Deutsch</b> · <a href='en/index.html'>English</a>"
     txt = "<b>Demo</b> with sample data" if en else "<b>Demo</b> mit Beispieldaten"

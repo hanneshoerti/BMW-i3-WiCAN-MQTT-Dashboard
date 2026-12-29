@@ -63,9 +63,10 @@ The WiCAN passes it straight on to the display, which shows the progress and res
   right (trip computer).
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN (green = connected, red = disconnected). With a paired [K-CAN module](remote-functions.md) a car icon appears to its right (gear and sun/moon sit on the far left): green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
+- **Needle:** red while consuming, green while regenerating and charging (from 1.15.5). At a DC fast charger it says "DC charging" (from 1.15.6).
 - **Scale:** consumption on the right (blue), regeneration on the left (green), brighter towards the needle. The range up to 25 kW has a finer
-  resolution. The orange dot on the outside of the ring marks the highest power of this trip. It starts at 0 again when the car sleeps or
-  charges, or when the display restarts.
+  resolution. On the outside of the ring, a red dot marks the highest consumption and a green one the highest regeneration of this trip. Both
+  start at 0 again when the car sleeps or charges or the display restarts.
 - **Status messages** such as "Car asleep" or "Waiting for WiCAN" appear inside the ring on the first page, otherwise next to the clock.
 - **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
 - **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)

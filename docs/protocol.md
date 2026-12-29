@@ -70,7 +70,7 @@ Abgeglichen mit einem Mitschnitt beim AC-Laden (einphasig, 06.12.2026 17:34, App
 
 | DID | Wert | Umrechnung | Laden | Ohne Kabel |
 |---|---|---|---|---|
-| `DF25` | Ladestatus | `u8[3]`: 1 = CHARGING, 0 = NOCHARGING | `01` | `00` |
+| `DF25` | Anzahl der AC-Phasen, mit denen geladen wird | `u8[3]`: 0 = kein AC-Laden (auch bei DC), 1 oder 3 | `01` | `00` |
 | `DE86` | AC-Spannung Phase 1 | `u16[3]` V | `00 E6` → 230 V | `00 00` |
 | | HV-Spannung am Lader ¹ | `u16[7] / 10` V | `0F 42` → 390,6 V | `0F 43` → 390,7 V |
 | | 12 V am Lader ¹ (nicht ausgegeben) | `u8[9] / 10` V | `8B` → 13,9 V | `8D` → 14,1 V |
@@ -82,12 +82,34 @@ Abgeglichen mit einem Mitschnitt beim AC-Laden (einphasig, 06.12.2026 17:34, App
 | | Leistungsgrenze des Laders ¹ | `u8[7]` % | `64` → 100 % | `64` |
 
 ¹ An diesen Mitschnitten geprüft (plausible Werte: HV-Spannung wie am Akku, 390 V × 3,3 A ≈
-1,3 kW bei 1,36 kW AC). Phase 2/3 ist noch nicht an einer dreiphasigen Wallbox geprüft.
+1,3 kW bei 1,36 kW AC).
 
-AC-Leistung = Spannung × Strom aller Phasen (230 V × 5,9 A = 1,36 kW, App: 1,4 kW).
+In `DE87` sind außerdem `u16[5]/10` der höchste AC-Strom, `u16[9]/10` die HV-Stromgrenze und `u16[11]/10 − 204,7` der höchste HV-Strom.
 
-Noch offen: in `DE87` sind `u16[5]` = `00 3C` (6,0 A, vermutlich Sollstrom) und `u16[9]` = `00 A0` (16,0 A,
-vermutlich Maximalstrom). `DFBB` ändert sich beim Laden nur in einzelnen Bytes.
+### Dreiphasig laden: bis zu drei Ladegeräte (ab 1.15.6)
+
+Bei 11 kW teilen sich drei Ladegeräte die Phasen. `DE86`/`DE87` zeigen nur das erste.
+
+| Ladegerät | Kennung | Aufbau | Am Auto bei 11 kW |
+|---|---|---|---|
+| 1 (Ladeelektronik `15`) | `DE86`, `DE87` | siehe oben | L1: 236 V, 15,8 A |
+| 2 (Ladeelektronik `15`) | `DFBA` Spannung, `DFBB` Strom | wie `DE86` und `DE87` | L2: 15,2 A |
+| 3 (Antriebselektronik `1A`) | `DE85` | `u16[3] − 30000` W DC, `u16[7] − 30000` W AC | L3: noch nicht geprüft |
+
+AC-Leistung = Summe aus Spannung × Strom aller Phasen (einphasig: 230 V × 5,9 A = 1,36 kW, App: 1,4 kW). Die Ladegeräte 2 und 3
+werden nur beim AC-Laden abgefragt. Aufbau aus den Steuergeräte-Beschreibungen im Projekt
+[OVMS](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3) (`vehicle_bmwi3`).
+
+### AC oder DC: Ladeverfahren und Ladestatus
+
+Stehen in `DE6E` (Adresse `1A`, dieselbe Antwort wie die Restladezeit):
+
+| Byte | Wert | Bedeutung |
+|---|---|---|
+| `u8[17]` | Ladeverfahren | 0 keins, 1 AC Typ 1, 2 AC Typ 2, 3 DC CHAdeMO, 4 DC Typ-1-Combo, 5 AC China, 6 / 7 AC über Typ-1- / Typ-2-Combo, 8 / 9 DC über Typ-2-Combo (CCS), 10 DC China |
+| `u8[18]` | Ladestatus | 0 kein Laden, 1 Initialisierung, 2 Laden aktiv, 3 Pause, 4 beendet, 5 Fehler |
+
+Am Auto geprüft: AC einphasig `02 02`, DC an der Säule `09 02` (20,9 kW).
 
 ```
 Laden        DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
@@ -97,6 +119,10 @@ Laden        DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
 Ohne Kabel   DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE86  62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
+11 kW        DFBB  62 DF BB 00 00 00 98 08 59 00 A0 08 5A 00 98 00 00
+DC, 20,9 kW  DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
+             DE86  62 DE 86 00 00 10 68 0F 71 8E 8D 00 00 00 00
+             DE6E  62 DE 6E 01 00 00 00 B1 03 00 01 01 81 B0 00 BA 00 09 02 13 00 07 ...
 ```
 
 ## Kombiinstrument: weitere Kennungen

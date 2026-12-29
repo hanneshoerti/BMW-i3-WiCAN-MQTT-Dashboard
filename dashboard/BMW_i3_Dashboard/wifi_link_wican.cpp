@@ -252,6 +252,7 @@ static void poll_once() {
   d.awake = (doc["awake"] | 0) != 0;
   d.responding = (doc["resp"] | 0) != 0;
   d.charging = (doc["chg"] | 0) != 0;
+  d.dc = (doc["dc"] | 0) != 0;
   d.sta = (doc["sta"] | 0) != 0;
   d.mqtt = (doc["mqtt"] | 0) != 0;
   d.kcan = doc["kcan"] | -1;   // aeltere WiCAN-Firmware ohne Feld: wie kein Modul

@@ -41,7 +41,7 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 
 - **Live-Werte:** Ladezustand, Reichweite je Fahrmodus, Leistung, Temperaturen, Verbrauch, Reifendruck, Kilometerstand
 - **Akku-Gesundheit:** SOH, Kapazität, Zellspannungen, Alterung, mit täglichem Verlauf, der zeigt, wie der Akku über die Jahre altert
-- **Laden:** AC ein- und dreiphasig, Spannung, Strom, Leistung, Restzeit, Ladeende
+- **Laden:** AC ein- und dreiphasig und DC, Spannung, Strom, Leistung, Restzeit, Ladeende
 - **Home Assistant:** alle Sensoren erscheinen von selbst (MQTT-Discovery). ioBroker und jeder andere MQTT-Client gehen auch
 - **[Weboberfläche](#weboberfläche)** für Handy und PC, auf Deutsch und Englisch. Das Auto im Bild zeigt Ladestand, Reifendruck, Temperaturen, offene Türen und das Schloss
 - **[Fernfunktionen](#fernfunktionen) (optional):** Verriegeln, Entriegeln, Klimatisieren, Lichthupe, dazu der Zustand von Schloss, Türen und Klappen
@@ -121,6 +121,7 @@ Die letzten bekannten Werte bleiben auch dann stehen, wenn das Auto schläft ode
 
 - **Oben:** Ladezustand, Leistung im Akku und wann der Akku voll ist.
 - **Karte AC-Laden:** Leistung, Spannung und Strom je Phase, erlaubter Strom der Wallbox und Netzfrequenz.
+- **Karte DC-Laden:** Leistung, Spannung und Strom am Akku und das Ladeende.
 - **Zwischen zwei Antworten:** Der i3 schläft beim Laden zwischendurch ein. Der Adapter rechnet den Ladezustand dann hoch und markiert ihn mit „≈“.
 
 ### Mehr Werte, Einstellungen, Diagnose und Handy
@@ -153,7 +154,7 @@ Dazu meldet das Modul, was am Auto los ist: Schloss, alle vier Türen, Fronthaub
 
 - **Bedienung:** über die Weboberfläche, MQTT, Home Assistant oder ioBroker, auch bei geparktem Auto.
 - **Rückmeldung:** *erledigt* heißt, dass die Wirkung am Bus zu sehen war. Du weißt also, ob das Auto wirklich zu ist.
-- **Tempo:** Ein Befehl braucht einige Sekunden. Steht das Auto schon über eine Stunde, können es bis zu 30 Sekunden sein.
+- **Tempo:** Ein Befehl braucht einige Sekunden, auch wenn das Auto schon lange steht (Reaktionszeit einstellbar: 2, 5 oder 10 Sekunden).
 - **Funk:** Jede Nachricht ist unterschrieben und gilt nur einmal. Mitschneiden und später noch einmal senden wirkt nicht.
 
 <p align="center"><img src="docs/wiring.svg" alt="Anschlussplan: Telematik-Stecker, Spannungswandler und WiCAN-USB" width="820"></p>
@@ -200,7 +201,7 @@ Jeder Wert liegt auf einem eigenen MQTT-Topic unter dem Präfix `bmw_i3` (einste
 | **Akku-Gesundheit** | SOH, Kapazität, Alterungsfaktor, Innenwiderstand, Zellspannung, Zell-SOC und Ruhespannung (jeweils min, max, Mittel) | `Akku/SOH`, `Akku/Kapazitaet`, `Akku/Zellspannung_Min` |
 | **Reichweite** | maximal, wie im Tacho, Comfort, ECO PRO, ECO PRO+ | `Reichweite`, `Fahren/Reichweite_Tacho` |
 | **Fahren** | Verbrauch und Durchschnittstempo dieser Fahrt und seit dem Reset, Nebenverbraucher, Motortemperaturen, Kilometerstand | `Fahren/Verbrauch_Fahrt`, `Fahren/Nebenverbraucher`, `Kilometerstand` |
-| **Laden** | lädt oder nicht, Spannung und Strom je Phase, Leistung, Restzeit, Ladeende, Wallbox und Kabel, Netzfrequenz | `Laedt`, `Laden/Leistung`, `Laden/Ende` |
+| **Laden** | lädt oder nicht, Spannung und Strom je Phase, Leistung, Restzeit, Ladeende, Wallbox und Kabel, Netzfrequenz | `Laedt`, `Laden/Art`, `Laden/Leistung`, `Laden/Ende` |
 | **Reifen** | Druck, Solldruck, Temperatur und Restlaufzeit der Sensorbatterie, für jedes Rad | `Reifen/Druck_VL`, `Reifen/Temperatur_VL` |
 | **Klima** | Außen- und Innentemperatur, Klimakompressor | `Aussentemperatur`, `Innentemperatur` |
 | **Türen und Schloss** ¹ | vier Türen, Fronthaube, Heckklappe, Verriegelung, Standklimatisierung, Fahrlicht | `Verriegelt`, `Tueren/Vorne_Links_offen` |
@@ -459,7 +460,7 @@ hochladen. Die Partitionen sind gleich, deshalb geht es in beide Richtungen.
 ## Mitmachen
 
 - **Andere Autos** (60 Ah, 120 Ah, i3s, REx): Stimmen alle Werte? Die Seite *Diagnose* zeigt die Rohantworten.
-- **Dreiphasig laden:** Stimmen Spannung und Strom an Phase 2 und 3 an einer 11-kW-Wallbox?
+- **Dreiphasig laden:** Stimmt bei 11 kW der Strom auf L3? L1 und L2 sind am Auto geprüft.
 - **Fernfunktionen:** Wir suchen noch die Befehle für die Hupe und zum Ausschalten der Klimatisierung.
 - **Eigener Adapter:** Jeder ESP32 mit eingebautem CAN und einem Transceiver sollte gehen, siehe [bauen.md](docs/bauen.md#eigener-adapter).
 

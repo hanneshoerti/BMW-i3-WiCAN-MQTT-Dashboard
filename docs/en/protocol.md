@@ -67,7 +67,7 @@ Compared with one recording during AC charging (single phase, app: *CHARGING, 23
 
 | DID | Value | Conversion | Charging | No cable |
 |---|---|---|---|---|
-| `DF25` | Charging state | `u8[3]`: 1 = CHARGING, 0 = NOCHARGING | `01` | `00` |
+| `DF25` | Number of AC phases used for charging | `u8[3]`: 0 = no AC charging (also during DC), 1 or 3 | `01` | `00` |
 | `DE86` | AC voltage phase 1 | `u16[3]` V | `00 E6` → 230 V | `00 00` |
 | | HV voltage at the charger ¹ | `u16[7] / 10` V | `0F 42` → 390.6 V | `0F 43` → 390.7 V |
 | | 12 V at the charger ¹ (not published) | `u8[9] / 10` V | `8B` → 13.9 V | `8D` → 14.1 V |
@@ -78,13 +78,34 @@ Compared with one recording during AC charging (single phase, app: *CHARGING, 23
 | `DE84` | Grid frequency ¹ | `u8[3] / 4` Hz | `C7` → 49.75 Hz | `00` |
 | | Charger power limit ¹ | `u8[7]` % | `64` → 100 % | `64` |
 
-¹ Checked against these recordings (plausible: HV voltage matches the battery, 390 V × 3.3 A ≈ 1.3 kW at 1.36 kW AC). Phases 2/3 have not been checked on a three-phase charging
-station yet.
+¹ Checked against these recordings (plausible: HV voltage matches the battery, 390 V × 3.3 A ≈ 1.3 kW at 1.36 kW AC).
 
-AC power = voltage × current of all phases (230 V × 5.9 A = 1.36 kW, app: 1.4 kW).
+`DE87` also holds the highest AC current in `u16[5]/10`, the HV current limit in `u16[9]/10` and the highest HV current in `u16[11]/10 − 204.7`.
 
-Still open: in `DE87`, `u16[5]` = `00 3C` (6.0 A, probably the target current) and `u16[9]` = `00 A0` (16.0 A, probably the maximum current). `DFBB` only changes in a few bytes while
-charging.
+### Three-phase charging: up to three chargers (since 1.15.6)
+
+At 11 kW, three chargers share the phases. `DE86`/`DE87` only show the first one.
+
+| Charger | Identifier | Layout | On the car at 11 kW |
+|---|---|---|---|
+| 1 (charging electronics `15`) | `DE86`, `DE87` | see above | L1: 236 V, 15.8 A |
+| 2 (charging electronics `15`) | `DFBA` voltage, `DFBB` current | same as `DE86` and `DE87` | L2: 15.2 A |
+| 3 (drive electronics `1A`) | `DE85` | `u16[3] − 30000` W DC, `u16[7] − 30000` W AC | L3: not verified yet |
+
+AC power = sum of voltage × current over all phases (single phase: 230 V × 5.9 A = 1.36 kW, app: 1.4 kW). Chargers 2 and 3 are only
+polled during AC charging. Layout taken from the ECU descriptions in the
+[OVMS](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3) project (`vehicle_bmwi3`).
+
+### AC or DC: charging method and state
+
+Part of `DE6E` (address `1A`, the same response as the remaining charge time):
+
+| Byte | Value | Meaning |
+|---|---|---|
+| `u8[17]` | Charging method | 0 none, 1 AC type 1, 2 AC type 2, 3 DC CHAdeMO, 4 DC type 1 combo, 5 AC China, 6 / 7 AC via type 1 / type 2 combo, 8 / 9 DC via type 2 combo (CCS), 10 DC China |
+| `u8[18]` | Charging state | 0 not charging, 1 initializing, 2 charging, 3 paused, 4 finished, 5 error |
+
+Verified on the car: AC single phase `02 02`, DC at a fast charger `09 02` (20.9 kW).
 
 ```
 Charging     DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
@@ -94,6 +115,10 @@ Charging     DE84  62 DE 84 C7 00 01 5E 64 00 00 00 00 02 00 00 00 00 00 00
 No cable     DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
              DE86  62 DE 86 00 00 10 68 0F 43 8D 8D 00 00 00 00
              DE87  62 DE 87 00 00 00 00 07 FF 00 A0 07 FF 00 00 00 00
+11 kW        DFBB  62 DF BB 00 00 00 98 08 59 00 A0 08 5A 00 98 00 00
+DC, 20.9 kW  DE84  62 DE 84 00 00 01 5E 64 00 00 00 00 01 00 00 00 00 00 00
+             DE86  62 DE 86 00 00 10 68 0F 71 8E 8D 00 00 00 00
+             DE6E  62 DE 6E 01 00 00 00 B1 03 00 01 01 81 B0 00 BA 00 09 02 13 00 07 ...
 ```
 
 ## Instrument cluster: more identifiers

@@ -41,7 +41,7 @@ With an optional second ESP32 you can also **lock, unlock, precondition and flas
 
 - **Live values:** state of charge, range per drive mode, power, temperatures, consumption, tire pressures, odometer
 - **Battery health:** SOH, capacity, cell voltages, aging, with a daily history that shows how your battery ages over the years
-- **Charging:** AC single and three phase, voltage, current, power, time remaining, finish time
+- **Charging:** AC single and three phase and DC, voltage, current, power, time remaining, finish time
 - **Home Assistant:** all sensors appear by themselves (MQTT discovery). ioBroker and any other MQTT client work too
 - **[Web interface](#web-interface)** for phone and PC, in English and German. The car in the picture shows charge level, tire pressure, temperatures, open doors and the lock
 - **[Remote functions](#remote-functions) (optional):** lock, unlock, climate, headlight flash, plus lock, door and lid status
@@ -121,6 +121,7 @@ The last known values stay visible while the car sleeps or after the adapter res
 
 - **At the top:** state of charge, power into the battery and when it will be full.
 - **AC charging card:** power, voltage and current per phase, the current allowed by the wallbox, and grid frequency.
+- **DC charging card:** power, voltage and current at the battery, and the end of charging.
 - **Between two answers:** the i3 falls asleep now and then while charging. The adapter then estimates the state of charge and marks it with "≈".
 
 ### More values, settings, diagnostics and phone
@@ -153,7 +154,7 @@ The module also reports what is going on with the car: lock, all four doors, fro
 
 - **Control:** through the web interface, MQTT, Home Assistant or ioBroker, also while the car is parked.
 - **Feedback:** *done* means the effect was visible on the bus. So you know whether the car is really locked.
-- **Speed:** a command takes a few seconds. If the car has been parked for more than an hour, it can take up to 30 seconds.
+- **Speed:** a command takes a few seconds, even if the car has been parked for a long time (response time adjustable: 2, 5 or 10 seconds).
 - **Radio:** every message is signed and valid only once. Recording it and sending it again later has no effect.
 
 <p align="center"><img src="docs/wiring_en.svg" alt="Wiring diagram: telematics plug, voltage converter and WiCAN-USB" width="820"></p>
@@ -200,7 +201,7 @@ Every value has its own MQTT topic under the prefix `bmw_i3` (configurable). The
 | **Battery health** | SOH, capacity, aging factor, internal resistance, cell voltage, cell SOC and open-circuit voltage (min, max, average each) | `Akku/SOH`, `Akku/Kapazitaet`, `Akku/Zellspannung_Min` |
 | **Range** | Maximum, as in the cluster, Comfort, ECO PRO, ECO PRO+ | `Reichweite`, `Fahren/Reichweite_Tacho` |
 | **Driving** | Consumption and average speed of this trip and since the reset, auxiliaries, motor temperatures, odometer | `Fahren/Verbrauch_Fahrt`, `Fahren/Nebenverbraucher`, `Kilometerstand` |
-| **Charging** | Charging or not, voltage and current per phase, power, time remaining, finish time, wallbox and cable, grid frequency | `Laedt`, `Laden/Leistung`, `Laden/Ende` |
+| **Charging** | Charging or not, voltage and current per phase, power, time remaining, finish time, wallbox and cable, grid frequency | `Laedt`, `Laden/Art`, `Laden/Leistung`, `Laden/Ende` |
 | **Tires** | Pressure, target pressure, temperature and remaining sensor battery life for each wheel | `Reifen/Druck_VL`, `Reifen/Temperatur_VL` |
 | **Climate** | Outside and cabin temperature, A/C compressor | `Aussentemperatur`, `Innentemperatur` |
 | **Doors and lock** ¹ | Four doors, front hood, tailgate, lock, preconditioning, headlights | `Verriegelt`, `Tueren/Vorne_Links_offen` |
@@ -458,7 +459,7 @@ partition layout is the same, so this works in both directions.
 ## Help wanted
 
 - **Other cars** (60 Ah, 120 Ah, i3s, REx): are all values correct? The *Diagnostics* page shows the raw responses.
-- **Three-phase charging:** are voltage and current on phases 2 and 3 correct on an 11 kW charger?
+- **Three-phase charging:** is the current on L3 correct at 11 kW? L1 and L2 have been verified on the car.
 - **Remote functions:** we are still looking for the commands for the horn and for switching the climate off.
 - **Your own adapter:** any ESP32 with built-in CAN and a transceiver should work, see [building.md](docs/en/building.md#your-own-adapter).
 

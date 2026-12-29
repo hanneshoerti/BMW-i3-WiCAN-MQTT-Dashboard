@@ -49,7 +49,7 @@ Diesen Teil gibt es mit dem optionalen [K-CAN-Modul](fernfunktionen.md).
 - Jede Tür, die Fronthaube und die Heckklappe gehen im Bild auf, wenn sie am Auto aufgehen. Offene Teile sind gelb, oben steht, was offen ist.
 - Von der Seite sind die rechten Türen zu sehen, von oben alle vier.
 - Das Schloss geht auf und zu. Beim Verriegeln blinkt das Auto im Bild einmal, beim Entriegeln zweimal.
-- Schläft das Auto, kommt die Änderung etwas später: Das Modul meldet sich dann nur alle paar Sekunden, nach einer Stunde Schlaf alle 30 Sekunden.
+- Schläft das Auto, kommt die Änderung etwas später: Das Modul meldet sich dann nur alle paar Sekunden.
 - Ist das Modul nicht erreichbar, zeigt die Karte weder Türen noch Schloss. Ein alter Stand wäre irreführend.
 
 | Alles offen, Motor heiß | Fahrertür und Heckklappe offen |
@@ -76,6 +76,10 @@ Am Handy stehen beide Ansichten untereinander.
 - **Leistung:** Entnahme oder Rekuperation als Balken von 50 bis 125 kW
 - **Fernfunktionen:** Klimatisieren, Verriegeln, Entriegeln und Lichthupe (mit [K-CAN-Modul](fernfunktionen.md))
 - **AC-Laden:** Leistung, Spannung und Strom je Phase, Ladeende, Strom der Wallbox und Netzfrequenz
+- **DC-Laden:** Leistung, Spannung und Strom am Akku, Ladeende (ab 1.15.6)
+
+<img src="web_charge_dc.png" alt="Karte DC-Laden mit 20,92 kW" width="760">
+
 - **Akku:** Gesundheit, Kapazität, Temperatur, Zellspannung, Ladezustand brutto und Alterung
 - **Verbrauch:** Nebenverbraucher, Durchschnitt dieser Fahrt und seit dem Reset
 - **Verlauf:** Ladezustand und Leistung der letzten 2 Stunden, Gesundheit und Kapazität über mehr als ein Jahr. Mit Maus oder Finger lässt sich jeder Punkt ablesen

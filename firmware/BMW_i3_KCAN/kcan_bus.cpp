@@ -116,7 +116,6 @@ bool bus_send(const CarFrame &f) {
 
 bool bus_recent(uint32_t ms) { return s_last_frame && millis() - s_last_frame < ms; }
 bool bus_awake() { return bus_recent(1500); }
-uint32_t bus_quiet_ms() { return s_last_frame ? millis() - s_last_frame : millis(); }
 
 ExecBus bus_info() {
   ExecBus b;

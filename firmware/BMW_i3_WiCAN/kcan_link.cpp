@@ -14,8 +14,8 @@
 #include "esp_partition.h"
 
 #define PAIR_MS         120000
-// So lange auf das (schlafende) Modul warten. Muss laenger sein als dessen laengste Abfragepause (POLL_DROWSY_MS,
-// 30 s): Mit 25 s kam nach 1 h Schlaf oft "Modul nicht erreichbar" (1.13.3 bis 1.15.1). Reicht fuer zwei Abfragen.
+// So lange auf das (schlafende) Modul warten. Muss laenger sein als dessen laengste Abfragepause (30 s, wenn
+// es lange keinen Kontakt hatte; Module 1.13.3 bis 1.15.2 auch nach 1 h Schlaf). Reicht fuer zwei Abfragen.
 #define DELIVER_MS      70000
 #define RESULT_MS       45000     // ... und dann auf das Ergebnis
 #define ONLINE_MS       40000     // Modul meldet sich im Schlaf alle 2-10 s

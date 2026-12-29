@@ -71,7 +71,7 @@ API = {
           "leistung": -1.47, "temp_min": -5.0, "temp_max": -3.0, "temp_avg": -3.7, "zelle_min": 4.059,
           "zelle_max": 4.063, "zelle_avg": 4.061, "kapazitaet": 86.67, "kapazitaet_min": 86.02,
           "kapazitaet_max": 87.76, "soh": 86, "reichweite": 161, "aussentemp": -6.0,
-          "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ladestatus": 0,
+          "ac_spannung": 0, "ac_strom": 0, "ac_leistung": 0, "restladezeit": 0, "ac_phasen": 0, "ladeverfahren": 0, "ladestatus": 0,
           "reichweite_kombi": 108, "reichweite_comfort": 102, "reichweite_ecopro": 102, "reichweite_ecoproplus": 161,
           "innentemp": 19, "kilometerstand": 61842,
           "reifen_vl": 2.38, "reifen_vr": 2.41, "reifen_hl": 2.62, "reifen_hr": 2.79,
@@ -93,6 +93,15 @@ API = {
            "ck": [2026, 12, 19, 21, 16, 5], "cr": "15 10 05 13 C2 EA 07 F2", "ca": 2, "nt": [2026, 12, 19, 21, 16, 7], "ns": "car",
            "cs": 2, "csec": 74, "cp": 0, "ch": 41250},   # Mitschnitt laeuft, ein frueherer ist gespeichert
 }
+
+# DC-Laden (Werte vom Auto, 29.12.2026)
+DC = {"soc": 86.0, "soc_hv": 73.9, "spannung": 393.3, "strom": 53.2, "leistung": 20.92, "ac_leistung": 20.92,
+      "ac_spannung": 0, "ac_strom": 0, "ac_spannung_2": 0, "ac_strom_2": 0, "ac_spannung_3": 0, "ac_strom_3": 0,
+      "ac_phasen": 0, "ladeverfahren": 9, "ladestatus": 2, "restladezeit": 60, "netzfrequenz": 0, "wallbox_strom": 0,
+      "lader_hv_strom": 0, "temp_avg": 2.0, "temp_min": 1.2, "temp_max": 2.6, "aussentemp": -1.0,
+      "reichweite": 192, "reichweite_kombi": 162, "reichweite_comfort": 132, "reichweite_ecopro": 159, "reichweite_ecoproplus": 192}
+PH3 = {"ac_spannung": 236, "ac_spannung_2": 236, "ac_spannung_3": 233, "ac_strom": 15.8, "ac_strom_2": 15.2, "ac_strom_3": 15.9,
+       "ac_leistung": 11.02, "leistung": 10.4, "ac_phasen": 3, "restladezeit": 71, "wallbox_strom": 19}
 
 RC = {"entriegeln": (1, "Entriegeln", "Unlock"), "verriegeln": (2, "Verriegeln", "Lock"),
       "klimatisieren": (3, "Klimatisieren", "Climate"), "lichthupe": (4, "Lichthupe", "Flash lights")}
@@ -237,14 +246,17 @@ class H(BaseHTTPRequestHandler):
             if CHARGING:
                 a["v"].update(soc=93.2, soc_hv=77.6, spannung=371.4, strom=3.4, leistung=1.26, temp_avg=-1.9,
                               temp_min=-3.0, temp_max=-0.8, ac_spannung=230, ac_strom=5.9, ac_leistung=1.36,
-                              restladezeit=226, ladestatus=1, reichweite=145, aussentemp=-7.0,
+                              restladezeit=226, ac_phasen=1, ladeverfahren=2, ladestatus=2, reichweite=145, aussentemp=-7.0,
                               reichweite_kombi=145, reichweite_comfort=133, reichweite_ecopro=145, reichweite_ecoproplus=145,
                               lader_hv_spannung=390.6, lader_hv_strom=3.3, netzfrequenz=49.75,
                               lader_leistungsgrenze=100, wallbox=1, wallbox_strom=16,
                               ac_spannung_2=0, ac_spannung_3=0, ac_strom_2=0, ac_strom_3=0)
                 if "--3ph" in sys.argv:
                     a["v"].update(ac_spannung_2=231, ac_spannung_3=229, ac_strom_2=15.9, ac_strom_3=16.0,
-                                  ac_strom=16.0, ac_leistung=11.0, leistung=10.4)
+                                  ac_strom=16.0, ac_leistung=11.0, leistung=10.4, ac_phasen=3)
+                if "--dc" in sys.argv:
+                    a["v"].update(DC)
+                    a["dc"] = 1
                 a["chg"] = 1
                 if "--est" in sys.argv: a["socest"] = 1
             if LANG:
@@ -314,8 +326,10 @@ def main():
             ("web_car_door", {"v": drive, "kc": {"d": 33, "l": 2}}, 1000),
             ("web_car_tire", {"v": dict(drive, reifen_hl=2.52, reifen_vr=1.95)}, 1000), ("web_car_mobile", {"v": drive}, 400)]
         shots += [("/", n, w, 1200, "#car", mod) for n, mod, w in cars]
+        if CHARGING:
+            shots += [("/", "web_charge_dc", 1000, 1200, "#chg", {"v": DC, "dc": 1}), ("/", "web_charge_3ph", 1000, 1200, "#chg", {"v": PH3})]
         for path, name, w, h, full, *mod in shots:
-            name += sfx
+            name += sfx if not name.startswith("web_charge_") else ("_en" if LANG else "")
             pg = br.new_page(viewport={"width": w, "height": h}, device_scale_factor=1 if w > 500 else 2)
             errors = []
             pg.on("pageerror", lambda e: errors.append(str(e)))   # JavaScript-Fehler = Seite kaputt
@@ -323,7 +337,7 @@ def main():
             pg.wait_for_timeout(2500)
             if mod:
                 pg.evaluate("""async m=>{window.poll=()=>{};clearTimeout(PT);const d=await(await fetch('/api')).json();
-                    Object.assign(d.v,m.v||{});Object.assign(d.kc,m.kc||{});upd(d);clearTimeout(PT);
+                    Object.assign(d.v,m.v||{});Object.assign(d.kc,m.kc||{});d.dc=m.dc||0;upd(d);clearTimeout(PT);
                     document.querySelector('nav').style.position='static'}""", mod[0])
                 pg.wait_for_timeout(1500)
             if isinstance(full, str):

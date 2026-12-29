@@ -707,7 +707,7 @@ static void h_api() {
   j += ",\"bus\":\"" + String(i3_bus_state()) + "\",\"busc\":" + String(i3_bus_code());
   uint32_t age = i3_last_response_age_ms();
   j += ",\"lastresp\":" + (age == UINT32_MAX ? String("null") : String(age));
-  j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
+  j += ",\"chg\":" + String(i3_charging() ? 1 : 0) + ",\"dc\":" + String(i3_charging_dc() ? 1 : 0);
   j += ",\"nom\":" + String(i3_nominal_ah());
   j += ",\"chgend\":" + String(i3_charge_end_s());
   j += ",\"socest\":" + String(i3_soc_estimated() ? 1 : 0);
@@ -801,7 +801,7 @@ static void h_api_data() {
   }
   j += ",\"awake\":" + String(power_car_awake() ? 1 : 0);
   j += ",\"resp\":" + String(i3_responding() ? 1 : 0);
-  j += ",\"chg\":" + String(i3_charging() ? 1 : 0);
+  j += ",\"chg\":" + String(i3_charging() ? 1 : 0) + ",\"dc\":" + String(i3_charging_dc() ? 1 : 0);
   j += ",\"vbat\":" + String(power_vbat(), 1);
   j += ",\"sta\":" + String(net_sta_connected() ? 1 : 0);
   j += ",\"mqtt\":" + String(mqtt_connected() ? 1 : 0);
