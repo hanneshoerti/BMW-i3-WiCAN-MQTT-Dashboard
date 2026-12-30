@@ -94,6 +94,7 @@ int main(int argc, char **argv) {
   d.vbat = 14.1f; d.awake = true; d.responding = true; d.sta = true; d.mqtt = true; d.nom_ah = 94;
   strcpy(d.fw, "1.11.0");
   d.aux = V(1.4f); d.cons_trip = NA; d.cons_reset = V(15.8f); d.motor_t = V(4); d.cabin_t = V(17);
+  d.doors = 0;                             // alles zu
   d.kcan = 1;                              // K-CAN-Modul gekoppelt und erreichbar
   strcpy(d.hm, "14:32");                  // Uhrzeit vom WiCAN, Reserve ohne sod
   d.sod = 14 * 3600 + 32 * 60;             // laufende Uhr rechts oben
@@ -143,6 +144,22 @@ int main(int argc, char **argv) {
   k.power = V(21.6f); k.curr = V(60.3f); k.volt = V(358);
   ui4_set_data(&k);
   shot("regen");
+  {                                        // Hoechstwerte bis zum Anschlag, 3 Ziffern, Kofferraum offen
+    i3_data_t q = k;
+    q.power = V(50); ui4_set_data(&q); run(500);
+    q.power = V(-125); q.soc = V(100); q.range = V(288); q.doors = 0x20;
+    ui4_set_data(&q);
+    shot("full_scale");
+    q = f; q.power = V(0); q.curr = V(0); q.doors = 0x01;
+    ui4_set_data(&q);
+    shot("door");
+    q.doors = 0x3F;
+    ui4_set_data(&q);
+    shot("door_all");
+    q.doors = 0;
+    ui4_set_data(&q);
+    shot("door_closed");
+  }
   ui4_set_data(&f);
   ui4_show_page(PAGE_TRIP, false);
   shot("trip");
@@ -150,7 +167,11 @@ int main(int argc, char **argv) {
   shot("battery");
   ui4_show_page(PAGE_TIRES, false);
   shot("tires");
-  f.tire[2] = V(2.3f);
+  f.tire[1] = V(1.8f);
+  ui4_set_data(&f);
+  shot("tires_red");
+  f.tire[1] = V(2.4f);
+  f.tire[2] = V(2.5f);
   ui4_set_data(&f);
   shot("tires_low");
   ui4_set_data(&d);
@@ -184,10 +205,13 @@ int main(int argc, char **argv) {
   f.tire[2] = V(2.8f);
   ui4_set_data(&f);
   shot("drive_en");
+  { i3_data_t q = f; q.power = V(0); q.curr = V(0); q.doors = 0x01; ui4_set_data(&q); shot("door_en");
+    q.doors = 0x3F; ui4_set_data(&q); shot("door_all_en"); ui4_set_data(&k); shot("regen_en"); ui4_set_data(&f); }
   i3_data_t w = f; w.out_t = V(-18.5f); w.soc = V(100); w.range = V(204);   // breiteste Werte
   w.t_avg = V(-12); w.motor_t = V(-15); w.cabin_t = V(-14); w.vbat = 11.6f; w.cons_reset = V(28.4f);
   ui4_set_data(&w);
   shot("drive_wide_en");
+  w.motor_t = V(104); ui4_set_data(&w); shot("drive_hot_en"); w.motor_t = V(-15);
   w.kcan = 0;
   w.motor_t = NA;
   ui4_set_data(&w);
@@ -205,6 +229,7 @@ int main(int argc, char **argv) {
   shot("battery_en");
   ui4_show_page(PAGE_TIRES, false);
   shot("tires_en");
+  { i3_data_t q = f; q.tire[1] = V(1.8f); ui4_set_data(&q); shot("tires_red_en"); ui4_set_data(&f); }
   ui4_toggle_settings();
   shot("settings_en");
   ui4_toggle_settings();
