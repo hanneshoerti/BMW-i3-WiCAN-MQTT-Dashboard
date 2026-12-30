@@ -817,6 +817,8 @@ static void h_api_data() {
     // Fahrlicht (fuer Tag/Nacht am Display): nur, wenn das Modul es gerade vom Bus kennt
     if (k.online && k.st_valid && (k.st.flags & KS_LIGHTS_VALID))
       j += ",\"lgt\":" + String(k.st.flags & KS_LIGHTS_ON ? 1 : 0);
+    // Offene Tueren und Klappen (Bits KD_*) fuers 4-Zoll-Display
+    if (k.online && k.st_valid && (k.st.flags & KS_DOORS_VALID)) j += ",\"door\":" + String(k.st.doors);
   }
   j += ",\"fw\":\"" FW_VERSION "\"}";
   server.sendHeader("Cache-Control", "no-store");

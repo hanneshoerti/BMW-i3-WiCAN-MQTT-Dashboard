@@ -48,11 +48,13 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 
 ## 4 Zoll
 
-| Fahren | Laden | Fahrt |
+| Fahren | Rekuperation | Tür offen |
 |---|---|---|
-| <img src="display4_drive.png" width="240" alt="Fahren"> | <img src="display4_charging.png" width="240" alt="Laden"> | <img src="display4_trip.png" width="240" alt="Fahrt"> |
-| **Akku** | **Reifen** | **Einstellungen** |
-| <img src="display4_battery.png" width="240" alt="Akku"> | <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
+| <img src="display4_drive.png" width="240" alt="Fahren"> | <img src="display4_regen.png" width="240" alt="Rekuperation"> | <img src="display4_door.png" width="240" alt="Tür offen"> |
+| **Laden** | **Fahrt** | **Akku** |
+| <img src="display4_charging.png" width="240" alt="Laden"> | <img src="display4_trip.png" width="240" alt="Fahrt"> | <img src="display4_battery.png" width="240" alt="Akku"> |
+| **Reifen** | **Zu wenig Druck** | **Einstellungen** |
+| <img src="display4_tires.png" width="240" alt="Reifen"> | <img src="display4_tires_red.png" width="240" alt="Zu wenig Druck"> | <img src="display4_settings.png" width="240" alt="Einstellungen"> |
 
 - **Wischen** wechselt die Seite. Beim Laden zeigt die erste Seite Ladezustand, Ladeleistung, Restzeit und die
   Uhrzeit, zu der das Laden fertig ist.
@@ -63,12 +65,16 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
   in kWh/100 km (Bordcomputer).
 - **Kopfzeile:** Das WLAN-Symbol zeigt die Verbindung zum WiCAN (grün = verbunden, rot = getrennt). Mit gekoppeltem [K-CAN-Modul](fernfunktionen.md) steht rechts daneben ein Auto (Zahnrad und Sonne/Mond sitzen ganz links):
   grün = Modul meldet sich, rot = meldet sich nicht, grau = gerade keine Daten vom WiCAN. Braucht den WiCAN ab Version 1.12.3.
-- **Zeiger:** rot bei Verbrauch, grün bei Rekuperation und beim Laden (ab 1.15.5). An der Schnellladesäule steht „Lädt DC“ (ab 1.15.6).
-- **Skala:** rechts Verbrauch (blau), links Rekuperation (grün), zum Zeiger hin heller. Der Bereich bis 25 kW hat mehr Auflösung. Außen am
-  Ring zeigt ein roter Punkt den höchsten Verbrauch und ein grüner die höchste Rekuperation dieser Fahrt. Schläft oder lädt das Auto oder startet das
-  Display neu, beginnen beide wieder bei 0.
+- **Nadel:** schwebt am Ring, innen durchsichtig, zur Spitze hin leuchtend. Rot bei Verbrauch, grün bei Rekuperation, weiß beim Laden (ab 1.16.0). An der Schnellladesäule steht „Lädt DC“ (ab 1.15.6).
+- **Skala:** rechts Verbrauch (blau), links Rekuperation (grün), zum Zeiger hin heller. Der Bereich bis 25 kW hat mehr Auflösung.
+- **Höchstwerte dieser Fahrt:** Außen am Ring läuft vom Nullpunkt eine rote Linie bis zum höchsten Verbrauch und eine grüne bis zur höchsten
+  Rekuperation (ab 3 kW). Am Ende steht ein feiner Querstrich. Schläft oder lädt das Auto oder startet das Display neu, beginnen beide wieder bei 0.
+- **Offene Türen und Klappen:** Mit [K-CAN-Modul](fernfunktionen.md) erscheint auf der ersten Seite unten in der Mitte ein Auto von oben, solange etwas offen ist.
+  Das offene Teil ist gelb: jede der vier Türen, die Motorhaube und der Kofferraum. Volt und Ampere machen so lange Platz. Ist alles zu,
+  verschwindet das Auto. Braucht Haupt-Adapter und Display ab 1.16.0.
 - **Statusmeldungen** wie „Auto schläft“ oder „Warte auf WiCAN“ stehen auf der ersten Seite im Ring, sonst neben der Uhr.
-- **Reifen:** gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck.
+- **Reifen:** Druck in bar groß neben jedem Rad, darunter Temperatur und Solldruck. Gelb ab 0,2 bar, rot ab 0,4 bar unter dem Solldruck, der Balken
+  unten nennt den Reifen. Das Thermometer ist unter 10 °C blau, bis 40 °C grün, bis 80 °C orange, darüber rot.
 - **Sonne/Mond** schaltet zwischen Tag- und Nachthelligkeit um, das **Zahnrad** öffnet die Einstellungen. Ganz unten stehen dort Board-Version
   (V3 oder V4) und die Firmware von Display, WiCAN und K-CAN-Modul.
 - **Tag/Nacht nach dem Fahrlicht:** Mit [K-CAN-Modul](fernfunktionen.md) schaltet das Display auf Nacht, sobald Stand- oder Abblendlicht

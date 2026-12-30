@@ -32,7 +32,7 @@ python3 - "$B" "$OUT" <<'EOF'
 import glob, os, sys
 from PIL import Image
 b, out = sys.argv[1], sys.argv[2]
-docs = "drive charging trip battery tires settings".split()
+docs = "drive regen door door_all charging trip battery tires tires_red settings".split()
 docs += [n + "_en" for n in docs]
 for f in sorted(glob.glob(b + "/*.raw")):
     n = os.path.basename(f)[:-4]

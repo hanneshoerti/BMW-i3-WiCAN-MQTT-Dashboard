@@ -48,11 +48,13 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 
 ## 4 inch
 
-| Driving | Charging | Trip |
+| Driving | Regeneration | Door open |
 |---|---|---|
-| <img src="../display4_drive_en.png" width="240" alt="Driving"> | <img src="../display4_charging_en.png" width="240" alt="Charging"> | <img src="../display4_trip_en.png" width="240" alt="Trip"> |
-| **Battery** | **Tires** | **Settings** |
-| <img src="../display4_battery_en.png" width="240" alt="Battery"> | <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
+| <img src="../display4_drive_en.png" width="240" alt="Driving"> | <img src="../display4_regen_en.png" width="240" alt="Regeneration"> | <img src="../display4_door_en.png" width="240" alt="Door open"> |
+| **Charging** | **Trip** | **Battery** |
+| <img src="../display4_charging_en.png" width="240" alt="Charging"> | <img src="../display4_trip_en.png" width="240" alt="Trip"> | <img src="../display4_battery_en.png" width="240" alt="Battery"> |
+| **Tires** | **Low pressure** | **Settings** |
+| <img src="../display4_tires_en.png" width="240" alt="Tires"> | <img src="../display4_tires_red_en.png" width="240" alt="Low pressure"> | <img src="../display4_settings_en.png" width="240" alt="Settings"> |
 
 - **Swipe** to change the page. While charging, the first page shows the state of charge, charging power, time remaining and the
   time when charging will be done.
@@ -63,12 +65,18 @@ The WiCAN passes it straight on to the display, which shows the progress and res
   right (trip computer).
 - **Header:** the Wi-Fi icon shows the connection to the WiCAN (green = connected, red = disconnected). With a paired [K-CAN module](remote-functions.md) a car icon appears to its right (gear and sun/moon sit on the far left): green = the module
   reports in, red = it does not, gray = no data from the WiCAN right now. Needs the WiCAN on version 1.12.3 or later.
-- **Needle:** red while consuming, green while regenerating and charging (from 1.15.5). At a DC fast charger it says "DC charging" (from 1.15.6).
+- **Needle:** floats on the ring, transparent on the inside and glowing towards the tip. Red while consuming, green while regenerating, white while
+  charging (from 1.16.0). At a DC fast charger it says "DC charging" (from 1.15.6).
 - **Scale:** consumption on the right (blue), regeneration on the left (green), brighter towards the needle. The range up to 25 kW has a finer
-  resolution. On the outside of the ring, a red dot marks the highest consumption and a green one the highest regeneration of this trip. Both
-  start at 0 again when the car sleeps or charges or the display restarts.
+  resolution.
+- **Peaks of this trip:** on the outside of the ring, a red line runs from zero to the highest consumption and a green one to the highest
+  regeneration (from 3 kW), each ending in a fine cross mark. Both start at 0 again when the car sleeps or charges or the display restarts.
+- **Open doors and lids:** with the [K-CAN module](remote-functions.md), a car seen from above appears at the bottom center of the first page while
+  something is open. The open part is yellow: any of the four doors, the hood or the trunk. It takes the place of volts and amps and disappears
+  once everything is closed. Needs the main adapter and the display on 1.16.0 or later.
 - **Status messages** such as "Car asleep" or "Waiting for WiCAN" appear inside the ring on the first page, otherwise next to the clock.
-- **Tires:** yellow from 0.2 bar, red from 0.4 bar below the target pressure.
+- **Tires:** large pressure in bar next to each wheel, with temperature and target pressure below. Yellow from 0.2 bar, red from 0.4 bar below the
+  target pressure, and the bar at the bottom names the tire. The thermometer is blue below 10 °C, green up to 40 °C, orange up to 80 °C and red above.
 - **Sun/moon** switches between day and night brightness, the **gear** opens the settings. At the very bottom they show the board version (V3 or V4)
   and the firmware of the display, the WiCAN and the K-CAN module.
 - **Day/night from the headlights:** With the [K-CAN module](remote-functions.md) the display switches to night as soon as the parking lights or low

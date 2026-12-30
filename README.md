@@ -170,10 +170,13 @@ A small display shows the values live while you drive. It gets them over the ada
 | Driving | Charging | Trip |
 |---|---|---|
 | <img src="docs/display4_drive_en.png" width="270" alt="Driving"> | <img src="docs/display4_charging_en.png" width="270" alt="Charging"> | <img src="docs/display4_trip_en.png" width="270" alt="Trip"> |
-| Power with needle and peak value, temperatures, state of charge, range | State of charge, charging power and the time when the battery will be full | Power over the last 3 minutes, consumption and auxiliaries |
+| Power with needle and lines up to the peaks of the trip, temperatures, state of charge, range | State of charge, charging power and the time when the battery will be full | Power over the last 3 minutes, consumption and auxiliaries |
 | **Battery** | **Tires** | **Settings** |
 | <img src="docs/display4_battery_en.png" width="270" alt="Battery"> | <img src="docs/display4_tires_en.png" width="270" alt="Tires"> | <img src="docs/display4_settings_en.png" width="270" alt="Settings"> |
 | Health, capacity, temperature range and cell voltages | Pressure, target and temperature, with a warning when the pressure is low | Brightness for day and night, connection, PIN and rotation |
+| **Regeneration** | **Door open** | **Low pressure** |
+| <img src="docs/display4_regen_en.png" width="270" alt="Regeneration"> | <img src="docs/display4_door_en.png" width="270" alt="Door open"> | <img src="docs/display4_tires_red_en.png" width="270" alt="Low pressure"> |
+| Needle and scale turn green when energy flows into the battery | With the K-CAN module, shows which door or lid is open | The affected tire turns yellow or red and is named at the bottom |
 
 - **Swipe** to change the page. The large clock always stays at the top right.
 - **Day and night** switch automatically with the headlights if you have the K-CAN module.

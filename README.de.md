@@ -170,10 +170,13 @@ Ein kleines Display zeigt die Werte live beim Fahren. Es holt sie über den Hots
 | Fahren | Laden | Fahrt |
 |---|---|---|
 | <img src="docs/display4_drive.png" width="270" alt="Fahren"> | <img src="docs/display4_charging.png" width="270" alt="Laden"> | <img src="docs/display4_trip.png" width="270" alt="Fahrt"> |
-| Leistung mit Zeiger und Spitzenwert, Temperaturen, Ladezustand, Reichweite | Ladezustand, Ladeleistung und die Uhrzeit, zu der der Akku voll ist | Leistung der letzten 3 Minuten, Verbrauch und Nebenverbrauch |
+| Leistung mit Nadel und Linien bis zu den Höchstwerten der Fahrt, Temperaturen, Ladezustand, Reichweite | Ladezustand, Ladeleistung und die Uhrzeit, zu der der Akku voll ist | Leistung der letzten 3 Minuten, Verbrauch und Nebenverbrauch |
 | **Akku** | **Reifen** | **Einstellungen** |
 | <img src="docs/display4_battery.png" width="270" alt="Akku"> | <img src="docs/display4_tires.png" width="270" alt="Reifen"> | <img src="docs/display4_settings.png" width="270" alt="Einstellungen"> |
 | Gesundheit, Kapazität, Temperaturbereich und Zellspannungen | Druck, Solldruck und Temperatur, mit Warnung bei zu wenig Druck | Helligkeit für Tag und Nacht, Verbindung, PIN und Drehung |
+| **Rekuperation** | **Tür offen** | **Zu wenig Druck** |
+| <img src="docs/display4_regen.png" width="270" alt="Rekuperation"> | <img src="docs/display4_door.png" width="270" alt="Tür offen"> | <img src="docs/display4_tires_red.png" width="270" alt="Zu wenig Druck"> |
+| Nadel und Skala werden grün, wenn Energie in den Akku geht | Zeigt mit dem K-CAN-Modul, welche Tür oder Klappe offen ist | Der betroffene Reifen wird gelb oder rot und unten genannt |
 
 - **Wischen** wechselt die Seite, die große Uhr bleibt immer oben rechts.
 - **Tag und Nacht** schaltet mit dem K-CAN-Modul automatisch um, sobald das Fahrlicht angeht.
