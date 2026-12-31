@@ -5,6 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/hanneshoerti/BMW-i3-WiCAN-MQTT-Dashboard)](../../releases/latest)
 [![Build](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Donate with PayPal](https://img.shields.io/badge/PayPal-buy_me_a_beer-0070BA?logo=paypal&logoColor=white)](https://paypal.me/hanneshoerti)
 
 **Open-source firmware that brings the BMW i3 into your smart home.** It runs on a small ESP32 adapter in the OBD port, reads the battery,
 charging, tires and consumption directly from the car, and sends everything via MQTT to **Home Assistant** or **ioBroker**. No BMW
@@ -13,6 +14,8 @@ servers, no app, no subscription.
 With an optional second ESP32 you can also **lock, unlock, precondition and flash the lights**.
 
 **[Try the live demo](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/)** with sample data, no adapter and no car needed.
+
+🍺 **Countless hours of my free time went into this project.** If it helps you, I would be very happy about [a beer via PayPal](https://paypal.me/hanneshoerti).
 
 <p align="center"><a href="docs/web_status_charging_en.png"><img src="docs/web_top_charging_en.png" alt="Web dashboard while charging: state of charge, range, power and remote functions" width="820"></a></p>
 
@@ -35,7 +38,7 @@ With an optional second ESP32 you can also **lock, unlock, precondition and flas
 15. [Common questions](#common-questions)
 16. [How does it work?](#how-does-it-work)
 17. [Back to the original firmware](#back-to-the-original-firmware)
-18. [Documentation](#documentation), [Help wanted](#help-wanted) and [Thanks](#thanks)
+18. [Documentation](#documentation), [Help wanted](#help-wanted), [Buy me a beer](#buy-me-a-beer) and [Thanks](#thanks)
 
 ## What you get
 
@@ -467,6 +470,15 @@ partition layout is the same, so this works in both directions.
 - **Your own adapter:** any ESP32 with built-in CAN and a transceiver should work, see [building.md](docs/en/building.md#your-own-adapter).
 
 Bugs and ideas are welcome as an [issue](../../issues).
+
+## Buy me a beer
+
+I have put countless hours into this project: reading out the car, decoding values, building the web interface and the displays, and testing it all on my
+own i3. The firmware is free and open source, and it stays that way. If it helps you, I would be very happy about a beer. 🍺
+
+<p align="center"><a href="https://paypal.me/hanneshoerti"><img src="https://img.shields.io/badge/PayPal-Buy_me_a_beer-0070BA?style=for-the-badge&logo=paypal&logoColor=white" alt="Buy me a beer via PayPal"></a></p>
+
+This is entirely voluntary. Feedback from your own car helps just as much.
 
 ## Thanks
 
