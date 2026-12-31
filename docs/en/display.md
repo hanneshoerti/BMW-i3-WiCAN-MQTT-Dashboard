@@ -48,6 +48,8 @@ The WiCAN passes it straight on to the display, which shows the progress and res
 
 ## 4 inch
 
+Try it without the device: **[live demo of the 4 inch display](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/display4.html)**. It runs the real user interface of the firmware in your browser.
+
 | Driving | Regeneration | Door open |
 |---|---|---|
 | <img src="../display4_drive_en.png" width="240" alt="Driving"> | <img src="../display4_regen_en.png" width="240" alt="Regeneration"> | <img src="../display4_door_en.png" width="240" alt="Door open"> |
