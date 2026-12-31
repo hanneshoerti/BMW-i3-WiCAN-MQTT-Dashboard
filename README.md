@@ -12,7 +12,8 @@ servers, no app, no subscription.
 
 With an optional second ESP32 you can also **lock, unlock, precondition and flash the lights**.
 
-**[Try the live demo](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/)** with sample data, no adapter and no car needed.
+**[Try the live demo](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/)** with sample data, no adapter and no car needed. The
+**[4 inch display](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/display4.html)** runs there in your browser, too.
 
 <p align="center"><a href="docs/web_status_charging_en.png"><img src="docs/web_top_charging_en.png" alt="Web dashboard while charging: state of charge, range, power and remote functions" width="820"></a></p>
 
@@ -166,6 +167,11 @@ The module also reports what is going on with the car: lock, all four doors, fro
 A small display shows the values live while you drive. It gets them over the adapter's hotspot and needs no other Wi-Fi.
 
 ### 4 inch (Waveshare ESP32-S3-Touch-LCD-4)
+
+**[Try the display in your browser](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/display4.html)**: this is the real user interface of the firmware with sample data. You can swipe,
+switch between day and night, open the settings and play through driving, charging, an open door or low tire pressure.
+
+<p align="center"><a href="https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/en/display4.html"><img src="docs/demo_display4_en.png" alt="Live demo of the 4 inch display in the browser" width="820"></a></p>
 
 | Driving | Charging | Trip |
 |---|---|---|

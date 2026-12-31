@@ -1,10 +1,11 @@
 name: Demo
 
-# Baut die Online-Demo der Weboberflaeche (tools/build_demo.py) und veroeffentlicht sie auf GitHub Pages.
+# Baut die Online-Demo (Weboberflaeche und 4-Zoll-Display, tools/build_demo.py) und veroeffentlicht sie auf GitHub Pages.
 # Einmalig noetig: Settings -> Pages -> Source: "GitHub Actions".
 on:
   push:
     branches: [main]
+  pull_request:          # nur bauen, nicht veroeffentlichen
   workflow_dispatch:
 
 permissions:
@@ -13,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,6 +27,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Emscripten und Display-Bibliotheken holen
+        run: |
+          sudo apt-get update && sudo apt-get install -y emscripten
+          ./tools/fetch_display_libs.sh
+
       - name: Demo bauen
         run: python3 tools/build_demo.py site
 
@@ -34,6 +40,7 @@ jobs:
           path: site
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

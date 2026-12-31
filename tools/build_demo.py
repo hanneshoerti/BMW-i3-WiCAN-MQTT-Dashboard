@@ -5,17 +5,23 @@ Baut die Online-Demo der Weboberflaeche (GitHub Pages) als statische Seiten.
 Gleiche Seiten wie in der Firmware (aus web_pages.h, wie tools/web_preview.py), aber ohne Server:
 ein kleines Skript beantwortet die Anfragen (/api, /api/hist, ...) im Browser mit Beispieldaten
 und laesst die Werte etwas schwanken. Oben waehlt man das Szenario (Geparkt, Fahrt, Laden).
+Dazu das 4-Zoll-Display (display4.html): die echte Oberflaeche der Firmware als WebAssembly,
+uebersetzt von tools/build_display4_web.sh (braucht Emscripten und lib_display4/), Quellen in tools/demo_display4/.
 
     python3 tools/build_demo.py [ziel]     # Standard: site/  (Deutsch), site/en/ (Englisch)
+    python3 tools/build_demo.py --no-display4 [ziel]     # nur die Weboberflaeche, ohne Emscripten
 """
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "site"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = Path(ARGS[0]).resolve() if ARGS else ROOT / "site"
+DISPLAY4 = "--no-display4" not in sys.argv
 
 PAGES = [  # Datei, Pfad in der Firmware, Titel
     ("index.html", "/", "BMW i3"),
@@ -119,19 +125,79 @@ BANNER_CSS = """<style>
 .demo button{font:500 13px var(--body);color:var(--text);background:#1c2430;border:1px solid var(--line);border-radius:16px;padding:4px 12px;cursor:pointer}
 .demo button.on{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 25%,#1c2430)}
 .demo a{color:var(--mute)}
+.demotabs{display:flex;gap:4px;margin:0 0 10px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);width:fit-content;max-width:100%}
+.demotabs a{padding:7px 16px;border-radius:9px;color:var(--mute);text-decoration:none;font-weight:600}
+.demotabs a:hover{color:var(--text)}.demotabs a.on{background:var(--blue);color:#fff}
 </style>"""
 
 
-def banner(en):
+def banner(en, fname="index.html"):
     sc = [("park", "Standheizung", "Preconditioning"), ("drive", "Fahrt", "Driving"),
           ("chg", "Laden 1-phasig", "Charging 1-phase"), ("chg3", "Laden 3-phasig", "Charging 3-phase"),
           ("dc", "Laden DC", "DC charging")]
     btn = "".join(f"<button data-sc='{k}' onclick=\"__demoSet('{k}')\">{e if en else d}</button>" for k, d, e in sc)
-    lang = "<a href='../index.html'>Deutsch</a> · <b>English</b>" if en else "<b>Deutsch</b> · <a href='en/index.html'>English</a>"
+    lang = f"<a href='../{fname}'>Deutsch</a> · <b>English</b>" if en else f"<b>Deutsch</b> · <a href='en/{fname}'>English</a>"
     txt = "<b>Demo</b> with sample data" if en else "<b>Demo</b> mit Beispieldaten"
     gh = "<a href='https://github.com/hanneshoerti/BMW-i3-WiCAN-MQTT-Dashboard'>GitHub</a>"
-    return (f"<div class='demo'>{txt}{btn}<span class='sp'></span>{lang} · {gh}</div>"
+    d4 = fname == "display4.html"
+    tab = lambda href, name, act: f"<a href='{href}'{' class=\"on\" aria-current=\"page\"' if act else ''}>{name}</a>"
+    tabs = ("<div class='demotabs'>" + tab("index.html", "Web interface" if en else "Weboberfläche", not d4)
+            + tab("display4.html", "4 inch display" if en else "4-Zoll-Display", d4) + "</div>") if DISPLAY4 else ""
+    return (tabs + f"<div class='demo'>{txt}{btn}<span class='sp'></span><span>{lang} · {gh}</span></div>"
             "<script>document.querySelectorAll('.demo button').forEach(b=>b.classList.toggle('on',b.dataset.sc==window.__demoSc))</script>")
+
+
+# Texte der Seite display4.html
+D4_TXT = {
+    "aria": ("4-Zoll-Display, bedienbar mit Maus oder Finger", "4 inch display, use it with a mouse or finger"),
+    "loading": ("Display startet …", "Starting the display …"),
+    "h_try": ("Ausprobieren", "Try it"),
+    "door": ("Tür offen", "Door open"),
+    "door_h": ("vorne links, unten in der Mitte", "front left, bottom center"),
+    "tire": ("Reifendruck niedrig", "Low tire pressure"),
+    "tire_h": ("vorne rechts, auf der Seite Reifen", "front right, on the Tires page"),
+    "light": ("Fahrlicht an", "Headlights on"),
+    "light_h": ("nach 3 Sekunden wird es dunkler, wie im Auto", "it dims after 3 seconds, as in the car"),
+    "h_use": ("Bedienung", "How to use it"),
+    "use": ("<li><b>Wischen</b> oder mit der Maus ziehen: Fahren, Fahrt, Akku, Reifen</li>"
+            "<li><b>Regler</b> ganz links oben: Einstellungen</li><li><b>Sonne/Mond:</b> Tag und Nacht</li>"
+            "<li><b>BOOT</b> kurz: nächste Seite, lang: Tag und Nacht</li>",
+            "<li><b>Swipe</b> or drag with the mouse: Driving, Trip, Battery, Tires</li>"
+            "<li><b>Sliders</b> at the top left: settings</li><li><b>Sun/moon:</b> day and night</li>"
+            "<li><b>BOOT</b> short press: next page, long press: day and night</li>"),
+    "h_about": ("Was du hier siehst", "What you are looking at"),
+    "about": ("Das ist die echte Oberfläche der Display-Firmware {fw}, für den Browser übersetzt. Nur die Messwerte sind "
+              "Beispiele. Am Gerät (Waveshare ESP32-S3-Touch-LCD-4) kann die Nadel weniger flüssig laufen als hier. "
+              "<a href='{doc}'>Mehr zum Display</a>",
+              "This is the real user interface of display firmware {fw}, compiled for the browser. Only the readings are "
+              "sample data. On the device (Waveshare ESP32-S3-Touch-LCD-4) the needle may move less smoothly than here. "
+              "<a href='{doc}'>More about the display</a>"),
+}
+
+
+def build_display4(wp, out, en):
+    """Seite mit dem 4-Zoll-Display, display4.js liegt einmal im Hauptordner"""
+    src = ROOT / "tools/demo_display4"
+    js = OUT / "display4.js"
+    if not en:
+        subprocess.run([str(ROOT / "tools/build_display4_web.sh"), str(js)], check=True)
+    doc = "https://github.com/hanneshoerti/BMW-i3-WiCAN-MQTT-Dashboard/blob/main/docs/" + ("en/" if en else "") + "display.md"
+    page_js = ((src / "page.js").read_text(encoding="utf-8")
+               .replace("__SC__", json.dumps(scenarios(wp, en))).replace("__EN__", "true" if en else "false")
+               .replace("__FW__", json.dumps(wp.FWVER))
+               .replace("__FAIL__", json.dumps("The display could not start. It needs a current browser with WebAssembly." if en else
+                                               "Das Display konnte nicht starten. Es braucht einen aktuellen Browser mit WebAssembly.")))
+    body = (src / "page.html").read_text(encoding="utf-8")
+    for k, t in D4_TXT.items():
+        body = body.replace("{{" + k + "}}", t[en].replace("{fw}", wp.FWVER).replace("{doc}", doc))
+    body = body.replace("{{js}}", "../display4.js" if en else "display4.js").replace("{{page_js}}", page_js)
+    title = "4 inch display" if en else "4-Zoll-Display"
+    html = wp.page(title, "", body)
+    html = re.sub(r"<nav>.*?</nav>", "", html, count=1, flags=re.S)     # Menue der Weboberflaeche gehoert nicht zum Display
+    html = html.replace("<title>BMW i3</title>", f"<title>BMW i3: {title}</title>", 1)
+    html = html.replace("<div class='w'>", "<div class='w'>" + BANNER_CSS + banner(en, "display4.html")
+                        .replace("window.__demoSc", "''"), 1)            # Markierung setzt page.js
+    (out / "display4.html").write_text(html, encoding="utf-8")
 
 
 def build(en):
@@ -158,7 +224,7 @@ def build(en):
         # Links auf die statischen Dateien, Demo-Skript vor allen anderen Skripten, Banner oben
         html = re.sub(r"href='(/[a-z]*)'", lambda m: f"href='{LINKS.get(m.group(1), m.group(1))}'", html)
         html = html.replace("<meta charset='UTF-8'>", "<meta charset='UTF-8'><script>" + js + "</script>", 1)
-        html = html.replace("<div class='w'>", "<div class='w'>" + BANNER_CSS + banner(en), 1)
+        html = html.replace("<div class='w'>", "<div class='w'>" + BANNER_CSS + banner(en, fname), 1)
         desc = ("Demo of the web interface of a custom WiCAN firmware for the BMW i3: live charge level, range per "
                 "driving mode, power meter, charging, tires and battery health with sample data. Dark dashboard with "
                 "scenario buttons for preconditioning, driving and charging.") if en else (
@@ -167,6 +233,8 @@ def build(en):
                "mit Szenario-Knöpfen für Standheizung, Fahrt und Laden.")
         html = re.sub(r"(</title>)", r"\1<meta name='claude:search' content='" + desc + "'>", html, count=1)
         (out / fname).write_text(html, encoding="utf-8")
+    if DISPLAY4:
+        build_display4(wp, out, en)
     print(f"{out}/ ({'en' if en else 'de'}): {len(PAGES)} Seiten")
 
 

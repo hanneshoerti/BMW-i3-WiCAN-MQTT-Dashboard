@@ -90,7 +90,8 @@ dashboard/BMW_i3_Dashboard_4Zoll/   Display 4 Zoll
 | `test_mqtt.sh` | prüft Topics, true/false und Befehle des Haupt-Adapters gegen einen Broker im Speicher |
 | `test_kcan.sh` | prüft Funkprotokoll und Befehlsablauf des K-CAN-Moduls |
 | `web_preview.py` | Weboberfläche mit Beispieldaten am PC (`--shots` für Screenshots, `--en`, `--charging`) |
-| `build_demo.py` | baut die Online-Demo |
+| `build_demo.py` | baut die Online-Demo mit Weboberfläche und 4-Zoll-Display (`--no-display4`: nur die Weboberfläche, ohne Emscripten) |
+| `build_display4_web.sh`, `demo_display4/` | übersetzt die Oberfläche des 4-Zoll-Displays für den Browser (braucht `emscripten` und `fetch_display_libs.sh`) |
 | `make_diagrams.py` | zeichnet Übersicht und Anschlussplan in beiden Sprachen |
 | `render_dashboard.sh`, `render_dashboard4.sh` | rendern die Displays am PC |
 | `make_fonts4.py` | erzeugt Schriften, Symbole und Autobild für das 4-Zoll-Display (nur bei Änderungen daran nötig) |

@@ -12,7 +12,8 @@ ohne App, ohne Abo.
 
 Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entriegeln, klimatisieren und die Lichthupe auslösen**.
 
-**[Live-Demo ausprobieren](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** mit Beispieldaten, ohne Adapter und ohne Auto.
+**[Live-Demo ausprobieren](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** mit Beispieldaten, ohne Adapter und ohne Auto. Auch das
+**[4-Zoll-Display](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/display4.html)** läuft dort im Browser.
 
 <p align="center"><a href="docs/web_status_charging.png"><img src="docs/web_top_charging.png" alt="Weboberfläche beim Laden: Ladezustand, Reichweite, Leistung und Fernfunktionen" width="820"></a></p>
 
@@ -166,6 +167,11 @@ Dazu meldet das Modul, was am Auto los ist: Schloss, alle vier Türen, Fronthaub
 Ein kleines Display zeigt die Werte live beim Fahren. Es holt sie über den Hotspot des Adapters und braucht sonst kein WLAN.
 
 ### 4 Zoll (Waveshare ESP32-S3-Touch-LCD-4)
+
+**[Display im Browser ausprobieren](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/display4.html)**: Das ist die echte Oberfläche der Firmware mit Beispieldaten. Du kannst wischen,
+Tag und Nacht umschalten, die Einstellungen öffnen und Fahrt, Laden, offene Tür oder zu wenig Reifendruck durchspielen.
+
+<p align="center"><a href="https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/display4.html"><img src="docs/demo_display4.png" alt="Live-Demo des 4-Zoll-Displays im Browser" width="820"></a></p>
 
 | Fahren | Laden | Fahrt |
 |---|---|---|

@@ -48,6 +48,8 @@ auswählen. Der WiCAN reicht sie direkt ans Display weiter, das Display zeigt de
 
 ## 4 Zoll
 
+Ohne Gerät ausprobieren: **[Live-Demo des 4-Zoll-Displays](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/display4.html)**. Dort läuft die echte Oberfläche der Firmware im Browser.
+
 | Fahren | Rekuperation | Tür offen |
 |---|---|---|
 | <img src="display4_drive.png" width="240" alt="Fahren"> | <img src="display4_regen.png" width="240" alt="Rekuperation"> | <img src="display4_door.png" width="240" alt="Tür offen"> |

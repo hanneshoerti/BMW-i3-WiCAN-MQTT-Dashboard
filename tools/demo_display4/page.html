@@ -1,0 +1,37 @@
+<style>
+.d4{display:grid;grid-template-columns:minmax(0,520px) minmax(260px,1fr);gap:28px;align-items:start}
+.d4 .dev{background:#050607;border:1px solid var(--line);border-radius:26px;padding:19px;box-shadow:0 18px 50px #0008}
+.d4 .scr{position:relative;aspect-ratio:1;background:#000;border-radius:4px;overflow:hidden}
+.d4 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.d4 canvas:active{cursor:grabbing}.d4 canvas:focus-visible{outline-offset:-2px}
+.d4 .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+.d4 .msg[hidden]{display:none}
+.d4 .key{display:flex;justify-content:center;margin-top:14px}
+.d4 .key button{background:#14181d;color:var(--text);border:1px solid var(--line);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.d4 .key button:hover{background:#1c2229}.d4 .key button:active{background:var(--blue)}
+.d4 .side .card:first-child{margin-top:0}
+.d4 label.t{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+.d4 label.t input{margin-top:5px;flex:none}.d4 label.t small{display:block;color:var(--mute);font-size:13px}
+.d4 ul{margin:0;padding-left:18px}.d4 li{margin:5px 0}
+@media(max-width:860px){.d4{grid-template-columns:minmax(0,1fr);gap:14px}.d4 .dev{max-width:520px;width:100%;margin:0 auto;padding:12px;border-radius:20px}}
+</style>
+<div class='d4'>
+ <div class='dev'>
+  <div class='scr'><canvas id='d4c' width='480' height='480' tabindex='0' role='img' aria-label='{{aria}}'></canvas>
+   <div class='msg' id='d4m'>{{loading}}</div></div>
+  <div class='key'><button type='button' id='d4b'>BOOT</button></div>
+ </div>
+ <div class='side'>
+  <div class='card'><h2>{{h_try}}</h2>
+   <label class='t'><input type='checkbox' id='d4door'><span>{{door}}<small>{{door_h}}</small></span></label>
+   <label class='t'><input type='checkbox' id='d4tire'><span>{{tire}}<small>{{tire_h}}</small></span></label>
+   <label class='t'><input type='checkbox' id='d4light'><span>{{light}}<small>{{light_h}}</small></span></label>
+  </div>
+  <div class='card'><h2>{{h_use}}</h2><ul>{{use}}</ul></div>
+  <div class='card'><h2>{{h_about}}</h2><p style='margin:0'>{{about}}</p></div>
+ </div>
+</div>
+<script src='{{js}}'></script>
+<script>
+{{page_js}}
+</script>
