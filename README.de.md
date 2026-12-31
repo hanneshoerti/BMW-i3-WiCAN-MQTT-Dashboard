@@ -5,6 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/hanneshoerti/BMW-i3-WiCAN-MQTT-Dashboard)](../../releases/latest)
 [![Build](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue)](LICENSE)
+[![Mit PayPal spenden](https://img.shields.io/badge/PayPal-Bier_ausgeben-0070BA?logo=paypal&logoColor=white)](https://paypal.me/hanneshoerti)
 
 **Open-Source-Firmware, die den BMW i3 ins Smart Home bringt.** Sie läuft auf einem kleinen ESP32-Adapter an der OBD-Buchse, liest Akku, Laden,
 Reifen und Verbrauch direkt aus dem Auto und schickt alles per MQTT an **Home Assistant** oder **ioBroker**. Ohne BMW-Server,
@@ -14,6 +15,8 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 
 **[Live-Demo ausprobieren](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/)** mit Beispieldaten, ohne Adapter und ohne Auto. Auch das
 **[4-Zoll-Display](https://hanneshoerti.github.io/BMW-i3-WiCAN-MQTT-Dashboard/display4.html)** läuft dort im Browser.
+
+🍺 **In diesem Projekt stecken unzählige Stunden meiner Freizeit.** Wenn es dir weiterhilft, freue ich mich sehr über [ein Bier per PayPal](https://paypal.me/hanneshoerti).
 
 <p align="center"><a href="docs/web_status_charging.png"><img src="docs/web_top_charging.png" alt="Weboberfläche beim Laden: Ladezustand, Reichweite, Leistung und Fernfunktionen" width="820"></a></p>
 
@@ -36,7 +39,7 @@ Mit einem zweiten ESP32 (optional) kannst du das Auto auch **verriegeln, entrieg
 15. [Häufige Fragen](#häufige-fragen)
 16. [Wie funktioniert das?](#wie-funktioniert-das)
 17. [Zurück zur Original-Firmware](#zurück-zur-original-firmware)
-18. [Dokumentation](#dokumentation), [Mitmachen](#mitmachen) und [Danke](#danke)
+18. [Dokumentation](#dokumentation), [Mitmachen](#mitmachen), [Ein Bier ausgeben](#ein-bier-ausgeben) und [Danke](#danke)
 
 ## Was du bekommst
 
@@ -474,6 +477,15 @@ hochladen. Die Partitionen sind gleich, deshalb geht es in beide Richtungen.
 - **Eigener Adapter:** Jeder ESP32 mit eingebautem CAN und einem Transceiver sollte gehen, siehe [bauen.md](docs/bauen.md#eigener-adapter).
 
 Fehler und Ideen gerne als [Issue](../../issues).
+
+## Ein Bier ausgeben
+
+In dieses Projekt habe ich unzählige Stunden gesteckt: Auto auslesen, Werte entschlüsseln, Weboberfläche und Displays bauen und alles am eigenen i3
+testen. Die Firmware ist kostenlos und quelloffen, und das bleibt auch so. Wenn sie dir weiterhilft, würde ich mich sehr über ein Bier freuen. 🍺
+
+<p align="center"><a href="https://paypal.me/hanneshoerti"><img src="https://img.shields.io/badge/PayPal-Ein_Bier_ausgeben-0070BA?style=for-the-badge&logo=paypal&logoColor=white" alt="Ein Bier per PayPal ausgeben"></a></p>
+
+Das ist völlig freiwillig. Genauso hilft eine Rückmeldung, wie es an deinem Auto läuft.
 
 ## Danke
 
